@@ -2,6 +2,7 @@ package com.example.careerpilot
 
 import com.example.careerpilot.data.model.*
 import com.example.careerpilot.data.repository.BenchmarkCatalog
+import com.example.careerpilot.data.repository.shouldSeedInitialCodingChallenges
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -32,6 +33,21 @@ class CareerLogicTest {
         val resources = BenchmarkCatalog.INITIAL_LEARNING_RESOURCES
         assertTrue("Curated learning resources should exist", resources.isNotEmpty())
         assertTrue(resources.any { it.second.contains("Martin Kleppmann") })
+    }
+
+    @Test
+    fun testCodingChallengeCatalogInitializationGuard() {
+        val initialChallenges = BenchmarkCatalog.INITIAL_CODING_CHALLENGES
+        assertTrue("Coding challenge seeds should not be empty", initialChallenges.isNotEmpty())
+
+        val seedChallengeId = initialChallenges.first().id
+        assertTrue("Seed challenge IDs should be unique", initialChallenges.map { it.id }.toSet().size == initialChallenges.size)
+        assertTrue("An empty catalog should be seeded", shouldSeedInitialCodingChallenges(seedChallengeId, null))
+        assertFalse(
+            "An existing seed challenge must prevent re-seeding and preserve user progress",
+            shouldSeedInitialCodingChallenges(seedChallengeId, initialChallenges.first())
+        )
+        assertFalse("A missing seed ID must not trigger a partial seed", shouldSeedInitialCodingChallenges(null, null))
     }
 
     @Test
