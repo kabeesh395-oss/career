@@ -229,8 +229,9 @@ class CareerRepository(
             dao.insertJobPostings(JobMatcherEngine.PRESET_JOB_POSTINGS)
         }
 
-        val existingChallenges = dao.getCodingChallenge("challenge_1")
-        if (existingChallenges == null) {
+        val initialChallengeSeedId = BenchmarkCatalog.INITIAL_CODING_CHALLENGES.firstOrNull()?.id
+        val existingChallenges = initialChallengeSeedId?.let { dao.getCodingChallenge(it) }
+        if (shouldSeedInitialCodingChallenges(initialChallengeSeedId, existingChallenges)) {
             dao.insertCodingChallenges(BenchmarkCatalog.INITIAL_CODING_CHALLENGES)
             dao.insertPeerMatches(BenchmarkCatalog.INITIAL_PEER_MATCHES)
             dao.insertSkillSprints(BenchmarkCatalog.INITIAL_SKILL_SPRINTS)
@@ -1672,6 +1673,11 @@ class CareerRepository(
         )
     }
 }
+
+internal fun shouldSeedInitialCodingChallenges(
+    seedChallengeId: String?,
+    existingSeedChallenge: CodingChallenge?
+): Boolean = seedChallengeId != null && existingSeedChallenge == null
 
 private data class Quint<A, B, C, D, E>(
     val first: A,
