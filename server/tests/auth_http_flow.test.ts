@@ -50,6 +50,8 @@ try {
   assert.equal(me.status, 200);
   const meBody = await me.json() as { user: { email: string } };
   assert.equal(meBody.user.email, email);
+  const protectedProfile = await request('/api/profile', { headers: authHeaders });
+  assert.equal(protectedProfile.status, 200);
 
   const logout = await request('/api/v1/auth/logout', { method: 'POST', headers: authHeaders });
   assert.equal(logout.status, 200);
@@ -58,13 +60,17 @@ try {
   assert.equal(revoked.status, 401);
   const revokedBody = await revoked.json() as { error: { code: string } };
   assert.equal(revokedBody.error.code, 'SESSION_REVOKED');
+  const revokedProtectedRequest = await request('/api/profile', { headers: authHeaders });
+  assert.equal(revokedProtectedRequest.status, 401);
+  const revokedProtectedBody = await revokedProtectedRequest.json() as { error: { code: string } };
+  assert.equal(revokedProtectedBody.error.code, 'SESSION_REVOKED');
 
   const database = getDatabase();
   const tokenVersion = database.prepare('SELECT token_version FROM users WHERE email = ?').get(email) as { token_version: number };
   assert.equal(tokenVersion.token_version, 1);
   database.close();
 
-  console.log('AUTH HTTP FLOW TEST PASSED: signup, login, /me, logout, and revocation verified.');
+  console.log('AUTH HTTP FLOW TEST PASSED: signup, login, /me, protected-route access, logout, and revocation verified.');
 } finally {
   aiQueueManager.shutdown();
   await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
