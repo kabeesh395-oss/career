@@ -31,3 +31,9 @@ CareerHub resolves this fundamental privacy violation through an **Edge-First Ar
    - All associated database records (`resumes`, `resume_analysis`, `roadmaps`, `roadmap_items`, `projects`, `interviews`, `interview_answers`, `user_skills`, `analytics_events`, and `users`) are permanently erased with cascading foreign key guarantees.
    - Temporary document files on disk are unlinked immediately.
 4. **Offline Resilience**: The system operates with full deterministic capability even when network connectivity is severed.
+
+## 3. Browser Authentication Token Storage
+
+The web client currently stores its signed session JWT in `localStorage` (`cp_token`) so it can restore a session after a page reload. The API client sends the token in the `Authorization: Bearer` header. Any JavaScript executing in the application's origin, including script injected through an XSS vulnerability or a compromised dependency, can read that storage and use the token until it expires or is revoked. Treat this as a known exposure: prevent untrusted HTML/script injection, keep dependencies reviewed, and deploy the web client over HTTPS.
+
+Moving the JWT to an `HttpOnly` cookie would reduce direct JavaScript access, but changes the authentication boundary and requires an explicit CSRF defense, credentialed CORS/origin policy, cookie `SameSite`/`Secure` settings, and compatibility checks for web, Android/Capacitor, custom API URLs, and deployment domains. This repository keeps the current Bearer-token design; a cookie migration should be evaluated as a separate authentication design change.

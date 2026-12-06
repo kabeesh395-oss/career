@@ -31,7 +31,7 @@ interface AuthContextValue {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string, fullName: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshProfile: () => Promise<boolean>;
 }
 
@@ -98,12 +98,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await restoreSession();
   };
 
-  const logout = () => {
-    clearToken();
-    setUser(null);
-    setProfile(null);
-    if (typeof window !== 'undefined') {
-      window.location.hash = '';
+  const logout = async () => {
+    try {
+      await api('/auth/logout', { method: 'POST' });
+    } catch {
+      // Server revocation is best effort; local logout must work while offline.
+    } finally {
+      clearToken();
+      setUser(null);
+      setProfile(null);
+      if (typeof window !== 'undefined') {
+        window.location.hash = '';
+      }
     }
   };
 

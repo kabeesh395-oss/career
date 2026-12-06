@@ -188,12 +188,16 @@ describe('AuthContext & AuthProvider', () => {
     expect(result.current.profile).toEqual(mockProfile);
   });
 
-  it('handles logout by clearing tokens and resetting user and profile to null', async () => {
+  it('revokes the server session before clearing local authentication state', async () => {
     localStorage.setItem('cp_token', 'active_token');
 
-    (apiClient.api as any).mockResolvedValueOnce({
-      user: mockUser,
-      profile: mockProfile,
+    (apiClient.api as any).mockImplementation(async (endpoint: string, options?: RequestInit) => {
+      if (endpoint === '/auth/logout') {
+        expect(options).toEqual({ method: 'POST' });
+        expect(localStorage.getItem('cp_token')).toBe('active_token');
+        return { success: true };
+      }
+      return { user: mockUser, profile: mockProfile };
     });
 
     const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
@@ -202,11 +206,35 @@ describe('AuthContext & AuthProvider', () => {
       expect(result.current.user).toEqual(mockUser);
     });
 
-    act(() => {
-      result.current.logout();
+    await act(async () => {
+      await result.current.logout();
     });
 
+    expect(apiClient.api).toHaveBeenLastCalledWith('/auth/logout', { method: 'POST' });
     expect(apiClient.clearToken).toHaveBeenCalled();
+    expect(localStorage.getItem('cp_token')).toBeNull();
+    expect(result.current.user).toBeNull();
+    expect(result.current.profile).toBeNull();
+  });
+
+  it('clears local authentication state when the server logout request fails', async () => {
+    localStorage.setItem('cp_token', 'active_token');
+
+    (apiClient.api as any).mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/auth/logout') throw new Error('Network unavailable');
+      return { user: mockUser, profile: mockProfile };
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+    await waitFor(() => expect(result.current.user).toEqual(mockUser));
+
+    await expect(act(async () => {
+      await result.current.logout();
+    })).resolves.toBeUndefined();
+
+    expect(apiClient.api).toHaveBeenLastCalledWith('/auth/logout', { method: 'POST' });
+    expect(apiClient.clearToken).toHaveBeenCalled();
+    expect(localStorage.getItem('cp_token')).toBeNull();
     expect(result.current.user).toBeNull();
     expect(result.current.profile).toBeNull();
   });
