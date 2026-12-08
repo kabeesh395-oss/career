@@ -1,10 +1,20 @@
+import assert from 'node:assert/strict';
 import { initDatabase, getDatabase } from '../src/db/database.js';
 import { aiQueueManager } from '../src/services/aiQueue.service.js';
+import { AIService } from '../src/services/ai.service.js';
 
 async function runPhase3BackendTests() {
   console.log('\n======================================================');
   console.log('🧪 RUNNING CAREERHUB PHASE 3 BACKEND & AI QUEUE SUITE');
   console.log('======================================================\n');
+
+  // 0. Experience input normalization must preserve fresh-graduate zero.
+  assert.equal(AIService.normalizeExperienceYears(0), 0);
+  assert.equal(AIService.normalizeExperienceYears('0'), 0);
+  assert.equal(AIService.normalizeExperienceYears(2), 2);
+  assert.equal(AIService.normalizeExperienceYears(undefined), 0);
+  assert.equal(AIService.normalizeExperienceYears(-1), 0);
+  console.log('✅ [0/4] Zero-experience profiles are not assigned a false experience boost.');
 
   // 1. Initialize DB
   initDatabase();
