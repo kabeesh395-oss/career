@@ -33,7 +33,7 @@ try {
     body: JSON.stringify({ email, password, fullName: 'HTTP Auth User' })
   });
   assert.equal(signup.status, 201);
-  const signupBody = await signup.json() as { token: string; user: { email: string } };
+  const signupBody = await signup.json() as { token: string; user: { id: string; email: string } };
   assert.equal(signupBody.user.email, email);
   assert.ok(signupBody.token);
 
@@ -61,10 +61,7 @@ try {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'analyzed', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
   `).run(
     'resume_privacy_test',
-    (await (async () => {
-      const user = database.prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: string };
-      return user.id;
-    })()),
+    signupBody.user.id,
     'candidate-resume.pdf',
     'internal-storage-name.pdf',
     2048,
