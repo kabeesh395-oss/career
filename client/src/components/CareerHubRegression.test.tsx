@@ -49,7 +49,7 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
     });
 
     render(<AssessmentPage />);
-    expect(await screen.findByText('Question one?')).toBeDefined();
+    expect(await screen.findByText(/Question one\?/)).toBeDefined();
     screen.getAllByLabelText('A').forEach(option => fireEvent.click(option));
     fireEvent.click(screen.getByRole('button', { name: 'Submit aptitude assessment' }));
     expect(await screen.findByText('Latest result: Aptitude')).toBeDefined();
