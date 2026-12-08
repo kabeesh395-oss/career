@@ -41,7 +41,7 @@ router.post('/analyze', async (req: AuthenticatedRequest, res: Response, next) =
 
     const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as any;
     const targetRole = req.body.targetRole || profile?.target_role || 'Full Stack Engineer';
-    const experienceYears = profile?.experience_years || 1;
+    const experienceYears = AIService.normalizeExperienceYears(profile?.experience_years);
 
     // Fetch user skills
     const userSkills = db.prepare(`
