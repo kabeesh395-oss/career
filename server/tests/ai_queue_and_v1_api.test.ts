@@ -38,7 +38,7 @@ async function runPhase3BackendTests() {
     assert.equal(snapshot.pillars.communication.confidence, 0);
     assert.equal(snapshot.pillars.job_alignment.confidence, 0);
     assert.equal(snapshot.evidenceCoverage.aptitude.count, 1);
-    assert.equal(db.prepare('SELECT COUNT(*) as count FROM career_evidence WHERE user_id = ?').get(evidenceUserId)?.count, 1);
+    assert.equal((db.prepare('SELECT COUNT(*) as count FROM career_evidence WHERE user_id = ?').get(evidenceUserId) as { count: number }).count, 1);
     console.log('✅ [1a] Career evidence persists and updates only the corresponding readiness pillar.');
   } finally {
     db.prepare('DELETE FROM users WHERE id = ?').run(evidenceUserId);
