@@ -100,7 +100,7 @@ export function AppContent() {
       case 'practice':
         return (
           <PracticePage
-            initialTab={route.subTab === 'learning' ? 'learning' : 'interview'}
+            initialTab={route.subTab === 'learning' ? 'learning' : route.subTab === 'assessment' ? 'assessment' : 'interview'}
             onNavigate={navigateTo}
           />
         );
