@@ -104,6 +104,18 @@ function runMigrations(): void {
     ]],
     ['002_user_token_version', [
       'ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0'
+    ]],
+    ['003_career_evidence', [
+      `CREATE TABLE IF NOT EXISTS career_evidence (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        evidence_type TEXT NOT NULL CHECK (evidence_type IN ('aptitude', 'communication', 'job_alignment')),
+        score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
+        evidence_json TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      'CREATE INDEX IF NOT EXISTS idx_career_evidence_user_type_created ON career_evidence(user_id, evidence_type, created_at DESC)'
     ]]
   ] as const;
 
