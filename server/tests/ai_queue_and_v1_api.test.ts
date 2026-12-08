@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { initDatabase, getDatabase } from '../src/db/database.js';
 import { aiQueueManager } from '../src/services/aiQueue.service.js';
 import { AIService } from '../src/services/ai.service.js';
+import { ReadinessService } from '../src/services/readiness.service.js';
 
 async function runPhase3BackendTests() {
   console.log('\n======================================================');
@@ -22,6 +23,26 @@ async function runPhase3BackendTests() {
   const dbCheck = db.prepare('SELECT 1 as alive').get() as { alive: number };
   if (dbCheck.alive !== 1) throw new Error('Database readiness check failed.');
   console.log('✅ [1/4] SQLite Database & Readiness Check Verified.');
+
+  // Career evidence migration, persistence, and per-user readiness isolation.
+  const evidenceUserId = `usr_evidence_test_${Date.now()}`;
+  db.prepare(`INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, ?, 'test-hash', 'Evidence Test', 'user')`)
+    .run(evidenceUserId, `${evidenceUserId}@test.invalid`);
+  try {
+    const evidenceId = `cev_test_${Date.now()}`;
+    db.prepare('INSERT INTO career_evidence (id, user_id, evidence_type, score, evidence_json) VALUES (?, ?, ?, ?, ?)')
+      .run(evidenceId, evidenceUserId, 'aptitude', 80, JSON.stringify({ correct: 4, total: 5 }));
+    const snapshot = ReadinessService.calculateAndPersist(evidenceUserId, evidenceId);
+    assert.equal(snapshot.pillars.aptitude.score, 80);
+    assert.equal(snapshot.pillars.aptitude.evidence.length, 1);
+    assert.equal(snapshot.pillars.communication.confidence, 0);
+    assert.equal(snapshot.pillars.job_alignment.confidence, 0);
+    assert.equal(snapshot.evidenceCoverage.aptitude.count, 1);
+    assert.equal(db.prepare('SELECT COUNT(*) as count FROM career_evidence WHERE user_id = ?').get(evidenceUserId)?.count, 1);
+    console.log('✅ [1a] Career evidence persists and updates only the corresponding readiness pillar.');
+  } finally {
+    db.prepare('DELETE FROM users WHERE id = ?').run(evidenceUserId);
+  }
 
   // 2. Enqueue AI Job
   const testJob = aiQueueManager.enqueue(
