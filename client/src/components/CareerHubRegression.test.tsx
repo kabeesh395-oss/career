@@ -120,6 +120,26 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
     expect(screen.queryByText(/undefined%/i)).toBeNull();
   });
 
+  it('shows a recoverable unavailable state when every dashboard API request fails', async () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: { id: 'u1', email: 'alex@example.com', fullName: 'Alex', role: 'user' },
+      profile: null,
+      loading: false,
+      login: vi.fn(),
+      signup: vi.fn(),
+      logout: vi.fn(),
+      refreshProfile: vi.fn().mockResolvedValue(true),
+    });
+    vi.spyOn(apiModule, 'api').mockRejectedValue(new Error('Network unavailable'));
+
+    render(<DashboardPage onNavigate={vi.fn()} />);
+
+    expect(await screen.findByRole('alert')).toBeDefined();
+    expect(screen.getByText('Dashboard unavailable')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Reload dashboard' })).toBeDefined();
+    expect(screen.queryByText('Readiness Index')).toBeNull();
+  });
+
   it('shows error indicator rather than fake success when AppHeader refresh fails', async () => {
     const refreshMock = vi.fn().mockResolvedValue(false);
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
