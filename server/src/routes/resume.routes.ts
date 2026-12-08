@@ -17,7 +17,7 @@ router.get('/', (req: AuthenticatedRequest, res: Response, next) => {
     const userId = req.user!.id;
     const db = getDatabase();
 
-    const resumes = db.prepare('SELECT * FROM resumes WHERE user_id = ? ORDER BY created_at DESC').all(userId);
+    const resumes = db.prepare('SELECT id, original_filename, file_size, status, created_at, updated_at FROM resumes WHERE user_id = ? ORDER BY created_at DESC').all(userId);
     const analyses = db.prepare('SELECT * FROM resume_analysis WHERE user_id = ? ORDER BY created_at DESC').all(userId);
 
     const formattedAnalyses = analyses.map((a: any) => ({
@@ -144,7 +144,7 @@ router.post('/upload', uploadResume.single('resume'), async (req: AuthenticatedR
       modelUsed: analysisResult.modelUsed
     });
 
-    const resumeRecord = db.prepare('SELECT * FROM resumes WHERE id = ?').get(resumeId);
+    const resumeRecord = db.prepare('SELECT id, original_filename, file_size, status, created_at, updated_at FROM resumes WHERE id = ?').get(resumeId);
 
     return res.status(201).json({
       resume: resumeRecord,
