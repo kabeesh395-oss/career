@@ -158,15 +158,15 @@ export class ReadinessService {
       projects_github: projects.length > 0
         ? { score: clamp((projects.filter(project => project.status === 'completed').length / projects.length) * 100), confidence: Math.min(1, projects.length / 3), evidence: projects.map(project => `project:${project.id}`), gaps: projects.some(project => project.status === 'completed') ? [] : ['No completed project evidence yet.'], nextActions: ['Complete and document one portfolio project.'] }
         : emptyPillar('Add a project with repository or deployment evidence.'),
-      aptitude: emptyPillar('Complete a quantitative and logical aptitude assessment.'),
-      communication: emptyPillar('Complete a structured communication practice exercise.'),
+      aptitude: this.evidencePillar(db, userId, 'aptitude', 'Complete a quantitative and logical aptitude assessment.'),
+      communication: this.evidencePillar(db, userId, 'communication', 'Complete a structured communication practice exercise.'),
       interview: interviews.length > 0
         ? { score: clamp(interviews.reduce((sum, interview) => sum + asNumber(interview.overall_score), 0) / interviews.length), confidence: Math.min(1, interviews.length / 3), evidence: interviews.map(interview => `interview:${interview.id}`), gaps: [], nextActions: ['Complete another mock interview and improve the lowest rubric score.'] }
         : emptyPillar('Complete a mock interview.'),
       profile: profile
         ? { score: clamp((profile.target_role ? 40 : 0) + (profile.onboarding_completed ? 30 : 0) + (profile.education ? 10 : 0) + (profile.experience_years ? 10 : 0) + (profile.headline ? 10 : 0)), confidence: 0.8, evidence: [`profile:${profile.id}`], gaps: profile.onboarding_completed ? [] : ['Onboarding profile is incomplete.'], nextActions: profile.onboarding_completed ? ['Keep your target role and experience current.'] : ['Complete the career profile.'] }
         : emptyPillar('Complete your career profile.'),
-      job_alignment: emptyPillar('Analyze a target job description.'),
+      job_alignment: this.evidencePillar(db, userId, 'job_alignment', 'Analyze a target job description.'),
       learning_consistency: learning.length > 0
         ? { score: clamp((learning.filter(item => item.status === 'completed').length / learning.length) * 100), confidence: Math.min(1, learning.length / 5), evidence: learning.map(item => `learning:${item.id}`), gaps: [], nextActions: ['Complete the next learning roadmap milestone.'] }
         : emptyPillar('Start a learning roadmap milestone.')
@@ -203,6 +203,23 @@ export class ReadinessService {
     );
 
     return parseSnapshot(db.prepare('SELECT * FROM readiness_snapshots WHERE id = ?').get(snapshotId));
+  }
+
+  private static evidencePillar(db: ReturnType<typeof getDatabase>, userId: string, type: 'aptitude' | 'communication' | 'job_alignment', action: string): PillarResult {
+    const rows = db.prepare(
+      'SELECT id, score, evidence_json FROM career_evidence WHERE user_id = ? AND evidence_type = ? ORDER BY created_at DESC LIMIT 5'
+    ).all(userId, type) as Array<{ id: string; score: number; evidence_json: string }>;
+    if (rows.length === 0) return emptyPillar(action);
+    const scores = rows.map(row => clamp(asNumber(row.score)));
+    const latestEvidence = JSON.parse(rows[0].evidence_json) as Record<string, unknown>;
+    const latestScore = scores[0];
+    return {
+      score: latestScore,
+      confidence: Math.min(1, rows.length / 3),
+      evidence: rows.map(row => `career_evidence:${row.id}`),
+      gaps: latestScore < 70 ? ['Latest evidence score is below the 70-point target.'] : [],
+      nextActions: latestScore < 70 ? [action] : ['Repeat this exercise periodically to maintain current evidence.']
+    };
   }
 
   public static getCurrent(userId: string, forceRecalculate = false): ReadinessSnapshot {
