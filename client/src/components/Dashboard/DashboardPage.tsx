@@ -89,23 +89,31 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
   const [readinessSnapshot, setReadinessSnapshot] = useState<ReadinessSnapshot | null>(null);
   const [roadmapData, setRoadmapData] = useState<RoadmapData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     async function load() {
       try {
         const [analyticsRes, actionRes, roadmapRes, readinessRes] = await Promise.all([
-          api('/analytics/dashboard').catch(() => ({ analytics: null })),
-          api('/career/next-best-action').catch(() => ({ action: null })),
-          api('/roadmap').catch(() => ({ roadmap: null, items: [] })),
-          api('/readiness/current').catch(() => ({ snapshot: null, nextAction: null }))
+          api('/analytics/dashboard').catch(() => null),
+          api('/career/next-best-action').catch(() => null),
+          api('/roadmap').catch(() => null),
+          api('/readiness/current').catch(() => null)
         ]);
+        if (!analyticsRes && !actionRes && !roadmapRes && !readinessRes) {
+          setLoadError('Career Hub could not load dashboard data. Check your connection and try again.');
+          return;
+        }
         if (analyticsRes?.analytics) setAnalytics(analyticsRes.analytics);
         if (actionRes?.action) setNextAction(actionRes.action);
         if (readinessRes?.snapshot) setReadinessSnapshot(readinessRes.snapshot);
         if (readinessRes?.nextAction) setNextAction(readinessRes.nextAction);
         if (roadmapRes) setRoadmapData(roadmapRes);
-      } catch { /* empty */ }
-      setLoading(false);
+      } catch {
+        setLoadError('Career Hub could not load dashboard data. Check your connection and try again.');
+      } finally {
+        setLoading(false);
+      }
     }
     load();
   }, []);
@@ -122,6 +130,17 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
           animation: 'spin 0.8s linear infinite'
         }} />
         <div style={{ color: '#94a3b8', fontSize: 14, fontWeight: 500 }}>Calibrating dashboard metrics…</div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div role="alert" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 320, gap: 12, padding: 24, textAlign: 'center' }}>
+        <ShieldCheck size={28} color="#f59e0b" />
+        <h2 style={{ color: '#f8fafc', fontSize: 18, margin: 0 }}>Dashboard unavailable</h2>
+        <p style={{ color: '#94a3b8', fontSize: 14, maxWidth: 420, margin: 0 }}>{loadError}</p>
+        <button className="btn-primary" onClick={() => window.location.reload()} style={{ marginTop: 8 }}>Reload dashboard</button>
       </div>
     );
   }
