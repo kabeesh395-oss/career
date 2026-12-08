@@ -3,6 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'career-hub-http-auth-'));
 process.env.NODE_ENV = 'test';
@@ -66,6 +67,39 @@ try {
   assert.equal(revokedProtectedBody.error.code, 'SESSION_REVOKED');
 
   const database = getDatabase();
+  // Account deletion must not report success or erase database records when a
+  // resume file cannot be unlinked. A retry should complete after remediation.
+  const deletionEmail = `delete_retry_${Date.now()}@example.test`;
+  const deletionSignup = await request('/api/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify({ email: deletionEmail, password, fullName: 'Deletion Retry User' })
+  });
+  assert.equal(deletionSignup.status, 201);
+  const deletionSignupBody = await deletionSignup.json() as { token: string };
+  const deletionHeaders = { Authorization: `Bearer ${deletionSignupBody.token}` };
+  const deletionUser = database.prepare('SELECT id FROM users WHERE email = ?').get(deletionEmail) as { id: string };
+  const uploadDir = fileURLToPath(new URL('../uploads/resumes/', import.meta.url));
+  fs.mkdirSync(uploadDir, { recursive: true });
+  const blockedPath = path.join(uploadDir, `blocked-${Date.now()}`);
+  fs.mkdirSync(blockedPath);
+  database.prepare(
+    'INSERT INTO resumes (id, user_id, original_filename, stored_filename, file_size, mime_type, file_path) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(`resume_${Date.now()}`, deletionUser.id, 'resume.pdf', 'stored.pdf', 1, 'application/pdf', blockedPath);
+
+  const failedDeletion = await request('/api/user/delete', { method: 'DELETE', headers: deletionHeaders });
+  assert.equal(failedDeletion.status, 500);
+  assert.ok(database.prepare('SELECT id FROM users WHERE id = ?').get(deletionUser.id));
+  assert.ok(database.prepare('SELECT id FROM resumes WHERE user_id = ?').get(deletionUser.id));
+
+  fs.rmSync(blockedPath, { recursive: true, force: true });
+  const retryFile = path.join(uploadDir, `retry-${Date.now()}.pdf`);
+  fs.writeFileSync(retryFile, 'test resume');
+  database.prepare('UPDATE resumes SET file_path = ? WHERE user_id = ?').run(retryFile, deletionUser.id);
+  const successfulDeletion = await request('/api/user/delete', { method: 'DELETE', headers: deletionHeaders });
+  assert.equal(successfulDeletion.status, 200);
+  assert.equal(fs.existsSync(retryFile), false);
+  assert.equal(database.prepare('SELECT id FROM users WHERE id = ?').get(deletionUser.id), undefined);
+
   const tokenVersion = database.prepare('SELECT token_version FROM users WHERE email = ?').get(email) as { token_version: number };
   assert.equal(tokenVersion.token_version, 1);
   database.close();
