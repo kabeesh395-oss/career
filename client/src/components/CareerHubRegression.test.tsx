@@ -5,6 +5,8 @@ import { PRIMARY_NAV_ITEMS } from './Layout/BottomNav';
 import { normalizeSkillGap } from './Career/CareerPage';
 import DashboardPage from './Dashboard/DashboardPage';
 import AppHeader from './Layout/AppHeader';
+import AssessmentPage from './Assessments/AssessmentPage';
+import { resolveRoute } from '../navigation';
 import * as apiModule from '../api/client';
 import * as AuthContextModule from '../context/AuthContext';
 
@@ -20,6 +22,41 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
   it('keeps strictly the 5 primary navigation sections in Sidebar and BottomNav', () => {
     expect(navItems.map(i => i.id)).toEqual(['home', 'resume', 'practice', 'skills', 'profile']);
     expect(PRIMARY_NAV_ITEMS.map(i => i.id)).toEqual(['home', 'resume', 'practice', 'skills', 'profile']);
+  });
+
+  it('routes Practice to the evidence assessment tab', () => {
+    expect(resolveRoute('#/practice/assessment')).toEqual({ section: 'practice', subTab: 'assessment' });
+  });
+
+  it('loads aptitude questions and persists a scored attempt through the assessment UI', async () => {
+    const questionData = {
+      questions: [
+        { id: 'q1', prompt: 'Question one?', options: ['A', 'B'] },
+        { id: 'q2', prompt: 'Question two?', options: ['A', 'B'] },
+        { id: 'q3', prompt: 'Question three?', options: ['A', 'B'] },
+        { id: 'q4', prompt: 'Question four?', options: ['A', 'B'] },
+        { id: 'q5', prompt: 'Question five?', options: ['A', 'B'] },
+      ],
+    };
+    const history = { attempts: [] as any[] };
+    const apiSpy = vi.spyOn(apiModule, 'api').mockImplementation(async (endpoint: string, options?: any) => {
+      if (endpoint === '/assessments/aptitude/questions') return questionData;
+      if (endpoint === '/assessments/history') return history;
+      if (endpoint === '/assessments/aptitude' && options?.method === 'POST') {
+        return { id: 'attempt-1', score: 80, evidence: { correct: 4, total: 5 }, readiness: {} };
+      }
+      return {};
+    });
+
+    render(<AssessmentPage />);
+    expect(await screen.findByText('Question one?')).toBeDefined();
+    for (const id of ['q1', 'q2', 'q3', 'q4', 'q5']) {
+      fireEvent.click(screen.getByLabelText('A'));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Submit aptitude assessment' }));
+    expect(await screen.findByText('Latest result: Aptitude')).toBeDefined();
+    expect(screen.getByText('80%')).toBeDefined();
+    expect(apiSpy).toHaveBeenCalledWith('/assessments/aptitude', expect.objectContaining({ method: 'POST' }));
   });
 
   it('normalizes both camelCase and snake_case skill gaps cleanly', () => {
