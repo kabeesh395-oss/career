@@ -53,6 +53,36 @@ try {
   const protectedProfile = await request('/api/profile', { headers: authHeaders });
   assert.equal(protectedProfile.status, 200);
 
+  const database = getDatabase();
+  database.prepare(`
+    INSERT INTO resumes (
+      id, user_id, original_filename, stored_filename, file_size, mime_type,
+      file_path, extracted_text, status, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'analyzed', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+  `).run(
+    'resume_privacy_test',
+    (await (async () => {
+      const user = database.prepare('SELECT id FROM users WHERE email = ?').get(email) as { id: string };
+      return user.id;
+    })()),
+    'candidate-resume.pdf',
+    'internal-storage-name.pdf',
+    2048,
+    'application/pdf',
+    '/srv/career/uploads/resumes/internal-storage-name.pdf',
+    'Private extracted resume text'
+  );
+
+  const resumeListResponse = await request('/api/resume', { headers: authHeaders });
+  assert.equal(resumeListResponse.status, 200);
+  const resumeListBody = await resumeListResponse.json() as { resumes: Array<Record<string, unknown>> };
+  assert.equal(resumeListBody.resumes.length, 1);
+  assert.equal(resumeListBody.resumes[0].original_filename, 'candidate-resume.pdf');
+  assert.equal(resumeListBody.resumes[0].file_size, 2048);
+  assert.equal('file_path' in resumeListBody.resumes[0], false);
+  assert.equal('stored_filename' in resumeListBody.resumes[0], false);
+  assert.equal('extracted_text' in resumeListBody.resumes[0], false);
+
   const logout = await request('/api/v1/auth/logout', { method: 'POST', headers: authHeaders });
   assert.equal(logout.status, 200);
 
@@ -65,7 +95,6 @@ try {
   const revokedProtectedBody = await revokedProtectedRequest.json() as { error: { code: string } };
   assert.equal(revokedProtectedBody.error.code, 'SESSION_REVOKED');
 
-  const database = getDatabase();
   const tokenVersion = database.prepare('SELECT token_version FROM users WHERE email = ?').get(email) as { token_version: number };
   assert.equal(tokenVersion.token_version, 1);
   database.close();
