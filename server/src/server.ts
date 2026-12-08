@@ -25,6 +25,7 @@ import analyticsRoutes from './routes/analytics.routes.js';
 import userRoutes from './routes/user.routes.js';
 import edgeAiRoutes from './routes/edgeAi.routes.js';
 import readinessRoutes from './routes/readiness.routes.js';
+import assessmentRoutes from './routes/assessment.routes.js';
 
 dotenv.config();
 validateAuthConfig();
@@ -135,7 +136,8 @@ const routePairs: Array<[string, express.Router]> = [
   ['/analytics', analyticsRoutes],
   ['/user', userRoutes],
   ['/edge-ai', edgeAiRoutes],
-  ['/readiness', readinessRoutes]
+  ['/readiness', readinessRoutes],
+  ['/assessments', assessmentRoutes]
 ];
 
 for (const [pathPrefix, router] of routePairs) {
