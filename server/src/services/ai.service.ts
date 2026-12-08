@@ -120,6 +120,11 @@ const ROLE_SKILL_REQUIREMENTS: Record<string, Array<{ skill: string; category: s
 };
 
 export class AIService {
+  public static normalizeExperienceYears(value: unknown): number {
+    const years = Number(value);
+    return Number.isFinite(years) && years >= 0 ? years : 0;
+  }
+
   private static getApiKey(): string {
     return process.env.GEMINI_API_KEY?.trim() || '';
   }
