@@ -211,7 +211,6 @@ export class ReadinessService {
     ).all(userId, type) as Array<{ id: string; score: number; evidence_json: string }>;
     if (rows.length === 0) return emptyPillar(action);
     const scores = rows.map(row => clamp(asNumber(row.score)));
-    const latestEvidence = JSON.parse(rows[0].evidence_json) as Record<string, unknown>;
     const latestScore = scores[0];
     return {
       score: latestScore,
