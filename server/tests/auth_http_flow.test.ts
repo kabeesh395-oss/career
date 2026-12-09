@@ -178,6 +178,63 @@ try {
   if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
   else process.env.GEMINI_API_KEY = previousGeminiKey;
 
+  // Learning progress must preserve status/percentage invariants and reset timestamps coherently.
+  database.prepare(`
+    INSERT INTO learning_resources (id, title, provider, url, category, skill_tags, estimated_minutes, difficulty, is_verified)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run('learning_progress_contract', 'Progress Contract Resource', 'Career Hub Test', 'https://example.test/learning', 'Testing', 'TypeScript', 30, 'beginner', 1);
+
+  const invalidCompletedProgress = await request('/api/learning/progress', {
+    method: 'POST', headers: authHeaders,
+    body: JSON.stringify({ resourceId: 'learning_progress_contract', status: 'completed', progressPercent: 0 })
+  });
+  assert.equal(invalidCompletedProgress.status, 422, 'completed progress cannot be stored below 100%');
+  assert.equal(
+    (database.prepare('SELECT COUNT(*) as count FROM learning_progress WHERE user_id = ? AND resource_id = ?').get(signupBody.user.id, 'learning_progress_contract') as { count: number }).count,
+    0,
+    'invalid learning progress must not be persisted'
+  );
+
+  const startedProgress = await request('/api/learning/progress', {
+    method: 'POST', headers: authHeaders,
+    body: JSON.stringify({ resourceId: 'learning_progress_contract', status: 'started', progressPercent: 35 })
+  });
+  assert.equal(startedProgress.status, 200);
+  const startedProgressBody = await startedProgress.json() as { resource: { user_status: string; user_progress: number; started_at: string | null; completed_at: string | null } };
+  assert.equal(startedProgressBody.resource.user_status, 'started');
+  assert.equal(startedProgressBody.resource.user_progress, 35);
+  assert.ok(startedProgressBody.resource.started_at);
+  assert.equal(startedProgressBody.resource.completed_at, null);
+
+  const completedProgress = await request('/api/learning/progress', {
+    method: 'POST', headers: authHeaders,
+    body: JSON.stringify({ resourceId: 'learning_progress_contract', status: 'completed' })
+  });
+  assert.equal(completedProgress.status, 200);
+  const completedProgressBody = await completedProgress.json() as { resource: { user_status: string; user_progress: number; started_at: string | null; completed_at: string | null } };
+  assert.equal(completedProgressBody.resource.user_status, 'completed');
+  assert.equal(completedProgressBody.resource.user_progress, 100);
+  assert.ok(completedProgressBody.resource.started_at);
+  assert.ok(completedProgressBody.resource.completed_at);
+
+  const resetProgress = await request('/api/learning/progress', {
+    method: 'POST', headers: authHeaders,
+    body: JSON.stringify({ resourceId: 'learning_progress_contract', status: 'not_started' })
+  });
+  assert.equal(resetProgress.status, 200);
+  const resetProgressBody = await resetProgress.json() as { resource: { user_status: string; user_progress: number; started_at: string | null; completed_at: string | null } };
+  assert.equal(resetProgressBody.resource.user_status, 'not_started');
+  assert.equal(resetProgressBody.resource.user_progress, 0);
+  assert.equal(resetProgressBody.resource.started_at, null);
+  assert.equal(resetProgressBody.resource.completed_at, null);
+
+  const learningResources = await request('/api/learning/resources', { headers: authHeaders });
+  assert.equal(learningResources.status, 200);
+  const learningResourcesBody = await learningResources.json() as { resources: Array<{ id: string; user_status: string; user_progress: number }> };
+  const resetResource = learningResourcesBody.resources.find(resource => resource.id === 'learning_progress_contract');
+  assert.equal(resetResource?.user_status, 'not_started');
+  assert.equal(resetResource?.user_progress, 0);
+
   database.prepare(`
     INSERT INTO resumes (
       id, user_id, original_filename, stored_filename, file_size, mime_type,

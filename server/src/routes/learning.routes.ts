@@ -11,7 +11,21 @@ router.use(authenticate);
 const UpdateProgressSchema = z.object({
   resourceId: z.string().min(1, 'Resource ID is required'),
   status: z.enum(['not_started', 'started', 'completed']),
-  progressPercent: z.number().min(0).max(100).optional()
+  progressPercent: z.number().int().min(0).max(100).optional()
+}).superRefine((value, context) => {
+  const percent = value.progressPercent ?? (value.status === 'completed' ? 100 : value.status === 'started' ? 50 : 0);
+  const valid = value.status === 'not_started'
+    ? percent === 0
+    : value.status === 'completed'
+      ? percent === 100
+      : percent > 0 && percent < 100;
+  if (!valid) {
+    context.addIssue({
+      code: 'custom',
+      path: ['progressPercent'],
+      message: 'Progress must be 0 for not_started, 1–99 for started, and 100 for completed.'
+    });
+  }
 });
 
 // GET /api/learning/resources
@@ -63,7 +77,11 @@ router.post('/progress', (req: AuthenticatedRequest, res: Response, next) => {
       ON CONFLICT(user_id, resource_id) DO UPDATE SET
         status = excluded.status,
         progress_percent = excluded.progress_percent,
-        started_at = COALESCE(learning_progress.started_at, excluded.started_at),
+        started_at = CASE
+          WHEN excluded.status = 'not_started' THEN NULL
+          WHEN learning_progress.status = 'not_started' THEN excluded.started_at
+          ELSE learning_progress.started_at
+        END,
         completed_at = excluded.completed_at,
         updated_at = CURRENT_TIMESTAMP
     `).run(progressId, userId, resourceId, status, calculatedPercent, startedAt, completedAt);

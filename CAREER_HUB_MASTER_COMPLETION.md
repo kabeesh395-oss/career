@@ -1,0 +1,62 @@
+# Career Hub Master Completion Record
+
+Last updated: 2026-12-09
+Repository: https://github.com/kabeesh395-oss/career
+Execution branch: `maintenance/daily-2026-12-08`
+Active feature PR: https://github.com/kabeesh395-oss/career/pull/11
+Related account-deletion PR: https://github.com/kabeesh395-oss/career/pull/12
+
+## Execution rules
+- Work only on isolated feature branches; do not modify `main` directly.
+- Never merge without explicit approval.
+- Do not expose, retrieve, or log secret values; do not spend money, delete production data, or publish in the user's name.
+- Mark work verified only after relevant implementation, persisted data path, regression tests, and CI pass.
+- Preserve user data and existing functionality. Do not claim device tests, live provider connectivity, or deployment without evidence.
+
+## Current repository state (checked 2026-12-09)
+- Default branch: `main`, latest observed commit `e8911218d1372021b03b0fd46dc04efd83190e39`.
+- PR #11 is open, unmerged; branch `maintenance/daily-2026-12-08`; observed head before this change: `6c10bbc8b9f45b70ae5795662d12a4e3adfdfb14`.
+- PR #11 quality gate run #112 completed successfully with six jobs.
+- PR #12 is open, unmerged; account deletion retryability change; historical run #65 passed.
+- No production deployment, live Gemini request, or physical Android device test is claimed.
+
+## Work completed in this execution
+### Learning progress contract hardening
+- Files: `server/src/routes/learning.routes.ts`, `server/tests/auth_http_flow.test.ts`.
+- Reject fractional progress percentages.
+- Enforce status invariants: not_started=0, started=1–99, completed=100 (default percentages remain 0/50/100).
+- Clear started_at when resetting to not_started; establish a fresh started_at when restarting; preserve it while progressing; completed_at is set only for completed status.
+- Add authenticated HTTP regressions for invalid completion no-write behaviour, start, completion, reset, timestamps, and GET persistence.
+- Status: implemented; awaiting the new CI run. No local execution environment was used for these GitHub-hosted files.
+
+## Product completion inventory
+| Area | Status | Evidence / remaining verification |
+|---|---|---|
+| Authentication, password hashing, JWT validation, revocation, tenant isolation | Verified in backend CI | Existing auth/security/HTTP suites; browser token storage/CSP still requires threat-modelled review |
+| Onboarding and profile | Verified in backend CI; UI journey pending | Zero-experience and skill provenance regression coverage |
+| Nine readiness pillars | Backend evidence verified | End-to-end user presentation and journey tests pending |
+| Aptitude/communication/JD assessments | Backend verified | Latest PR #11 CI run #112 passed |
+| Roadmap and Next Best Action | Implemented; partial journey verification | Persistence/history covered; inspect UI navigation and empty/error states |
+| Skill gap analysis | Implemented; partial | Validate catalog accuracy and complete user journey |
+| Learning resources/progress | Contract hardening implemented; CI pending | Dedicated sprint plan/entity and UI journey still require verification |
+| Resume upload and heuristic analysis | Backend verified with limitations disclosed | Structured work history and PDF/DOCX export still incomplete |
+| ATS/JD analysis and matching | Implemented heuristic; limitations disclosed | End-to-end UI journeys and empty-match states pending; not employer ATS ranking |
+| Mock interviews | Backend verified; deterministic rubric disclosed | Full frontend journey remains to be verified |
+| Dashboard and analytics | Backend implemented; calculation/UI audit pending | Confirm metric provenance, no baseline fabrication, and all loading/empty/error states |
+| Gemini integration | Mocked request/validation/fallback verified | Live provider credentials and connectivity unverified; do not read secret values |
+| Notifications/reminders | Not yet audited | Confirm product support before implementation |
+| UI responsive/accessibility/navigation | Pending audit | Keyboard, screen reader, mobile/tablet/desktop and broken-link checks |
+| Security headers/CSP/browser token storage | Pending threat-modelled design | Do not blindly switch storage or CSP without validating API and deployment architecture |
+| Dependencies and CI | Verified at observed PR #11 head | Six jobs passed in run #112; rerun after this commit |
+| Production deployment/device verification | Not run | Requires deployment/device access and production-safe verification |
+
+## Recovery procedure
+1. Re-fetch repository metadata, PR #11/#12, current branch head, and CI before editing.
+2. Read this file and `CAREER_HUB_COMPLETION_TRACKER.md`.
+3. Resume from the first item not marked verified; do not repeat already verified work.
+4. After every code change, run relevant tests through CI and inspect job results/logs.
+5. Continue updating this file in the same branch and commit as work progresses.
+6. Do not declare the application complete until all definition-of-done criteria are evidenced.
+
+## Current next operation
+Wait for and inspect CI for the learning progress contract hardening commit. If it passes, continue with the next highest-risk incomplete item: dashboard analytics calculation provenance and frontend rendering. If it fails, inspect logs, fix the root cause, and rerun.
