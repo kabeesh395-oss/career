@@ -475,6 +475,90 @@ async function runRuntimeQaPass() {
     });
   }
 
+  // -----------------------------------------------------------------
+  // 13. GEMINI CONNECTIVITY & API-KEY HANDLING
+  // -----------------------------------------------------------------
+  try {
+    const originalFetch = globalThis.fetch;
+    const originalKey = process.env.GEMINI_API_KEY;
+    const originalModel = process.env.GEMINI_MODEL;
+    const fakeKey = 'unit-test-gemini-key-not-a-secret';
+    let fetchCalls = 0;
+    let observedApiKey = '';
+    let observedUrl = '';
+
+    try {
+      delete process.env.GEMINI_API_KEY;
+      globalThis.fetch = (async () => {
+        fetchCalls += 1;
+        throw new Error('Fetch must not run when Gemini is unconfigured.');
+      }) as typeof fetch;
+
+      const unconfigured = await AIService.verifyGeminiConnectivity();
+      if (unconfigured.configured || unconfigured.reachable || fetchCalls !== 0) {
+        throw new Error('Unconfigured Gemini must report unavailable without making a network request.');
+      }
+
+      process.env.GEMINI_API_KEY = fakeKey;
+      process.env.GEMINI_MODEL = 'gemini-2.5-flash';
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        fetchCalls += 1;
+        observedUrl = String(input);
+        const headers = new Headers(init?.headers);
+        observedApiKey = headers.get('x-goog-api-key') || '';
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            candidates: [{ content: { parts: [{ text: '{"status":"ok"}' }] } }]
+          })
+        } as Response;
+      }) as typeof fetch;
+
+      const reachable = await AIService.verifyGeminiConnectivity();
+      if (!reachable.configured || !reachable.reachable || reachable.model !== 'gemini-2.5-flash') {
+        throw new Error('Gemini valid probe response was not accepted.');
+      }
+      if (observedApiKey !== fakeKey || observedUrl.includes(fakeKey)) {
+        throw new Error('Gemini key must be sent only in the x-goog-api-key header, never in the URL.');
+      }
+      if (JSON.stringify(reachable).includes(fakeKey)) {
+        throw new Error('Gemini connectivity result must never expose the API key.');
+      }
+
+      globalThis.fetch = (async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: 'not-json' }] } }]
+        })
+      } as Response)) as typeof fetch;
+
+      const invalid = await AIService.verifyGeminiConnectivity();
+      if (!invalid.configured || invalid.reachable) {
+        throw new Error('Malformed Gemini probe output must not be reported as reachable.');
+      }
+
+      results.push({
+        area: 'Gemini connectivity',
+        result: 'PASS',
+        evidence: 'Missing-key requests are not sent; configured probe uses x-goog-api-key header only; API key is absent from URL and result; malformed provider output is not reported as reachable.'
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = originalKey;
+      if (originalModel === undefined) delete process.env.GEMINI_MODEL;
+      else process.env.GEMINI_MODEL = originalModel;
+    }
+  } catch (err: any) {
+    results.push({
+      area: 'Gemini connectivity',
+      result: 'FAIL',
+      evidence: `Gemini connectivity contract test failed: ${err.message}`
+    });
+  }
+
   // Clean up test user from SQLite to leave DB pristine
   try {
     db.prepare('DELETE FROM analytics_events WHERE user_id = ?').run(userId);
