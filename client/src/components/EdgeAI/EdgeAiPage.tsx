@@ -58,6 +58,11 @@ export default function EdgeAiPage() {
         <p style={{ color: '#94a3b8', fontSize: 13, maxWidth: 780, margin: 0 }}>
           Live AI provider configuration and empirical network latency diagnostics. Simulated hardware benchmarks remain disabled.
         </p>
+        {data?.dataHandlingNotice && (
+          <p role="note" style={{ color: '#fbbf24', fontSize: 12.5, lineHeight: 1.5, maxWidth: 780, margin: '8px 0 0' }}>
+            Data handling: {data.dataHandlingNotice}
+          </p>
+        )}
       </div>
 
       {error && (

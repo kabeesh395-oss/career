@@ -24,7 +24,6 @@ router.get('/status', (req: Request, res: Response) => {
           targetNpu: 'Qualcomm Hexagon NPU',
           format: 'Local C++ / Regex + Tokenizer Engine',
           status: 'Active (Local)',
-          privacyGuarantee: 'Resume text is sanitized locally; personal PII never crosses external network.'
         },
         {
           id: 'workload_skill_gap',
@@ -32,7 +31,6 @@ router.get('/status', (req: Request, res: Response) => {
           targetNpu: 'Qualcomm Hexagon NPU (QNN Quantized)',
           format: 'ONNX INT8 / Qualcomm AI Hub Model',
           status: 'Snapdragon validation pending',
-          privacyGuarantee: 'Computes exact delta against industry standard benchmarks on-device.'
         },
         {
           id: 'workload_jd_matcher',
@@ -40,7 +38,6 @@ router.get('/status', (req: Request, res: Response) => {
           targetNpu: 'Qualcomm Hexagon NPU',
           format: 'Local Deterministic Semantic Matcher + LLM',
           status: 'Active (Deterministic Engine) / QNN Pending',
-          privacyGuarantee: 'Proprietary JD criteria compared against candidate profile in isolated memory.'
         },
         {
           id: 'workload_interview_eval',
@@ -48,14 +45,10 @@ router.get('/status', (req: Request, res: Response) => {
           targetNpu: 'Qualcomm Hexagon NPU / Whisper-Base Quantized',
           format: 'Qualcomm AI Hub Whisper + Llama-3.2-1B',
           status: 'Snapdragon validation pending',
-          privacyGuarantee: 'Candidate voice audio and speech-to-text remain entirely on-device.'
         }
       ]
     },
-    privacy: {
-      status: 'not_independently_audited',
-      note: 'This status endpoint does not certify zero data leakage, GDPR compliance, or on-device-only processing. Review the deployed data flows and applicable legal obligations separately.'
-    },
+    dataHandlingNotice: 'Some career features send user-provided text to the configured Gemini cloud service. Do not submit sensitive personal information unless you have reviewed the applicable provider and deployment data-handling terms. This status endpoint does not certify local-only processing or regulatory compliance.',
     timestamp: new Date().toISOString()
   });
 });

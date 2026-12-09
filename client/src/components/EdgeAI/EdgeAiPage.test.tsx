@@ -12,6 +12,7 @@ describe('AI provider diagnostics journey', () => {
         type: 'cloud',
         notes: 'Configuration status only; a live generation request has not been verified.'
       },
+      dataHandlingNotice: 'Some career features send user-provided text to the configured Gemini cloud service.',
       competitionMetadata: { supportedWorkloads: [] }
     });
   });
@@ -23,6 +24,7 @@ describe('AI provider diagnostics journey', () => {
     expect(await screen.findByText('Gemini 2.5 Flash')).toBeTruthy();
     expect(screen.getByText('Not running on NPU hardware')).toBeTruthy();
     expect(screen.getByText(/a live generation request has not been verified/)).toBeTruthy();
+    expect(screen.getByRole('note').textContent).toContain('send user-provided text to the configured Gemini cloud service');
 
     fireEvent.click(screen.getByRole('button', { name: 'Measure Latency' }));
     await waitFor(() => expect(screen.getByText('API Roundtrip')).toBeTruthy());

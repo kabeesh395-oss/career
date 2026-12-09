@@ -28,7 +28,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 | Work-history CRUD | Backend + UI verified in #131 | Migration 005, owner-scoped add/edit/delete, YYYY-MM validation, current-role/end-date rules, profile/builder persistence and UI add journey passed. Entries are user-reported, not independently verified. |
 | Resume DOCX/PDF export | Backend + UI verified in #131 | Valid OpenXML DOCX; browser print-to-PDF preserves Unicode via native print dialog. Uploaded and profile-driven resume paths are owner-scoped and tested. PDF is browser print flow, not a server-generated PDF binary. |
 | Android resume export | Implemented; Android unit tests passed in #137–#139 | Added Resume Builder tab with native PdfDocument PDF and OpenXML DOCX via Storage Access Framework; exporter and source-provenance unit tests added. Physical device save flow remains unverified. |
-| Gemini request reliability | Server mocked behavior verified; Android API-key transport hardened; live provider connectivity unverified | gemini-2.5-flash default; placeholder key rejection; bounded 429/5xx retries; key in x-goog-api-key header; schema validation and deterministic fallback. Live Google connectivity not verified. |
+| Gemini request reliability | Server mocked behavior verified; Android API-key transport hardened; explicit cloud data-handling notice added; live provider connectivity unverified | gemini-2.5-flash default; placeholder key rejection; bounded 429/5xx retries; key in x-goog-api-key header; schema validation and deterministic fallback. Live Google connectivity not verified. |
 | Opportunity catalog | Disclosure verified | Static match scores and unverified ROI claims removed; dates/fees/prizes/eligibility disclosed as not live-verified. |
 | Dependencies and backend reliability | Verified in #131 | Zod 4.6.7, Multer 2.5.0, dependency audit/lockfile remediation and backend test suites passed. |
 | Responsive UI, accessibility and navigation | Pending audit | Route-by-route mobile/tablet/desktop, keyboard, screen-reader and broken-link testing remains. |
@@ -49,7 +49,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Browser cookie/CSRF behavior is backend-tested but still needs live cross-origin HTTPS validation.
 - Gemini retry plumbing is mocked-tested; live provider connectivity and credential presence are unverified. Do not retrieve or expose secrets.
 - Vercel preview checks currently fail due to build-rate-limit. Do not upgrade or spend money.
-- AnalyticsPage has retryable API errors and labels recent activity as events rather than audit events. Dashboard partial-source failures are surfaced and unavailable analytics no longer appear as zero values; regression tests added. Edge AI status no longer asserts zero data leakage or GDPR certification without an audit. No production deployment, physical-device test or production-readiness claim.
+- AnalyticsPage has retryable API errors and labels recent activity as events rather than audit events. Dashboard partial-source failures are surfaced and unavailable analytics no longer appear as zero values; regression tests added. Edge AI status no longer asserts zero data leakage or GDPR certification without an audit, removes unsubstantiated local-only privacy guarantees, and discloses that some user text is sent to configured Gemini cloud services. UI displays the notice; regression test added. No production deployment, physical-device test or production-readiness claim.
 
 ## Resume procedure
 
