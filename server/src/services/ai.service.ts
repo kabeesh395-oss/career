@@ -443,7 +443,7 @@ export class AIService {
         skill: 'Interview Readiness',
         whyItMatters: 'Translates technical competency into concise, high-scoring verbal and whiteboard responses.',
         learningObjective: 'Practice structured STAR methodology and system design trade-off communication under time pressure.',
-        practiceSuggestion: 'Complete 3 full-length mock interview rounds with real-time AI rubric evaluation.',
+        practiceSuggestion: 'Complete three mock interview rounds and use the clearly labeled practice indicator for self-review; seek human feedback to validate technical correctness.',
         interviewRelevance: 'Direct rehearsal for technical screening and executive interview stages.',
         description: 'Pass 3 consecutive mock technical and system design interview rounds with >80% score.',
         category: 'Interview Prep',

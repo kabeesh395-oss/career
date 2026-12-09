@@ -148,3 +148,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Audited the web mock-interview evaluator. Its previous “clarity” and “technical” subscores were derived from answer length and generic keyword presence, not from separate measurements. The feedback text overstated technical quality.
 - Replaced those fabricated subscores with unavailable values and renamed the remaining number as a deterministic practice indicator. Feedback now states the exact inputs counted and explicitly says it does not assess correctness, clarity, completeness or job readiness. The frontend and analytics labels now say “practice indicator”, not “score” or “STAR rubric grade”.
 - Added backend assertions for the disclosure and zeroed subscores, and updated the web interview journey copy/tests. Exact-head CI is pending.
+
+
+## 2026-12-09 architecture documentation accuracy
+- Replaced stale architecture claims that described the app as zero-cloud/GDPR-certified, implied active Qualcomm NPU inference, and described client-side real-time rubric evaluation/WebSockets that are not implemented.
+- The architecture document now describes the actual React/Compose/Express/SQLite stack, cookie+CSRF browser auth, native bearer auth, Gemini data flows and key handling, deterministic interview practice indicators, resume export paths, disabled peer scheduling, CSP residual scope and deployment/device verification limits.
+- Documentation-only change; source behavior unchanged. Exact-head CI still required for the combined branch changes.
