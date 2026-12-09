@@ -24,7 +24,7 @@ const COMMAND_PALETTE_ITEMS: CommandItem[] = [
   { id: 'resume', title: 'Resume', category: 'Primary', description: 'Upload resumes, ATS keyword scoring, and JD matching', page: 'resume' },
   { id: 'practice', title: 'Practice · Mock Interview', category: 'Primary', description: 'Technical mock interview rounds with rubric scoring', page: 'practice/interview' },
   { id: 'practice-learning', title: 'Practice · Learning Resources', category: 'Practice', description: 'Verified technical references and progress tracking', page: 'practice/learning' },
-  { id: 'skills', title: 'Skills · My Skills', category: 'Primary', description: 'Manage verified proficiency levels across technical catalog', page: 'skills/my-skills' },
+  { id: 'skills', title: 'Skills · My Skills', category: 'Primary', description: 'Manage recorded proficiency levels and evidence across the technical catalog', page: 'skills/my-skills' },
   { id: 'skills-gaps', title: 'Skills · Gap Analysis', category: 'Skills', description: 'Benchmark readiness and target role skill gaps', page: 'skills/gaps' },
   { id: 'skills-roadmap', title: 'Skills · Roadmap & Milestones', category: 'Skills', description: 'Phased curriculum and trackable completion checklist', page: 'skills/roadmap' },
   { id: 'skills-projects', title: 'Skills · Portfolio Projects', category: 'Skills', description: 'Track portfolio builds, repositories, and targeted skills', page: 'skills/projects' },

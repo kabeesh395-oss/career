@@ -156,7 +156,7 @@ fun DashboardScreen(
                             )
                             Spacer(modifier = Modifier.height(DesignSystem.Spacing.xs))
                             Text(
-                                text = "Calibrated against verified skills, project audits, and target role benchmarks.",
+                                text = "Calibrated against recorded skills, project evidence, and target-role benchmarks.",
                                 style = DesignSystem.TypographyTokens.bodySmall,
                                 color = DesignSystem.Colors.TextSecondary
                             )

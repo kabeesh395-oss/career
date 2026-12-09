@@ -196,6 +196,9 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 14.5, fontWeight: 700, color: '#f8fafc' }}>{us.name}</div>
                     <div style={{ fontSize: 11.5, color: '#94a3b8' }}>{us.category}</div>
+                    <div style={{ fontSize: 10.5, color: us.verified ? '#34d399' : '#94a3b8', marginTop: 3 }}>
+                      {us.verified ? 'Verified evidence' : 'Self-reported'}
+                    </div>
                   </div>
                   <span className="badge badge-primary" style={{ fontSize: 11, flexShrink: 0 }}>
                     L{us.proficiency_level}/5
