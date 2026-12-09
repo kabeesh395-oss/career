@@ -29,13 +29,13 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 | AI/Gemini readiness workflow | P1 | Implemented; partial verification | Mocked Gemini request, API-key header, response validation and deterministic fallback tests pass. Live provider request and configured secret presence are unverified |
 | AI honesty and market data | P1 | Verified | Unsupported market-demand claims now report Not assessed; short-answer early return no longer claims Gemini attribution; malformed model output falls back deterministically |
 | Zod security migration | P0 | Verified | Server migrated to Zod 4.6.7; seven route error handlers use `.issues`; backend TypeScript build and test suites pass |
-| Server dependency security | P0 | Verified | npm audit reports zero vulnerabilities after compatible lockfile fixes and Zod migration |
-| Client dependency security | P0 | Verified | npm audit reports zero vulnerabilities after compatible lockfile fixes and patched glob/minimatch/tar overrides |
+| Server dependency security | P0 | Verified | Latest npm audit: zero vulnerabilities after compatible lockfile fixes and Zod 4.6.7 migration; clean install/build/tests passed |
+| Client dependency security | P0 | Verified | Latest npm audit: zero vulnerabilities after patched glob 14.0.9, minimatch 11.0.12 and tar 8.1.5 overrides; clean install/build/tests passed |
 | Multer security | P0 | Verified | Upgraded to 2.5.0; upload validation and backend suites pass |
 | CORS, rate limits and error handling | P0 | Verified (backend suites) | Existing CORS, security, error-handler and tenant-isolation tests pass; review production policy/configuration remains |
 | Browser token storage / CSP | P0 | Pending security design | Bearer token remains in localStorage; API CSP is disabled. Requires threat-modelled migration/mitigation, not a blind cookie/CSP change |
 | Responsive UI, accessibility and navigation | P2 | Pending | Route-by-route mobile/tablet/desktop and keyboard/screen-reader audit not yet performed |
-| CI and builds | P0 | In Progress | Quality Gate #86: backend build/tests and client build/tests passed; Android Gradle unit tests still running at last check |
+| CI and builds | P0 | Verified | Quality Gate #86 all six jobs passed: secret scanner, backend build/tests, client build/tests, Android Gradle unit tests, repository inspection and compatible lockfile remediation |
 | Production deployment and device verification | P0 | Blocked / not run | No production deployment or physical Android device test claimed. Requires deployment and device access/verification |
 
 ## Verified implementation record
