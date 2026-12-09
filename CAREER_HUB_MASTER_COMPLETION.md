@@ -46,7 +46,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Added `work_experiences` migration/table and authenticated owner-scoped GET/POST/PUT/DELETE routes. Validation enforces YYYY-MM dates, end date not before start date, and no end date for current roles.
 - ResumePage supports adding, editing and deleting employer, role, employment type, location, month dates, current-role state and description. Entries are explicitly user-reported, not independently verified.
 - Work history feeds profile-based resume DOCX and browser print-to-PDF export. Backend and client tests passed in #131.
-- Android now has a Resume Builder tab with native PdfDocument PDF and OpenXML DOCX export through the Storage Access Framework. Unit tests cover source provenance, starter-sample exclusion, default-role suppression and DOCX ZIP/XML structure; Quality Gate #136 pending. Physical device save flow remains unverified.
+- Android now has a Resume Builder tab with native PdfDocument PDF and OpenXML DOCX export through the Storage Access Framework. Unit tests cover source provenance, starter-sample exclusion, default-role suppression and DOCX ZIP/XML structure; Quality Gate #136 exposed a case-sensitive test expectation mismatch (builder uppercases names); test expectation corrected and rerun pending. Physical device save flow remains unverified.
 
 ### Learning, interview and assessments
 - Learning progress enforces not_started=0, started=1–99, completed=100, with coherent timestamps and persistence regressions. LearningPage start/complete/filter UI test passed in #131.

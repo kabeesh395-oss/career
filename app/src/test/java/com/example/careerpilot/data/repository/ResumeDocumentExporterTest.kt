@@ -43,7 +43,7 @@ class ResumeDocumentExporterTest {
 
         val text = buildAtsResumeText(profile, skills, projects)
 
-        assertTrue(text.contains("Test Candidate"))
+        assertTrue(text.contains("TEST CANDIDATE"))
         assertTrue(text.contains("candidate@example.test"))
         assertTrue(text.contains("Kotlin (Level 4, verified)"))
         assertTrue(text.contains("Python (Level 3, self-reported)"))
