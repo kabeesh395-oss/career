@@ -1,9 +1,15 @@
 import { Router, Request, Response } from 'express';
 import { aiProviderManager } from '../services/aiProvider.service.js';
+import { AIService } from '../services/ai.service.js';
+import { authenticate, AuthenticatedRequest } from '../middleware/auth.js';
 
 const router = Router();
 
 // GET /api/edge-ai/status
+router.post('/verify', authenticate, async (_req: AuthenticatedRequest, res: Response) => {
+  const result = await AIService.verifyGeminiConnectivity();
+  return res.json({ gemini: result, timestamp: new Date().toISOString() });
+});
 router.get('/status', (req: Request, res: Response) => {
   const activeStatus = aiProviderManager.getActiveProviderStatus();
   const allProviders = aiProviderManager.getAllProvidersStatus();

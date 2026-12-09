@@ -29,6 +29,10 @@ async function runPhase3BackendTests() {
   }
   const previousGeminiKey = process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_API_KEY;
+  const unconfiguredGeminiProbe = await AIService.verifyGeminiConnectivity();
+  assert.equal(unconfiguredGeminiProbe.configured, false);
+  assert.equal(unconfiguredGeminiProbe.reachable, false);
+  assert.equal(unconfiguredGeminiProbe.latencyMs, null);
   const deterministicReadiness = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
   assert.equal(deterministicReadiness.modelUsed, 'careerpilot-deterministic-engine-v1');
   assert.equal(deterministicReadiness.marketDemandRating, 'Not assessed', 'market demand must not be fabricated without market data');
@@ -60,6 +64,15 @@ async function runPhase3BackendTests() {
     geminiResponse = { readinessScore: 90, skillGaps: [{ skillName: 'Python' }] };
     const malformedGeminiResult = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
     assert.equal(malformedGeminiResult.modelUsed, 'careerpilot-deterministic-engine-v1', 'malformed Gemini data must be rejected in favour of the deterministic fallback');
+    geminiResponse = { status: 'ok' };
+    const liveProbe = await AIService.verifyGeminiConnectivity();
+    assert.equal(liveProbe.configured, true);
+    assert.equal(liveProbe.reachable, true, 'valid provider probe response should confirm connectivity');
+    assert.equal(liveProbe.model, AIService.getModelName());
+    assert.ok(typeof liveProbe.latencyMs === 'number' && liveProbe.latencyMs >= 0);
+    geminiResponse = { status: 'unexpected' };
+    const invalidProbe = await AIService.verifyGeminiConnectivity();
+    assert.equal(invalidProbe.reachable, false, 'unexpected provider response must not be reported as connected');
   } finally {
     globalThis.fetch = originalFetch;
     if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;

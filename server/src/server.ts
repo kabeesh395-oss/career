@@ -74,7 +74,9 @@ const expensiveAiEndpoints = [
   '/api/interview/evaluate',
   '/api/v1/interview/evaluate',
   '/api/edge-ai/process',
-  '/api/v1/edge-ai/process'
+  '/api/v1/edge-ai/process',
+  '/api/edge-ai/verify',
+  '/api/v1/edge-ai/verify'
 ];
 app.use(expensiveAiEndpoints, expensiveAiLimiter);
 

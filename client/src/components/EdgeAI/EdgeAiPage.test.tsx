@@ -19,6 +19,24 @@ describe('AI provider diagnostics journey', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('runs an authenticated server-side Gemini probe and displays the real result', async () => {
+    const apiSpy = vi.mocked(apiClient.api);
+    apiSpy.mockResolvedValueOnce({
+      activeProvider: { providerName: 'Gemini 2.5 Flash', type: 'cloud', notes: 'Configuration only.' },
+      competitionMetadata: { supportedWorkloads: [] },
+      dataHandlingNotice: 'Cloud AI notice.',
+    } as any);
+    apiSpy.mockResolvedValueOnce({
+      gemini: { configured: true, reachable: true, model: 'gemini-2.5-flash', latencyMs: 412, message: 'Gemini returned a valid connectivity response.' },
+    } as any);
+
+    render(<EdgeAiPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Verify Gemini connection' }));
+
+    expect(await screen.findByText('Gemini connection verified')).toBeTruthy();
+    expect(screen.getByText(/gemini-2.5-flash · 412 ms/)).toBeTruthy();
+    expect(apiSpy).toHaveBeenNthCalledWith(2, '/edge-ai/verify', { method: 'POST' });
+  });
   it('shows configured provider status and measures only browser parsing plus API roundtrip', async () => {
     render(<EdgeAiPage />);
     expect(await screen.findByText('Gemini 2.5 Flash')).toBeTruthy();

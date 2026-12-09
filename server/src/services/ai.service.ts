@@ -231,6 +231,28 @@ export class AIService {
     }
   }
 
+  public static async verifyGeminiConnectivity(): Promise<{ configured: boolean; reachable: boolean; model: string; latencyMs: number | null; message: string }> {
+    const model = this.getModelName();
+    if (!this.getApiKey()) {
+      return { configured: false, reachable: false, model, latencyMs: null, message: 'GEMINI_API_KEY is not configured on the server.' };
+    }
+    const startedAt = Date.now();
+    const raw = await this.callGemini(
+      'Return exactly this JSON object: {"status":"ok"}',
+      'Connectivity probe only. Return the JSON object {"status":"ok"} and no other content.'
+    );
+    let reachable = false;
+    if (raw) {
+      try { reachable = JSON.parse(raw).status === 'ok'; } catch { reachable = false; }
+    }
+    return {
+      configured: true,
+      reachable,
+      model,
+      latencyMs: Date.now() - startedAt,
+      message: reachable ? 'Gemini returned a valid connectivity response.' : 'Gemini is configured but did not return a valid connectivity response.'
+    };
+  }
   public static async analyzeCareerReadinessAndGaps(
     userSkills: Array<{ name: string; proficiency_level: number }>,
     targetRole: string,

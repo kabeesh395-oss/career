@@ -7,6 +7,8 @@ export default function EdgeAiPage() {
   const [error, setError] = useState('');
   const [measuring, setMeasuring] = useState(false);
   const [realMeasurement, setRealMeasurement] = useState<{ clientParseMs: number; serverRoundtripMs: number } | null>(null);
+  const [geminiVerification, setGeminiVerification] = useState<any>(null);
+  const [verifyingGemini, setVerifyingGemini] = useState(false);
 
   const fetchStatus = async () => {
     setError('');
@@ -24,6 +26,19 @@ export default function EdgeAiPage() {
     fetchStatus();
   }, []);
 
+  const verifyGeminiConnection = async () => {
+    setVerifyingGemini(true);
+    setError('');
+    setGeminiVerification(null);
+    try {
+      const result = await api('/edge-ai/verify', { method: 'POST' });
+      setGeminiVerification(result.gemini || null);
+    } catch (err: any) {
+      setGeminiVerification({ configured: true, reachable: false, message: err?.message || 'Gemini connectivity check failed.' });
+    } finally {
+      setVerifyingGemini(false);
+    }
+  };
   const runVerifiedMeasurement = async () => {
     setMeasuring(true);
     setError('');
@@ -152,6 +167,27 @@ export default function EdgeAiPage() {
             Native QNN execution applies on Android/Qualcomm reference builds.
           </div>
         </div>
+      </div>
+
+      <div className="glass-card" style={{ padding: 20 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <div>
+            <h3 style={{ fontSize: 15.5, fontWeight: 600, color: '#f8fafc', margin: '0 0 4px' }}>Gemini Connectivity</h3>
+            <p style={{ color: '#94a3b8', fontSize: 12.5, margin: 0 }}>Sends a minimal, non-personal probe to the configured server-side Gemini model. The API key is never returned.</p>
+          </div>
+          <button type="button" className="btn-primary" onClick={verifyGeminiConnection} disabled={verifyingGemini} style={{ fontSize: 12.5, padding: '8px 14px' }}>
+            {verifyingGemini ? 'Verifying…' : 'Verify Gemini connection'}
+          </button>
+        </div>
+        {geminiVerification && (
+          <div role="status" style={{ marginTop: 12, padding: 12, borderRadius: 8, background: 'rgba(15, 23, 42, 0.55)', border: '1px solid rgba(51, 65, 85, 0.5)' }}>
+            <div style={{ color: geminiVerification.reachable ? '#34d399' : '#fbbf24', fontWeight: 700, fontSize: 13 }}>
+              {geminiVerification.reachable ? 'Gemini connection verified' : geminiVerification.configured ? 'Gemini connectivity not verified' : 'Gemini is not configured'}
+            </div>
+            <div style={{ color: '#94a3b8', fontSize: 12, marginTop: 4 }}>{geminiVerification.message}</div>
+            {geminiVerification.model && <div style={{ color: '#94a3b8', fontSize: 12, marginTop: 4 }}>Model: {geminiVerification.model}{geminiVerification.latencyMs !== null && geminiVerification.latencyMs !== undefined ? ` · ${geminiVerification.latencyMs} ms` : ''}</div>}
+          </div>
+        )}
       </div>
 
       {/* Supported Workloads */}
