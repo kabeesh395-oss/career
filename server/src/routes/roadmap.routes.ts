@@ -56,7 +56,7 @@ router.post('/generate', async (req: AuthenticatedRequest, res: Response, next) 
         WHERE us.user_id = ?
       `).all(userId) as Array<{ name: string; proficiency_level: number }>;
 
-      const analysis = await AIService.analyzeCareerReadinessAndGaps(userSkills, targetRole, profile?.experience_years || 1);
+      const analysis = await AIService.analyzeCareerReadinessAndGaps(userSkills, targetRole, AIService.normalizeExperienceYears(profile?.experience_years));
       skillGaps = analysis.skillGaps.map(g => ({
         skillName: g.skillName,
         requiredLevel: g.requiredLevel,
