@@ -1362,189 +1362,23 @@ class CareerRepository(
     // === FEATURE 4: 1-CLICK CAREER STARTER PRESETS (COLD-START RESOLUTION) ===
     suspend fun applyCareerStarterTemplate(roleName: String) = withContext(Dispatchers.IO) {
         val uid = currentUid()
+        val normalizedRole = roleName.trim()
+        require(normalizedRole.isNotBlank()) { "Choose a target role before applying a career preset." }
+
         val currentProfile = dao.getUserProfile(uid) ?: UserProfile(id = uid)
-        
-        val (headline, industry, salary, skills, projects) = when (roleName) {
-            "Android Mobile Engineer" -> {
-                Quint(
-                    "Senior Android Architect & Kotlin Specialist",
-                    "Consumer Mobile & FinTech",
-                    "$145,000 - $185,000",
-                    listOf(
-                        UserSkill(userId = uid, skillName = "Kotlin & Coroutines", category = "Mobile", proficiencyLevel = 5, verified = true),
-                        UserSkill(userId = uid, skillName = "Jetpack Compose", category = "Mobile", proficiencyLevel = 5, verified = true),
-                        UserSkill(userId = uid, skillName = "Room & SQLite Persistence", category = "Mobile", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "Android Architecture (MVVM/MVI)", category = "Mobile", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "Performance Profiling & Memory Leaks", category = "Mobile", proficiencyLevel = 3, verified = false),
-                        UserSkill(userId = uid, skillName = "Gradle & CI/CD Automation", category = "DevOps & Cloud", proficiencyLevel = 3, verified = false)
-                    ),
-                    listOf(
-                        PortfolioProject(
-                            userId = uid,
-                            title = "High-Performance Mobile Finance & Trading App",
-                            description = "Real-time crypto & stock portfolio tracker with Jetpack Compose Canvas charts, offline Room caching, and biometrics.",
-                            repositoryUrl = "https://github.com/alexchen/compose-fintech",
-                            liveUrl = "https://play.google.com/store/apps/details?id=com.fintech.app",
-                            status = "completed",
-                            technologies = "Kotlin, Jetpack Compose, Room, Coroutines, Flow, Retrofit",
-                            skillsTargeted = "Mobile, Jetpack Compose, State Management"
-                        ),
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Offline-First Voice AI Audio Journal",
-                            description = "Low-latency audio transcription and AI summarizer using on-device ML Kit and background Coroutine workers.",
-                            repositoryUrl = "https://github.com/alexchen/voice-ai-journal",
-                            liveUrl = "https://play.google.com/store/apps/details?id=com.voiceai.journal",
-                            status = "in_progress",
-                            technologies = "Kotlin, Room, WorkManager, CameraX, Compose M3",
-                            skillsTargeted = "Mobile, Background Processing, On-Device AI"
-                        )
-                    )
-                )
-            }
-            "AI / Machine Learning Engineer" -> {
-                Quint(
-                    "Applied AI Engineer & LLM Systems Specialist",
-                    "Enterprise AI & Autonomous Agents",
-                    "$160,000 - $210,000",
-                    listOf(
-                        UserSkill(userId = uid, skillName = "Python & PyTorch", category = "Programming Languages", proficiencyLevel = 5, verified = true),
-                        UserSkill(userId = uid, skillName = "LLM Prompting & Function Calling", category = "AI & ML", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "RAG & Vector Embeddings", category = "AI & ML", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "Vector Databases (pgvector/Pinecone)", category = "AI & ML", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "FastAPI & Model Serving", category = "Backend", proficiencyLevel = 3, verified = false),
-                        UserSkill(userId = uid, skillName = "Data Pipelines & Feature Stores", category = "Data", proficiencyLevel = 3, verified = false)
-                    ),
-                    listOf(
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Enterprise Autonomous RAG Knowledge Base",
-                            description = "High-accuracy semantic document intelligence engine with hybrid lexical-vector retrieval and self-corrective query reranking.",
-                            repositoryUrl = "https://github.com/alexchen/enterprise-rag",
-                            liveUrl = "https://rag-demo.careerhub.ai",
-                            status = "completed",
-                            technologies = "Python, FastAPI, pgvector, LangChain, OpenAI/Gemini",
-                            skillsTargeted = "AI, Vector Search, Information Retrieval"
-                        ),
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Agentic Code Review & Quality Assurance Bot",
-                            description = "Multi-agent LLM workflow analyzing PR diffs against security vulnerabilities, test coverage gaps, and architectural anti-patterns.",
-                            repositoryUrl = "https://github.com/alexchen/agentic-pr-review",
-                            liveUrl = "https://pr-agent.careerhub.ai",
-                            status = "in_progress",
-                            technologies = "Python, PyTorch, Transformers, GitHub Webhooks",
-                            skillsTargeted = "AI Agents, Code Analysis, Developer Tooling"
-                        )
-                    )
-                )
-            }
-            "DevOps / Cloud Platform Engineer" -> {
-                Quint(
-                    "Cloud Infrastructure & Platform Architect",
-                    "Cloud Computing & SaaS Infrastructure",
-                    "$150,000 - $195,000",
-                    listOf(
-                        UserSkill(userId = uid, skillName = "Kubernetes & Container Orchestration", category = "DevOps & Cloud", proficiencyLevel = 5, verified = true),
-                        UserSkill(userId = uid, skillName = "AWS Cloud Architecture", category = "DevOps & Cloud", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "Terraform & Infrastructure-as-Code", category = "DevOps & Cloud", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "CI/CD Automation (GitHub Actions)", category = "DevOps & Cloud", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "Observability (Prometheus/Grafana)", category = "DevOps & Cloud", proficiencyLevel = 3, verified = false),
-                        UserSkill(userId = uid, skillName = "Linux Internals & Bash Scripting", category = "Programming Languages", proficiencyLevel = 4, verified = true)
-                    ),
-                    listOf(
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Multi-Region Kubernetes Platform with GitOps",
-                            description = "Automated zero-downtime cluster provisioning with Terraform, ArgoCD GitOps pipelines, and Istio service mesh mTLS.",
-                            repositoryUrl = "https://github.com/alexchen/gitops-k8s-platform",
-                            liveUrl = "https://grafana.cloud-infra.dev",
-                            status = "completed",
-                            technologies = "Kubernetes, Terraform, ArgoCD, Helm, AWS EKS, Prometheus",
-                            skillsTargeted = "DevOps, Kubernetes, Infrastructure-as-Code"
-                        ),
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Serverless Cloud Security Auditor & Auto-Remediator",
-                            description = "Event-driven security scanner detecting S3 public buckets, unrotated IAM keys, and deploying automated remediation lambdas.",
-                            repositoryUrl = "https://github.com/alexchen/cloud-security-auditor",
-                            liveUrl = "https://security.cloud-infra.dev",
-                            status = "in_progress",
-                            technologies = "AWS Lambda, Python, EventBridge, CloudWatch",
-                            skillsTargeted = "Cloud Security, Serverless, Compliance Automation"
-                        )
-                    )
-                )
-            }
-            else -> {
-                // Full Stack Engineer
-                Quint(
-                    "Senior Full Stack Software Architect",
-                    "Enterprise B2B Software & FinTech",
-                    "$140,000 - $180,000",
-                    listOf(
-                        UserSkill(userId = uid, skillName = "TypeScript & React", category = "Frontend", proficiencyLevel = 5, verified = true),
-                        UserSkill(userId = uid, skillName = "Node.js & Express / NestJS", category = "Backend", proficiencyLevel = 5, verified = true),
-                        UserSkill(userId = uid, skillName = "PostgreSQL & Database Design", category = "Databases", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "Redis Caching & PubSub", category = "Databases", proficiencyLevel = 3, verified = false),
-                        UserSkill(userId = uid, skillName = "Docker & Containerization", category = "DevOps & Cloud", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "RESTful & GraphQL API Design", category = "Backend", proficiencyLevel = 4, verified = true)
-                    ),
-                    listOf(
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Distributed Real-Time Collaboration Canvas",
-                            description = "Multiplayer interactive whiteboard powered by WebSockets, CRDT synchronization algorithms, and Redis pub/sub backplane.",
-                            repositoryUrl = "https://github.com/alexchen/realtime-canvas",
-                            liveUrl = "https://canvas.dev-preview.app",
-                            status = "completed",
-                            technologies = "TypeScript, React, Node.js, WebSockets, Redis, PostgreSQL",
-                            skillsTargeted = "Full Stack, Concurrency, Real-Time Architecture"
-                        ),
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Idempotent Payment Gateway & Ledger Engine",
-                            description = "High-throughput financial ledger handling double-entry accounting, distributed locks, and automated reconciliation.",
-                            repositoryUrl = "https://github.com/alexchen/payment-ledger",
-                            liveUrl = "https://ledger.dev-preview.app",
-                            status = "in_progress",
-                            technologies = "Node.js, TypeScript, PostgreSQL, Docker, Jest",
-                            skillsTargeted = "Backend, Distributed Transactions, Financial Systems"
-                        )
-                    )
-                )
-            }
-        }
+        dao.insertOrUpdateProfile(applyCareerStarterRole(currentProfile, uid, normalizedRole))
 
-        // 1. Update Profile
-        dao.insertOrUpdateProfile(
-            currentProfile.copy(
-                id = uid,
-                targetRole = roleName,
-                headline = headline,
-                targetIndustry = industry,
-                targetSalary = salary,
-                readinessScore = 82
-            )
-        )
-
-        // 2. Refresh Skills & Projects
-        dao.clearUserSkills(uid)
-        dao.insertUserSkills(skills)
-
-        dao.clearProjects(uid)
-        projects.forEach { dao.insertProject(it) }
-
-        // 3. Recalibrate Skill Gaps and Roadmap
-        recalibrateSkillGaps(roleName, uid)
-        generateRoadmapForRole(roleName, uid)
+        // Recalculate derived guidance from the user's real evidence only.
+        // Never clear or fabricate user skills, projects, salary, headline, or readiness.
+        recalibrateSkillGaps(normalizedRole, uid)
+        generateRoadmapForRole(normalizedRole, uid)
         recalibrateAudit(uid)
 
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
                 userId = uid,
-                eventName = "Career Preset Applied",
-                detail = "Applied full 1-click starter configuration for $roleName."
+                eventName = "Career Target Role Updated",
+                detail = "Updated target role to $normalizedRole; existing skills and projects were preserved."
             )
         )
     }
@@ -1674,15 +1508,13 @@ class CareerRepository(
     }
 }
 
+internal fun applyCareerStarterRole(profile: UserProfile, userId: String, roleName: String): UserProfile {
+    require(roleName.isNotBlank()) { "Target role cannot be blank." }
+    return profile.copy(id = userId, targetRole = roleName.trim())
+}
+
 internal fun shouldSeedInitialCodingChallenges(
     seedChallengeId: String?,
     existingSeedChallenge: CodingChallenge?
 ): Boolean = seedChallengeId != null && existingSeedChallenge == null
 
-private data class Quint<A, B, C, D, E>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D,
-    val fifth: E
-)
