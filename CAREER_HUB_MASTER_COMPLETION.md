@@ -132,3 +132,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - The Android raw-text resume importer previously initialized its editable field with `ResumeParser.SAMPLE_IMPORT_RESUMES.first()`. A user who selected the import tab and pressed “Parse & Sync to User Profile” without replacing that sample could write a demo candidate's data into their real profile.
 - Changed the import field to start empty and removed the sample parser dependency from this screen. User-entered resume text or a selected document is now required before import.
 - Commit: `cab46e274d3aa0a0f5a5a89a5a97da39f7ff50d8`. Exact-head Android CI pending.
+
+
+## 2026-12-09 readiness evidence correction
+- The deterministic readiness fallback previously awarded an artificial 50% skill baseline (then a minimum score of 10) even when the user had no recorded skills. Unknown roles silently used the Full Stack Engineer matrix. When Gemini was configured, its numeric score and gap list could replace the evidence-derived values.
+- Readiness now scores an empty skill profile at 0, derives gaps from the configured role matrix, and allows Gemini only to provide a constrained explanation. Numeric score and gaps remain deterministic. Unsupported roles return `assessmentAvailable=false`; `/career/analyze` and `/roadmap/generate` return 422 instead of persisting a generic Full Stack result. Added a Cloud Infrastructure Engineer matrix.
+- Added tests for empty-profile zero score, unsupported-role no-assessment, Gemini unable to inflate score/suppress gaps, and HTTP 422/no-write behavior for unsupported or missing roles.
+- Commit: `4ee8edd8cb8d87ffbe774bc3c6ee9a4567d687e4`. Exact-head CI pending.
