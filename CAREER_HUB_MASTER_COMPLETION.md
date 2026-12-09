@@ -166,3 +166,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Recommendations now require a role-matched career-analysis event; gaps, roadmap, resume and interview records are filtered to the active target role. A completed zero-gap analysis proceeds to the next incomplete milestone. Final evidence uses the current-role saved score or explicitly states that no score is available; no fallback percentage is invented.
 - Expanded the security/e2e suite with stale-role assets, zero-gap analysis progression, current-role resume/interview checks and a zero-score final-action assertion.
 - Commit: `909555814e6fde4ce482c340e45d7b4189fa164b`. Exact-head CI pending.
+
+
+## 2026-12-09 dashboard zero-evidence display correction
+- `/readiness/current` can return a persisted snapshot even when every pillar has confidence 0. The dashboard previously treated any non-null snapshot as an available score and displayed `0%`, which implied a measured zero rather than no assessment evidence.
+- The Readiness Index now shows `Calibrating` whenever the authoritative snapshot has zero evidence confidence. The readiness map still shows `0/9` pillars with evidence and each pillar as needing evidence. Added a UI regression with an explicit zero-confidence snapshot.
+- Commit: `3ef5cb83ce04ec44e200e8a66256bb41b723c625`. Exact-head CI pending.
