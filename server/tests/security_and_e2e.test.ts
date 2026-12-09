@@ -160,6 +160,22 @@ async function runSecurityAndE2ETests() {
   }
   console.log(`✅ [7/7] REAL EVENT ANALYTICS & TELEMETRY VERIFIED: Task completion rate = ${analyticsA.tasks.percent}%.`);
 
+  // A saved user-owned project is meaningful activity even without roadmap tasks,
+  // interviews, skill rows, resume analysis or learning progress.
+  const projectOnlyId = `prj_b_${Date.now()}`;
+  db.prepare(`
+    INSERT INTO projects (id, user_id, title, description, status)
+    VALUES (?, ?, 'User B Project', 'A saved project without other activity', 'in_progress')
+  `).run(projectOnlyId, userBId);
+  const projectOnlyAnalytics = AnalyticsService.getUserDashboardAnalytics(userBId);
+  if (!projectOnlyAnalytics.hasSufficientData ||
+      !projectOnlyAnalytics.projects.hasData ||
+      projectOnlyAnalytics.projects.total !== 1) {
+    throw new Error('❌ ANALYTICS DATA PRESENCE FAILED: Project-only users must see their saved project as available activity.');
+  }
+
+  console.log(`✅ PROJECT-ONLY DASHBOARD DATA VERIFIED: ${projectOnlyAnalytics.projects.total} saved project is reflected.`);
+
   console.log('\n======================================================');
   console.log('🎉 ALL SECURITY, ISOLATION & E2E TESTS PASSED 100%');
   console.log('======================================================\n');

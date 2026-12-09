@@ -108,27 +108,18 @@ export class AnalyticsService {
     `).get(userId) as { overall_score: number; overall_confidence: number; score_version: string; created_at: string } | undefined;
     const eventCount = db.prepare('SELECT COUNT(*) as count FROM analytics_events WHERE user_id = ?').get(userId) as { count: number };
 
-    // Activity exists when at least one real user-owned record exists.
+    // Activity exists when at least one real user-owned career record exists.
+    // A saved project or skill gap is valid evidence even when no task, interview,
+    // resume analysis or learning session has been recorded yet.
     const hasSufficientData = (
-      (tasksStat.total > 0) ||
-      (interviewStat.completed_count > 0) ||
-      (skillsStat.count > 0) ||
-      (resumeCountStat.count > 0) ||
-      (learningStat.total_engaged > 0)
+      tasksStat.total > 0 ||
+      interviewStat.completed_count > 0 ||
+      skillsStat.count > 0 ||
+      gapsStat.count > 0 ||
+      projectsStat.total > 0 ||
+      resumeCountStat.count > 0 ||
+      learningStat.total_engaged > 0
     );
-
-    // Calculate genuine readiness score from real data
-    let computedReadiness = 0;
-    if (hasSufficientData && profile?.target_role) {
-      const baseScore = profile.current_readiness_score || 25;
-      const taskContribution = tasksStat.total > 0 ? (tasksStat.completed / tasksStat.total) * 25 : 0;
-      const interviewContribution = interviewStat.completed_count > 0 ? ((interviewStat.avg_score || 0) / 100) * 20 : 0;
-      const resumeContribution = latestResume ? (latestResume.overall_score / 100) * 20 : 0;
-      const projectContribution = Math.min(10, (projectsStat.completed || 0) * 5);
-      const learningContribution = Math.min(10, (learningStat.completed_modules || 0) * 3);
-
-      computedReadiness = Math.min(100, Math.round(baseScore * 0.2 + taskContribution + interviewContribution + resumeContribution + projectContribution + learningContribution));
-    }
 
     return {
       userId,
