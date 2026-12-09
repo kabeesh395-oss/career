@@ -358,6 +358,7 @@ data class JobApplication(
 @Entity(tableName = "coding_challenges")
 data class CodingChallenge(
     @PrimaryKey val id: String,
+    val userId: String = "legacy_user",
     val title: String,
     val category: String, // "Algorithms", "System Design", "Concurrency", "Architecture"
     val difficulty: String, // "Easy", "Medium", "Hard"

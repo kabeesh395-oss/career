@@ -27,6 +27,9 @@ internal fun nextSprintCompletedMilestones(currentCompleted: Int, totalMilestone
 internal fun skillSprintIdForUser(userId: String, templateId: String): String =
     "sprint_${UUID.nameUUIDFromBytes((userId + ":" + templateId).toByteArray(Charsets.UTF_8))}"
 
+internal fun codingChallengeIdForUser(userId: String, templateId: String): String =
+    "challenge_${UUID.nameUUIDFromBytes((userId + ":" + templateId).toByteArray(Charsets.UTF_8))}"
+
 internal fun isSkillGapForActiveRole(gap: SkillGap, activeRole: String): Boolean =
     activeRole.isNotBlank() && gap.targetRole.trim().equals(activeRole.trim(), ignoreCase = true)
 
@@ -144,7 +147,10 @@ class CareerRepository(
         if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getJobApplicationsFlow(uid)
     }
 
-    val codingChallengesFlow: Flow<List<CodingChallenge>> = dao.getCodingChallengesFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val codingChallengesFlow: Flow<List<CodingChallenge>> = userIdFlow.flatMapLatest { uid ->
+        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getCodingChallengesFlow(uid)
+    }
     val peerMatchesFlow: Flow<List<PeerMatch>> = dao.getPeerMatchesFlow()
     @OptIn(ExperimentalCoroutinesApi::class)
     val skillSprintsFlow: Flow<List<SkillSprint>> = userIdFlow.flatMapLatest { uid ->
@@ -285,11 +291,16 @@ class CareerRepository(
             dao.insertSkillSprints(userSprints)
         }
 
-        val initialChallengeSeedId = BenchmarkCatalog.INITIAL_CODING_CHALLENGES.firstOrNull()?.id
-        val existingChallenges = initialChallengeSeedId?.let { dao.getCodingChallenge(it) }
-        if (shouldSeedInitialCodingChallenges(initialChallengeSeedId, existingChallenges)) {
-            dao.insertCodingChallenges(BenchmarkCatalog.INITIAL_CODING_CHALLENGES)
-            dao.insertPeerMatches(BenchmarkCatalog.INITIAL_PEER_MATCHES)
+        if (uid.isNotBlank() && uid != "legacy_user") {
+            val initialChallengeSeedId = BenchmarkCatalog.INITIAL_CODING_CHALLENGES.firstOrNull()?.id
+            val scopedSeedId = initialChallengeSeedId?.let { codingChallengeIdForUser(uid, it) }
+            val existingSeed = dao.getCodingChallenges(uid).firstOrNull { it.id == scopedSeedId }
+            if (shouldSeedInitialCodingChallenges(scopedSeedId, existingSeed)) {
+                val userChallenges = BenchmarkCatalog.INITIAL_CODING_CHALLENGES.map { template ->
+                    template.copy(id = codingChallengeIdForUser(uid, template.id), userId = uid)
+                }
+                dao.insertCodingChallenges(userChallenges)
+            }
         }
 
         val existingOpps = dao.getAllOpportunities()
@@ -1469,7 +1480,7 @@ class CareerRepository(
 
     // === CODING SANDBOX ACTIONS ===
     suspend fun toggleCodingChallengeCompletion(challengeId: String) = withContext(Dispatchers.IO) {
-        val challenge = dao.getCodingChallenge(challengeId)
+        val challenge = dao.getCodingChallenge(challengeId, currentUid())
         if (challenge != null) {
             val updated = challenge.copy(isCompleted = !challenge.isCompleted)
             dao.updateCodingChallenge(updated)

@@ -98,3 +98,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Unit tests added; migration and Android CI pending.
 
 - Sprint gap generation is role-scoped: UI only lists gaps for the active target role, and repository creation rejects stale-role or role-less gaps. Added role-scope regression tests; CI pending.
+
+
+## 2026-12-09 coding sandbox account isolation
+- Coding challenge completion is now stored on per-account challenge rows. Room 6→7 adds `userId`; DAO reads and updates are owner-filtered and each authenticated user gets stable-ID copies of the starter challenges.
+- Added stable-ID isolation test. Existing legacy rows remain under `legacy_user`; no arbitrary reassignment. CI pending.

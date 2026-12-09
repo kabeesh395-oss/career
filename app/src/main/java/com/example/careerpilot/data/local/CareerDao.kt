@@ -267,11 +267,14 @@ interface CareerDao {
     suspend fun clearJobApplications(userId: String)
 
     // Coding Sandbox Challenges
-    @Query("SELECT * FROM coding_challenges ORDER BY isCompleted ASC, difficulty ASC")
-    fun getCodingChallengesFlow(): Flow<List<CodingChallenge>>
+    @Query("SELECT * FROM coding_challenges WHERE userId = :userId ORDER BY isCompleted ASC, difficulty ASC")
+    fun getCodingChallengesFlow(userId: String): Flow<List<CodingChallenge>>
 
-    @Query("SELECT * FROM coding_challenges WHERE id = :id LIMIT 1")
-    suspend fun getCodingChallenge(id: String): CodingChallenge?
+    @Query("SELECT * FROM coding_challenges WHERE userId = :userId")
+    suspend fun getCodingChallenges(userId: String): List<CodingChallenge>
+
+    @Query("SELECT * FROM coding_challenges WHERE id = :id AND userId = :userId LIMIT 1")
+    suspend fun getCodingChallenge(id: String, userId: String): CodingChallenge?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCodingChallenge(challenge: CodingChallenge)
