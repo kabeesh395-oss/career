@@ -248,3 +248,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Actual matching remains through `JobMatcherEngine` when a job description is analyzed. CI pending.
 
 - Follow-up UI copy pass: replaced the misleading verified-badge icon in Skill Sprints with a neutral practice flag; completion remains explicitly self-reported.
+
+
+## 2026-12-09 conversational interview scoring integrity
+- Found that offline conversational interview scoring used keyword/answer-length heuristics but described the result as excellent technical depth and derived a communication-clarity score as 95% of the same number. This overstated what was measured.
+- The offline fallback now labels its result as a deterministic practice heuristic, discloses that it is not an AI or expert assessment, reports the observable term/word counts, and avoids claiming technical correctness. Follow-up prompt selection is deterministic for a given answer instead of random.
+- Conversational answer records no longer fabricate separate technical-depth or communication-clarity subscores; both are stored as unavailable (0) and the UI displays “Not measured”. The overall value is labeled as a practice estimate.
+- Added unit tests for offline disclosure, bounded scoring and deterministic prompt selection. Exact-head Android CI is required before marking this verified.

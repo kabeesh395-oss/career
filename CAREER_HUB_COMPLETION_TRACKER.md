@@ -123,3 +123,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Job application tracker: removed hardcoded 85% match on manually added applications; no score is shown/assumed until an actual JD match runs. Unit regression added; CI pending.
 
 - Skill Sprint UI: replaced the verified credential icon with a neutral practice flag to match the self-reported completion wording.
+
+
+## 2026-12-09 conversational interview scoring integrity
+- Found that offline conversational interview scoring used keyword/answer-length heuristics but described the result as excellent technical depth and derived a communication-clarity score as 95% of the same number. This overstated what was measured.
+- The offline fallback now labels its result as a deterministic practice heuristic, discloses that it is not an AI or expert assessment, reports the observable term/word counts, and avoids claiming technical correctness. Follow-up prompt selection is deterministic for a given answer instead of random.
+- Conversational answer records no longer fabricate separate technical-depth or communication-clarity subscores; both are stored as unavailable (0) and the UI displays “Not measured”. The overall value is labeled as a practice estimate.
+- Added unit tests for offline disclosure, bounded scoring and deterministic prompt selection. Exact-head Android CI is required before marking this verified.

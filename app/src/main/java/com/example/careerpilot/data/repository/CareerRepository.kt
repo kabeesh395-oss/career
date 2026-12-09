@@ -1443,10 +1443,10 @@ class CareerRepository(
             rubric = "Production trade-offs & edge cases",
             answerText = userAnswer,
             score = score,
-            clarityScore = (score * 0.95f).toInt().coerceIn(40, 98),
-            technicalScore = score,
+            clarityScore = 0, // No separate communication metric is measured by this single combined evaluation.
+            technicalScore = 0, // The stored score is an overall practice estimate, not a technical-depth subscore.
             feedback = aiMessage.feedbackSnippet ?: "Completed round.",
-            suggestedImprovement = if (score >= 80) "Maintain deep quantitative metric focus." else "Quantify latencies and error boundaries under concurrency."
+            suggestedImprovement = "Review the question-specific evaluation criteria and validate your answer with a qualified reviewer; this practice estimate is not a verified skill assessment."
         )
         dao.insertInterviewAnswer(newAnswer)
 
