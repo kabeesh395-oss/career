@@ -100,3 +100,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Exact client assertion root cause: dashboard correctly renders multiple independent “Analytics unavailable” labels; regression test used singular `getByText`. Commit `db4fdbf` changes the assertion to count all matching labels.
 - Run #153 Android failure was due to the same missing import; commit `db4fdbf` adds `org.json.JSONArray`. Client suite was still running at inspection; the preceding run showed 45 passing tests, one failed assertion, and a Vitest worker SIGABRT while loading ProfilePage.test.tsx. The worker failure remains to be independently confirmed after the assertion fix.
 - Vercel email confirms the PR #11 previews for `career` and `career0978` were Ready on Dec 8. This is preview status only, not production deployment verification.
+
+
+## 2026-12-09 dashboard analytics correction
+- Review of `AnalyticsService.getUserDashboardAnalytics` found that `hasSufficientData` ignored saved projects and skill-gap rows. A user with a project but no roadmap tasks, interviews, skills, resume analysis or learning activity was incorrectly shown as having no activity.
+- Updated the data-presence predicate to include user-owned project and skill-gap counts. Removed an unused legacy computed-readiness block that used an artificial 25-point baseline; readiness continues to come only from the persisted nine-pillar snapshot.
+- Added a project-only user regression to `server/tests/security_and_e2e.test.ts`. CI execution is pending; do not mark this test verified until the backend quality gate runs on the exact branch head.
+- Implementation commit: `f1463584939430b091ab92a5ed715db577d3d44b`.
