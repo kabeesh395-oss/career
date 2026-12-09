@@ -121,6 +121,7 @@ const ROLE_SKILL_REQUIREMENTS: Record<string, Array<{ skill: string; category: s
 
 function isValidGeminiReadinessResult(value: unknown): value is {
   readinessScore: number;
+  roleRequirementsSummary?: string;
   skillGaps: Array<{
     skillName: string;
     category: string;
