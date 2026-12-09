@@ -324,13 +324,13 @@ async function runRuntimeQaPass() {
       results.push({
         area: 'Analytics',
         result: 'PASS',
-        evidence: `Audit stream captures ${events.length} verified telemetry events (${eventNames.join(', ')}). Focused on audit trail rather than duplicating dashboard summary.`
+        evidence: `Activity feed records ${events.length} application activity events (${eventNames.join(', ')}). This feed is informational and is not a security audit log.`
       });
     } else {
       results.push({
         area: 'Analytics',
         result: 'FAIL',
-        evidence: 'Analytics audit event stream failed to log authentic session activity.'
+        evidence: 'Analytics activity events failed to record the tested application actions.'
       });
     }
   } catch (err: any) {

@@ -77,7 +77,7 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 - Quality Gate #113: exact commit `26fd61f063786389f7705bcdbbef66b3e1dbeefe` passed all six jobs.
 - Quality Gate #114: commit `081880f60d97336a1d23bd86c82284af0411a2ab` passed all six jobs, including analytics provenance and learning-progress HTTP tests.
 - Quality Gates #115–#122 caught and exposed real integration issues (Gemini TypeScript narrowing, HTTP test regex, duplicate `.js` API entrypoint, DOCX filename normalization); each was fixed in subsequent commits. Those failing historical runs are not treated as current verification.
-- Quality Gate #123 targets commit `a30eceda85c2fde1793e40a783684d677d537b1a`; queued at last inspection.
+- Quality Gate #123 targets commit `a30eceda85c2fde1793e40a783684d677d537b1a`; backend, client, secret scanning, repository inspection and dependency remediation passed; Android unit tests were in progress at last inspection.
 
 - Quality Gate #85: all five jobs passed on the server Zod 4 migration and route compatibility changes.
 - Quality Gate #86: backend and client jobs passed; npm audit server/client both zero; Android Gradle unit test job was still in progress at last inspection.

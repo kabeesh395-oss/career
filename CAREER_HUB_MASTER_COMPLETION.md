@@ -111,7 +111,7 @@ Related account-deletion PR: https://github.com/kabeesh395-oss/career/pull/12
 - Current branch head at last commit: `a30eceda85c2fde1793e40a783684d677d537b1a` (plus pending tracker/env/native-test commit if advanced later).
 - Quality Gate #114 passed six of six jobs for the analytics provenance and learning progress changes.
 - Quality Gates #115–#122 caught TypeScript/test/integration issues and were not green. Fixes are committed; do not treat any of those failed runs as successful verification.
-- Quality Gate #123 is queued for the resume filename normalization and browser/native auth work; inspect the exact head and all job conclusions before claiming pass.
+- Quality Gate #123: backend, client, secret scanning, repository inspection and dependency remediation passed for commit `a30eceda85c2fde1793e40a783684d677d537b1a`; Android Gradle unit tests were still in progress. A newer commit adds native WebView auth coverage and tracker/environment docs; its own CI must be checked.
 - Browser auth now uses HttpOnly cookies with CSRF proof for web-origin requests; native clients retain bearer tokens via `X-Client-Platform: native`. Production cross-origin behavior remains unverified.
 - `server/.env.example` documents `AUTH_COOKIE_SAME_SITE=None` for cross-site HTTPS frontend/API deployments.
 
