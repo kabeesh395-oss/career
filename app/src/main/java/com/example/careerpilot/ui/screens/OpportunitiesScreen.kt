@@ -545,18 +545,18 @@ private fun OpportunityCard(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Match Score Badge
+                    // Catalog scores are static and are not a user-specific assessment.
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(Dimens.RadiusFull))
-                            .background(SuccessGreen.copy(alpha = 0.15f))
+                            .background(BgCard)
                             .padding(horizontal = Dimens.SpaceSm, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "${opportunity.matchScore}% Match",
+                            text = "Match not assessed",
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = SuccessGreenLight
+                            fontWeight = FontWeight.Medium,
+                            color = TextSecondary
                         )
                     }
 
@@ -859,25 +859,23 @@ private fun OpportunityDetailModal(
                             color = TextPrimary
                         )
 
-                        if (opportunity.careerRoiSummary.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(Dimens.SpaceMd))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(Dimens.RadiusSm))
-                                    .background(SuccessGreen.copy(alpha = 0.12f))
-                                    .border(1.dp, SuccessGreen.copy(alpha = 0.3f), RoundedCornerShape(Dimens.RadiusSm))
-                                    .padding(Dimens.SpaceMd),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Default.TrendingUp, contentDescription = null, tint = SuccessGreenLight, modifier = Modifier.size(Dimens.IconMd))
-                                Spacer(modifier = Modifier.width(Dimens.SpaceSm))
-                                Column {
-                                    Text("Career & Salary ROI Impact", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = SuccessGreenLight)
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(opportunity.careerRoiSummary, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
-                                }
-                            }
+                        Spacer(modifier = Modifier.height(Dimens.SpaceMd))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(Dimens.RadiusSm))
+                                .background(BgCard)
+                                .border(1.dp, BorderSubtle, RoundedCornerShape(Dimens.RadiusSm))
+                                .padding(Dimens.SpaceMd),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Info, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(Dimens.IconMd))
+                            Spacer(modifier = Modifier.width(Dimens.SpaceSm))
+                            Text(
+                                "Career Hub has not independently verified program outcomes, salary impact, fees, prizes, or deadlines. Confirm eligibility and current details with the official provider before applying.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
                         }
                     }
                 }
@@ -893,7 +891,7 @@ private fun OpportunityDetailModal(
                         horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSm)
                     ) {
                         SpecCard(
-                            label = "Cost / Reward",
+                            label = "Listed Cost / Reward",
                             value = opportunity.costOrPrize,
                             icon = Icons.Default.MonetizationOn,
                             tint = SuccessGreenLight,
@@ -913,7 +911,7 @@ private fun OpportunityDetailModal(
                         horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceSm)
                     ) {
                         SpecCard(
-                            label = "Schedule",
+                            label = "Listed Schedule",
                             value = opportunity.deadlineOrSchedule,
                             icon = Icons.Default.CalendarMonth,
                             tint = WarningAmberLight,
