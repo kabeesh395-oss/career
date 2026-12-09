@@ -76,7 +76,7 @@ router.post('/start', async (req: AuthenticatedRequest, res: Response, next) => 
   } catch (err: any) {
     if (err.name === 'ZodError') {
       return res.status(422).json({
-        error: { code: 'VALIDATION_ERROR', message: err.errors.map((e: any) => e.message).join(', ') }
+        error: { code: 'VALIDATION_ERROR', message: err.issues.map((e: any) => e.message).join(', ') }
       });
     }
     next(err);
@@ -210,7 +210,7 @@ router.post('/:interviewId/answer', async (req: AuthenticatedRequest, res: Respo
   } catch (err: any) {
     if (err.name === 'ZodError') {
       return res.status(422).json({
-        error: { code: 'VALIDATION_ERROR', message: err.errors.map((e: any) => e.message).join(', ') }
+        error: { code: 'VALIDATION_ERROR', message: err.issues.map((e: any) => e.message).join(', ') }
       });
     }
     next(err);

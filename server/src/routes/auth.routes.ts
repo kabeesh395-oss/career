@@ -81,7 +81,7 @@ router.post('/signup', async (req, res, next) => {
       return res.status(422).json({
         error: {
           code: 'VALIDATION_ERROR',
-          message: err.errors.map((e: any) => e.message).join(', ')
+          message: err.issues.map((e: any) => e.message).join(', ')
         }
       });
     }
@@ -137,7 +137,7 @@ router.post('/login', async (req, res, next) => {
       return res.status(422).json({
         error: {
           code: 'VALIDATION_ERROR',
-          message: err.errors.map((e: any) => e.message).join(', ')
+          message: err.issues.map((e: any) => e.message).join(', ')
         }
       });
     }
