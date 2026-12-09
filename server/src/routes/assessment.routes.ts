@@ -16,8 +16,14 @@ const aptitudeQuestions = [
   { id: 'q5', prompt: 'If CODE is written as DPEF by shifting each letter one place forward, how is AI written?', options: ['BJ', 'BH', 'CJ', 'AJ'], answer: 'BJ', explanation: 'A becomes B and I becomes J.' }
 ] as const;
 
-const AptitudeSchema = z.object({
-  answers: z.record(z.string(), z.string()).refine(value => Object.keys(value).length === aptitudeQuestions.length, 'Answer all five questions.')
+const expectedAptitudeAnswerIds = aptitudeQuestions.map(question => question.id);
+
+export const AptitudeSchema = z.object({
+  answers: z.record(z.string(), z.string()).refine(
+    value => expectedAptitudeAnswerIds.every(id => Object.hasOwn(value, id))
+      && Object.keys(value).every(id => expectedAptitudeAnswerIds.includes(id as typeof expectedAptitudeAnswerIds[number])),
+    'Submit exactly one answer for each of the five questions.'
+  )
 });
 
 const CommunicationSchema = z.object({
