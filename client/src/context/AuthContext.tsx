@@ -94,6 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ email, password }),
     });
     if (data.token) setToken(data.token);
+    if (!isNativePlatform()) localStorage.removeItem('cp_logout_pending');
     setUser(data.user);
     await restoreSession();
   };
@@ -111,6 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     try {
       await api('/auth/logout', { method: 'POST' });
+      if (!isNativePlatform()) localStorage.removeItem('cp_logout_pending');
     } catch {
       // A browser keeps an offline logout intent until its HttpOnly cookie can be revoked.
       if (!isNativePlatform()) localStorage.setItem('cp_logout_pending', '1');

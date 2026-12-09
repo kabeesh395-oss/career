@@ -102,6 +102,7 @@ describe('AuthContext & AuthProvider', () => {
 
     expect(apiClient.clearToken).toHaveBeenCalled();
     expect(localStorage.getItem('cp_token')).toBeNull();
+    expect(localStorage.getItem('cp_logout_pending')).toBeNull();
     expect(result.current.user).toBeNull();
     expect(result.current.profile).toBeNull();
   });
@@ -196,6 +197,7 @@ describe('AuthContext & AuthProvider', () => {
 
   it('revokes the server session before clearing local authentication state', async () => {
     localStorage.setItem('cp_token', 'active_token');
+    localStorage.setItem('cp_logout_pending', '1');
 
     (apiClient.api as any).mockImplementation(async (endpoint: string, options?: RequestInit) => {
       if (endpoint === '/auth/logout') {
@@ -241,6 +243,7 @@ describe('AuthContext & AuthProvider', () => {
     expect(apiClient.api).toHaveBeenLastCalledWith('/auth/logout', { method: 'POST' });
     expect(apiClient.clearToken).toHaveBeenCalled();
     expect(localStorage.getItem('cp_token')).toBeNull();
+    expect(localStorage.getItem('cp_logout_pending')).toBe('1');
     expect(result.current.user).toBeNull();
     expect(result.current.profile).toBeNull();
   });

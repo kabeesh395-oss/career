@@ -261,3 +261,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - The Analytics page previously rendered empty-state metric cards after the dashboard analytics API failed, which could make an outage look like a user with no data. It now presents a dedicated unavailable state with a working retry action until a successful response arrives.
 - Updated telemetry copy to distinguish saved career records from raw telemetry-event counts and removed stale text claiming event tracking was not enabled.
 - Added client regression tests for API failure, retry, and successful recovery. Exact-head CI pending.
+
+
+## 2026-12-09 browser offline-logout recovery
+- Found a session-recovery edge case: after an offline browser logout, `cp_logout_pending` intentionally remains so the server session can be revoked later. If the user logged in again before a reload, the stale intent could be replayed during the new session restoration and immediately revoke the newly created session.
+- Successful browser login/signup now clear the stale intent before session restoration; successful logout clears any stale intent, while failed logout preserves it for retry.
+- Added AuthContext regressions for successful re-login, successful revocation and offline intent preservation. Exact-head client CI pending.
