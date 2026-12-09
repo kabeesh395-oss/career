@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { getDatabase } from '../db/database.js';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth.js';
 import { AnalyticsService } from '../services/analytics.service.js';
+import { AIService } from '../services/ai.service.js';
 
 const router = Router();
 router.use(authenticate);

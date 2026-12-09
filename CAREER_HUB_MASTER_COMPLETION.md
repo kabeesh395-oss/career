@@ -301,3 +301,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## 2026-12-09 onboarding role allowlist
 - The onboarding API now rejects roles outside the server's supported readiness benchmark catalog instead of persisting a role that cannot be assessed. Added a backend regression for unsupported-role rejection.
+
+
+## 2026-12-09 onboarding compile review
+- Static review found the new onboarding allowlist check referenced `AIService` without importing it in `profile.routes.ts`. Added the explicit import before CI; this was not marked as a passing build.
