@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { api } from '../../api/client';
+import { api, apiBlob } from '../../api/client';
 
 type ProcessingStep = 'idle' | 'uploading' | 'success' | 'error';
 
@@ -114,6 +114,51 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
       }
     } catch (err: any) {
       setError(err?.message || 'Failed to delete resume.');
+    }
+  };
+
+  const downloadResumeDocx = async (id: string) => {
+    setError('');
+    try {
+      const blob = await apiBlob(`/resume/${encodeURIComponent(id)}/export?format=docx`);
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = 'career-hub-resume.docx';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (err: any) {
+      setError(err?.message || 'Could not export the resume as DOCX.');
+    }
+  };
+
+  const printResumePdf = async (id: string) => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      setError('Allow pop-ups to open the print view, then choose Save as PDF.');
+      return;
+    }
+    printWindow.document.write('<!doctype html><html><head><title>Career Hub Resume</title></head><body><p>Preparing resume…</p></body></html>');
+    printWindow.document.close();
+    setError('');
+    try {
+      const content = await api('/resume/' + encodeURIComponent(id) + '/content') as { filename: string; text: string };
+      const escaped = content.text.replace(/[&<>]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[character]!));
+      const title = content.filename.replace(/[&<>"]/g, '');
+      printWindow.document.open();
+      printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>
+        @page { size: A4; margin: 18mm; }
+        body { font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 10.5pt; line-height: 1.45; }
+        h1 { font-size: 17pt; margin: 0 0 14pt; overflow-wrap: anywhere; }
+        pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
+        @media screen { body { max-width: 780px; margin: 32px auto; padding: 24px; } }
+      </style></head><body><h1>${title}</h1><pre>${escaped}</pre><script>window.addEventListener('load', () => window.print());</script></body></html>`);
+      printWindow.document.close();
+    } catch (err: any) {
+      printWindow.close();
+      setError(err?.message || 'Could not prepare the resume print view.');
     }
   };
 
@@ -422,6 +467,14 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
                   >
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 14, fontWeight: 600, color: '#e2e8f0', wordBreak: 'break-word' }}>{r.original_filename}</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                        <button type="button" className="btn-secondary" onClick={() => printResumePdf(r.id)} style={{ fontSize: 12, padding: '5px 10px' }}>
+                          Print / Save PDF
+                        </button>
+                        <button type="button" className="btn-secondary" onClick={() => downloadResumeDocx(r.id)} style={{ fontSize: 12, padding: '5px 10px' }}>
+                          Download DOCX
+                        </button>
+                      </div>
                       <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
                         {(r.file_size / 1024).toFixed(1)} KB · Status: <strong>{r.status}</strong> · {new Date(r.created_at).toLocaleDateString()}
                       </div>

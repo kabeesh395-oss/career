@@ -7,6 +7,7 @@ import { uploadResume, validateResumeFile } from '../middleware/upload.js';
 import { extractTextFromResume, parseResumeContent, analyzeJobDescription } from '../services/resume.service.js';
 import { AIService } from '../services/ai.service.js';
 import { AnalyticsService } from '../services/analytics.service.js';
+import { createResumeDocx } from '../services/resumeExport.service.js';
 
 const router = Router();
 router.use(authenticate);
@@ -33,6 +34,56 @@ router.get('/', (req: AuthenticatedRequest, res: Response, next) => {
       latestAnalysis: formattedAnalyses[0] || null,
       analyses: formattedAnalyses
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/resume/:id/export?format=docx
+// Export only the authenticated user's previously extracted resume text.
+router.get('/:id/export', (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const format = typeof req.query.format === 'string' ? req.query.format.toLowerCase() : '';
+    if (format !== 'docx') {
+      return res.status(422).json({ error: { code: 'UNSUPPORTED_EXPORT_FORMAT', message: 'Supported download format: docx. Use Print / Save as PDF in your browser for PDF output.' } });
+    }
+
+    const resume = getDatabase().prepare(
+      'SELECT original_filename, extracted_text FROM resumes WHERE id = ? AND user_id = ?'
+    ).get(req.params.id, req.user!.id) as { original_filename: string; extracted_text: string | null } | undefined;
+    if (!resume) {
+      return res.status(404).json({ error: { code: 'RESUME_NOT_FOUND', message: 'Resume not found.' } });
+    }
+    if (!resume.extracted_text?.trim()) {
+      return res.status(422).json({ error: { code: 'RESUME_TEXT_UNAVAILABLE', message: 'This resume has no extracted text to export.' } });
+    }
+
+    const document = createResumeDocx(resume.extracted_text);
+    const baseName = resume.original_filename.replace(/\\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 60) || 'career-hub-resume';
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename="${baseName}.docx"`);
+    res.setHeader('Content-Length', document.length);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.send(document);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/resume/:id/content (private text for browser print-to-PDF)
+router.get('/:id/content', (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const resume = getDatabase().prepare(
+      'SELECT original_filename, extracted_text FROM resumes WHERE id = ? AND user_id = ?'
+    ).get(req.params.id, req.user!.id) as { original_filename: string; extracted_text: string | null } | undefined;
+    if (!resume) {
+      return res.status(404).json({ error: { code: 'RESUME_NOT_FOUND', message: 'Resume not found.' } });
+    }
+    if (!resume.extracted_text?.trim()) {
+      return res.status(422).json({ error: { code: 'RESUME_TEXT_UNAVAILABLE', message: 'This resume has no extracted text to print.' } });
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.json({ filename: resume.original_filename, text: resume.extracted_text });
   } catch (err) {
     next(err);
   }

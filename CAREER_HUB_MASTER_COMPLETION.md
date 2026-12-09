@@ -21,6 +21,15 @@ Related account-deletion PR: https://github.com/kabeesh395-oss/career/pull/12
 - No production deployment, live Gemini request, or physical Android device test is claimed.
 
 ## Work completed in this execution
+### Resume document export
+- Files: `server/src/services/resumeExport.service.ts`, `server/src/routes/resume.routes.ts`, `client/src/api/client.ts`, `client/src/components/Resume/ResumePage.tsx`, `server/tests/auth_http_flow.test.ts`.
+- Added authenticated owner-only DOCX export from the stored extracted resume text, using a valid OpenXML ZIP package without adding paid dependencies.
+- Added a private no-store text endpoint and browser print view; users can print or save the Unicode-capable HTML view as PDF through the browser's native print dialog.
+- Added resume-card actions for DOCX download and Print / Save PDF.
+- Added HTTP regressions for DOCX parsing/content, print-content retrieval, cache headers, and cross-user 404 isolation.
+- Export is based on the user's uploaded resume text; it does not create missing work history or invent profile details. Structured resume authoring remains separate work.
+- Status: committed; CI pending.
+
 ### Dashboard analytics provenance hardening
 - Files: `server/src/services/analytics.service.ts`, `client/src/components/Analytics/AnalyticsPage.tsx`, `server/tests/auth_http_flow.test.ts`.
 - Removed the fabricated 25-point readiness fallback and the secondary activity-weighted readiness formula. The analytics API now reads only the latest persisted nine-pillar readiness snapshot and returns null when none exists.

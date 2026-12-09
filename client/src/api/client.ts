@@ -80,3 +80,27 @@ export async function api<T = any>(
   return data as T;
 }
 
+export async function apiBlob(endpoint: string): Promise<Blob> {
+  const token = getToken();
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${getApiBase()}${endpoint}`, { method: 'GET', headers });
+  if (response.status === 401) {
+    clearToken();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+      window.location.hash = '';
+    }
+    throw new Error('Session expired. Please log in again.');
+  }
+  if (!response.ok) {
+    let message = `Export failed with status ${response.status}.`;
+    try {
+      const payload = await response.json();
+      message = payload?.error?.message || payload?.message || message;
+    } catch { /* keep generic status message */ }
+    throw new Error(message);
+  }
+  return response.blob();
+}

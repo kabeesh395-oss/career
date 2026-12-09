@@ -3,6 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import mammoth from 'mammoth';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'career-hub-http-auth-'));
 process.env.NODE_ENV = 'test';
@@ -271,6 +272,30 @@ try {
   assert.equal('file_path' in resumeListBody.resumes[0], false);
   assert.equal('stored_filename' in resumeListBody.resumes[0], false);
   assert.equal('extracted_text' in resumeListBody.resumes[0], false);
+
+  const docxExport = await request('/api/resume/resume_privacy_test/export?format=docx', { headers: authHeaders });
+  assert.equal(docxExport.status, 200);
+  assert.match(docxExport.headers.get('content-type') || '', /application\\/vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document/);
+  assert.match(docxExport.headers.get('content-disposition') || '', /candidate-resume\\.docx/);
+  const docxBuffer = Buffer.from(await docxExport.arrayBuffer());
+  const docxText = await mammoth.extractRawText({ buffer: docxBuffer });
+  assert.equal(docxText.value.trim(), 'Private extracted resume text', 'DOCX export must contain only the stored owner resume text');
+
+  const resumeContent = await request('/api/resume/resume_privacy_test/content', { headers: authHeaders });
+  assert.equal(resumeContent.status, 200);
+  const resumeContentBody = await resumeContent.json() as { filename: string; text: string };
+  assert.equal(resumeContentBody.filename, 'candidate-resume.pdf');
+  assert.equal(resumeContentBody.text, 'Private extracted resume text');
+  assert.match(resumeContent.headers.get('cache-control') || '', /no-store/);
+
+  const otherUserToken = (await request('/api/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify({ email: `other_resume_${Date.now()}@example.test`, password, fullName: 'Other User' })
+  }).then(response => response.json()) as { token: string }).token;
+  const forbiddenResumeExport = await request('/api/resume/resume_privacy_test/export?format=docx', {
+    headers: { Authorization: `Bearer ${otherUserToken}` }
+  });
+  assert.equal(forbiddenResumeExport.status, 404, 'resume export must not disclose another user\'s stored content');
 
   const logout = await request('/api/v1/auth/logout', { method: 'POST', headers: authHeaders });
   assert.equal(logout.status, 200);
