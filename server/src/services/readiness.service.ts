@@ -147,7 +147,6 @@ export class ReadinessService {
       try { currentRoleAnalysisData = JSON.parse(currentRoleAnalysis.event_data_json || '{}') as Record<string, unknown>; }
       catch { currentRoleAnalysisData = null; }
     }
-    const interviews = db.prepare("SELECT id, overall_score FROM interviews WHERE user_id = ? AND status = 'completed'").all(userId) as Array<{ id: string; overall_score: number }>;
     const learning = db.prepare('SELECT id, status FROM learning_progress WHERE user_id = ?').all(userId) as Array<{ id: string; status: string }>;
 
     const pillars: Record<ReadinessPillar, PillarResult> = {
@@ -208,9 +207,8 @@ export class ReadinessService {
         : emptyPillar('Add a project with repository or deployment evidence.'),
       aptitude: this.evidencePillar(db, userId, 'aptitude', 'Complete a quantitative and logical aptitude assessment.'),
       communication: this.evidencePillar(db, userId, 'communication', 'Complete a structured communication practice exercise.'),
-      interview: interviews.length > 0
-        ? { score: clamp(interviews.reduce((sum, interview) => sum + asNumber(interview.overall_score), 0) / interviews.length), confidence: Math.min(1, interviews.length / 3), evidence: interviews.map(interview => `interview:${interview.id}`), gaps: [], nextActions: ['Complete another mock interview and improve the lowest rubric score.'] }
-        : emptyPillar('Complete a mock interview.'),
+      // Current mock-interview values are deterministic keyword/length practice indicators, not validated interview evidence.
+      interview: emptyPillar('Complete interview practice and obtain qualified human review; the application practice indicator is not evidence of interview readiness.'),
       profile: profile
         ? { score: clamp((profile.target_role ? 40 : 0) + (profile.onboarding_completed ? 30 : 0) + (profile.education ? 10 : 0) + (profile.experience_years ? 10 : 0) + (profile.headline ? 10 : 0)), confidence: 0.8, evidence: [`profile:${profile.id}`], gaps: profile.onboarding_completed ? [] : ['Onboarding profile is incomplete.'], nextActions: profile.onboarding_completed ? ['Keep your target role and experience current.'] : ['Complete the career profile.'] }
         : emptyPillar('Complete your career profile.'),

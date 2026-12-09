@@ -445,7 +445,7 @@ export class AIService {
         learningObjective: 'Practice structured STAR methodology and system design trade-off communication under time pressure.',
         practiceSuggestion: 'Complete three mock interview rounds and use the clearly labeled practice indicator for self-review; seek human feedback to validate technical correctness.',
         interviewRelevance: 'Direct rehearsal for technical screening and executive interview stages.',
-        description: 'Pass 3 consecutive mock technical and system design interview rounds with >80% score.',
+        description: 'Complete three mock interview rounds and review the deterministic practice indicator with a qualified reviewer; no pass threshold or verified interview grade is provided.',
         category: 'Interview Prep',
         estimatedHours: 6,
         orderIndex: lowGaps.length + 2

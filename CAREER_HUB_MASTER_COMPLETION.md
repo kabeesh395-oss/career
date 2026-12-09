@@ -75,7 +75,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## Remaining work
 
 1. Verify the current exact-head GitHub Actions quality gate and fix every failure. Do not infer success from queued runs or Vercel preview checks.
-2. Complete the remaining dynamic personalized sprint-planning journey and finish route-by-route responsive/accessibility/broken-link audits. Onboarding, profile presets, JD matching and primary navigation now have explicit frontend/backend regressions; their latest code is awaiting CI.
+2. Finish route-by-route responsive/accessibility/broken-link audits and add an Android UI journey test for gap-generated sprint creation and progress persistence. Deterministic gap-driven sprint generation already uses saved current-role skill gaps and has unit coverage; it is not AI-generated. Onboarding, profile presets, JD matching and primary navigation have explicit frontend/backend regressions; latest code awaits CI.
 3. Complete route-by-route mobile/tablet/desktop, keyboard, screen-reader and broken-link audit.
 4. Verify native PDF/DOCX file-save behavior on a physical Android device; unit/CI coverage alone is not device verification.
 5. Use the authenticated `/edge-ai/verify` action against a live deployment when available; real Gemini connectivity is currently unverified.
@@ -305,3 +305,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## 2026-12-09 onboarding compile review
 - Static review found the new onboarding allowlist check referenced `AIService` without importing it in `profile.routes.ts`. Added the explicit import before CI; this was not marked as a passing build.
+
+
+## 2026-12-09 readiness evidence boundary
+- Found that the nine-pillar readiness service treated completed web mock-interview heuristic indicators as interview-readiness evidence. Removed that unsupported inference: the interview pillar remains explicitly unassessed until qualified review or validated evidence exists. Added a backend regression that seeds a completed heuristic interview and verifies the pillar remains score 0, confidence 0 and evidence-free.
+
+## 2026-12-09 personalized sprint status correction
+- Confirmed the Android repository already generates a distinct 7-day practice sprint from the user's saved current-role skill gap, using its skill name, role, current self-reported level, required level and priority. Account-scoped persistence and milestone sequencing have unit coverage. This is deterministic gap-driven personalization, not Gemini-generated content; no AI-generation claim is made.

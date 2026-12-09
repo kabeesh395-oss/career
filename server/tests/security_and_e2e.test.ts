@@ -4,6 +4,7 @@ import { generateToken } from '../src/middleware/auth.js';
 import { AIService } from '../src/services/ai.service.js';
 import { NextBestActionService } from '../src/services/nextBestAction.service.js';
 import { AnalyticsService } from '../src/services/analytics.service.js';
+import { ReadinessService } from '../src/services/readiness.service.js';
 import { analyzeJobDescription, parseResumeContent } from '../src/services/resume.service.js';
 
 async function runSecurityAndE2ETests() {
@@ -223,6 +224,15 @@ async function runSecurityAndE2ETests() {
   }
 
   console.log(`✅ PROJECT-ONLY DASHBOARD DATA VERIFIED: ${projectOnlyAnalytics.projects.total} saved project is reflected.`);
+
+  const readinessSnapshot = ReadinessService.calculateAndPersist(userAId);
+  if (readinessSnapshot.pillars.interview.score !== 0 ||
+      readinessSnapshot.pillars.interview.confidence !== 0 ||
+      readinessSnapshot.pillars.interview.evidence.length !== 0) {
+    throw new Error('❌ READINESS EVIDENCE FAILED: A deterministic mock-interview practice indicator must not be counted as validated interview readiness.');
+  }
+  console.log('✅ READINESS EVIDENCE VERIFIED: Heuristic interview practice is not treated as validated readiness.');
+
 
   console.log('\n======================================================');
   console.log('🎉 ALL SECURITY, ISOLATION & E2E TESTS PASSED 100%');

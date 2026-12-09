@@ -180,3 +180,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 ## 2026-12-09 onboarding compile review
 - Static review found the new onboarding allowlist check referenced `AIService` without importing it in `profile.routes.ts`. Added the explicit import before CI; this was not marked as a passing build.
+
+
+## 2026-12-09 readiness evidence boundary
+- Found that the nine-pillar readiness service treated completed web mock-interview heuristic indicators as interview-readiness evidence. Removed that unsupported inference: the interview pillar remains explicitly unassessed until qualified review or validated evidence exists. Added a backend regression that seeds a completed heuristic interview and verifies the pillar remains score 0, confidence 0 and evidence-free.
+
+## 2026-12-09 personalized sprint status correction
+- Confirmed the Android repository already generates a distinct 7-day practice sprint from the user's saved current-role skill gap, using its skill name, role, current self-reported level, required level and priority. Account-scoped persistence and milestone sequencing have unit coverage. This is deterministic gap-driven personalization, not Gemini-generated content; no AI-generation claim is made.
