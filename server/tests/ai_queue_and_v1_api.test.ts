@@ -32,6 +32,9 @@ async function runPhase3BackendTests() {
   const deterministicReadiness = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
   assert.equal(deterministicReadiness.modelUsed, 'careerpilot-deterministic-engine-v1');
   assert.equal(deterministicReadiness.marketDemandRating, 'Not assessed', 'market demand must not be fabricated without market data');
+  const previousGeminiModel = process.env.GEMINI_MODEL;
+  delete process.env.GEMINI_MODEL;
+  assert.equal(AIService.getModelName(), 'gemini-2.5-flash', 'default model must be a supported Gemini Flash model');
   const testGeminiKey = 'configured-but-not-called-test-key';
   process.env.GEMINI_API_KEY = testGeminiKey;
   const shortAnswer = await AIService.evaluateInterviewAnswer('Explain database indexing', 'Too short', 'Databases', 'intermediate');
@@ -39,10 +42,13 @@ async function runPhase3BackendTests() {
 
   const originalFetch = globalThis.fetch;
   let geminiResponse = { readinessScore: 50, skillGaps: [] as Array<Record<string, unknown>> };
+  let geminiAttempts = 0;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const requestUrl = String(input);
     assert.equal(requestUrl.includes(testGeminiKey), false, 'Gemini key must not be placed in the request URL');
     assert.equal(new Headers(init?.headers).get('x-goog-api-key'), testGeminiKey, 'Gemini key must be sent in the API-key header');
+    geminiAttempts += 1;
+    if (geminiAttempts === 1) return new Response('rate limited', { status: 429, headers: { 'Retry-After': '0' } });
     return new Response(JSON.stringify({
       candidates: [{ content: { parts: [{ text: JSON.stringify(geminiResponse) }] } }]
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -50,6 +56,7 @@ async function runPhase3BackendTests() {
   try {
     const geminiResult = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
     assert.equal(geminiResult.modelUsed, AIService.getModelName(), 'configured Gemini response should be attributed to the configured model');
+    assert.equal(geminiAttempts, 2, 'transient rate limits should retry and recover');
     geminiResponse = { readinessScore: 90, skillGaps: [{ skillName: 'Python' }] };
     const malformedGeminiResult = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
     assert.equal(malformedGeminiResult.modelUsed, 'careerpilot-deterministic-engine-v1', 'malformed Gemini data must be rejected in favour of the deterministic fallback');
@@ -57,6 +64,8 @@ async function runPhase3BackendTests() {
     globalThis.fetch = originalFetch;
     if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = previousGeminiKey;
+    if (previousGeminiModel === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = previousGeminiModel;
   }
   console.log('✅ [0/4] Zero-experience handling, honest market-data labeling, and AI model attribution verified.');
 

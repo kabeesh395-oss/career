@@ -156,11 +156,13 @@ export class AIService {
   }
 
   private static getApiKey(): string {
-    return process.env.GEMINI_API_KEY?.trim() || '';
+    const key = process.env.GEMINI_API_KEY?.trim() || '';
+    if (!key || /^your[_ -]?gemini[_ -]?api[_ -]?key/i.test(key)) return '';
+    return key;
   }
 
   public static getModelName(): string {
-    return process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash';
+    return process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
   }
 
   /**
@@ -173,36 +175,55 @@ export class AIService {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     const model = this.getModelName();
+    const requestUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const requestBody = JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 2048,
+        responseMimeType: 'application/json'
+      }
+    });
 
     try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-        {
+      // Retry only transient provider failures. The overall timeout bounds all attempts.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const response = await fetch(requestUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
-            generationConfig: {
-              temperature: 0.2,
-              maxOutputTokens: 2048,
-              responseMimeType: 'application/json'
-            }
-          }),
+          body: requestBody,
           signal: controller.signal
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          return typeof text === 'string' && text.trim() ? text.trim() : null;
         }
-      );
 
-      if (!response.ok) {
-        console.warn(`[AIService] Gemini API error ${response.status}: ${response.statusText}`);
-        return null;
+        const retryable = response.status === 429 || response.status === 500
+          || response.status === 502 || response.status === 503 || response.status === 504;
+        if (!retryable || attempt === 2 || controller.signal.aborted) {
+          console.warn(`[AIService] Gemini API request failed with status ${response.status}.`);
+          return null;
+        }
+
+        const retryAfter = Number(response.headers.get('retry-after'));
+        const delayMs = Number.isFinite(retryAfter) && retryAfter >= 0
+          ? Math.min(1000, retryAfter * 1000)
+          : 200 * (attempt + 1);
+        await new Promise<void>((resolve, reject) => {
+          const retryTimer = setTimeout(resolve, delayMs);
+          controller.signal.addEventListener('abort', () => {
+            clearTimeout(retryTimer);
+            reject(new Error('Gemini request timed out.'));
+          }, { once: true });
+        });
       }
-
-      const data = await response.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      return text ? text.trim() : null;
+      return null;
     } catch (err: any) {
-      console.warn(`[AIService] Gemini API network/timeout error: ${err.message}`);
+      console.warn(`[AIService] Gemini request failed or timed out: ${err?.name === 'AbortError' ? 'timeout' : 'network error'}.`);
       return null;
     } finally {
       clearTimeout(timeout);

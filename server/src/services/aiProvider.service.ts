@@ -40,18 +40,18 @@ export class GeminiCloudProvider implements AIProvider {
       providerName: this.name,
       type: this.type,
       isAvailable: this.isAvailable(),
-      model: 'gemini-2.5-flash',
+      model: AIService.getModelName(),
       snapdragonValidationStatus: 'not_applicable',
       hardwareAcceleration: 'Google Cloud TPU/GPU Cluster',
       targetRuntime: 'REST / Server-side SDK',
       notes: this.isAvailable() 
-        ? 'Active server-side cloud inference provider.'
+        ? 'Gemini API key is configured server-side; live connectivity has not been probed by this status endpoint.'
         : 'GEMINI_API_KEY environment variable not configured.'
     };
   }
 
   isAvailable(): boolean {
-    return !!process.env.GEMINI_API_KEY;
+    return Boolean(process.env.GEMINI_API_KEY?.trim()) && !/^your[_ -]?gemini[_ -]?api[_ -]?key/i.test(process.env.GEMINI_API_KEY.trim());
   }
 
   async evaluateReadiness(skills: Array<{ name: string; proficiency_level: number }>, targetRole: string, expYears: number): Promise<CareerReadinessResult> {

@@ -21,6 +21,22 @@ Related account-deletion PR: https://github.com/kabeesh395-oss/career/pull/12
 - No production deployment, live Gemini request, or physical Android device test is claimed.
 
 ## Work completed in this execution
+### Dashboard analytics provenance hardening
+- Files: `server/src/services/analytics.service.ts`, `client/src/components/Analytics/AnalyticsPage.tsx`, `server/tests/auth_http_flow.test.ts`.
+- Removed the fabricated 25-point readiness fallback and the secondary activity-weighted readiness formula. The analytics API now reads only the latest persisted nine-pillar readiness snapshot and returns null when none exists.
+- Added explicit readiness confidence/version/timestamp fields and a total event count; malformed event JSON no longer breaks the dashboard.
+- Renamed the activity page and feed so application activity is not misrepresented as a security audit log or verified session.
+- Added an authenticated API regression asserting readiness score/confidence match persisted snapshot data and event totals are consistent.
+- Status: committed; CI run #114 in progress at last check.
+
+### Gemini request reliability and frontend CSP
+- Files: `server/src/services/ai.service.ts`, `server/src/services/aiProvider.service.ts`, `server/tests/ai_queue_and_v1_api.test.ts`, `client/vercel.json`.
+- Corrected default model to `gemini-2.5-flash`; placeholder keys are treated as unconfigured.
+- Added up to two retries for transient 429/5xx provider failures, bounded by a 12-second overall timeout; request key remains in `x-goog-api-key`, never URL/log output.
+- Added mocked 429-then-success regression and model-default assertion. This proves request plumbing, not live Google connectivity.
+- Added Vercel CSP and browser security headers; script execution disallows inline/eval scripts, framing and plugin objects are blocked, and external resources are constrained. Bearer token remains in localStorage and still requires a coordinated HttpOnly-cookie/CSRF migration before claiming XSS resistance.
+- Status: implemented; CI pending.
+
 ### Learning progress contract hardening
 - Files: `server/src/routes/learning.routes.ts`, `server/tests/auth_http_flow.test.ts`.
 - Reject fractional progress percentages.
