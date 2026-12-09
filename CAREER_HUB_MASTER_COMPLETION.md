@@ -159,3 +159,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Technical readiness now uses only a `career_analysis_generated` event matching the active target role; saved skills/gaps without a matching analysis are visible as evidence but contribute no score. The project pillar requires an HTTPS repository/deployment link to score, caps confidence at 0.4 because ownership/content are not verified, and clearly records that limitation. Overall readiness now weights both pillar score and observed coverage by the pillar's evidence confidence.
 - Tests now cover uncalibrated skills (score/confidence 0), role-matched analysis score, project records without links (score/confidence 0), and low-confidence user-provided links.
 - Commit: `e952f866082990eb8b7a7d7517540f7e104518bf`. Exact-head CI pending.
+
+
+## 2026-12-09 Next Best Action role-scoping correction
+- The engine previously counted skill gaps, roadmap, resume analysis and interviews across all target roles. Switching a user's target role could therefore surface an old roadmap task or treat a resume/interview for a different role as complete. A valid analysis with zero skill gaps also caused an endless “Run Career Analysis” recommendation. The final action substituted a hardcoded 85% readiness score when the stored score was zero.
+- Recommendations now require a role-matched career-analysis event; gaps, roadmap, resume and interview records are filtered to the active target role. A completed zero-gap analysis proceeds to the next incomplete milestone. Final evidence uses the current-role saved score or explicitly states that no score is available; no fallback percentage is invented.
+- Expanded the security/e2e suite with stale-role assets, zero-gap analysis progression, current-role resume/interview checks and a zero-score final-action assertion.
+- Commit: `909555814e6fde4ce482c340e45d7b4189fa164b`. Exact-head CI pending.

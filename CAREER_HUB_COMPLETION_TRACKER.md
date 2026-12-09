@@ -40,7 +40,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 ## Latest CI evidence
 
-- Current PR #11 head after readiness confidence weighting: `e952f866082990eb8b7a7d7517540f7e104518bf`. Exact-head CI is pending; no passing result is claimed yet.
+- Current PR #11 head after Next Best Action role scoping: `909555814e6fde4ce482c340e45d7b4189fa164b`. Exact-head CI is pending; no passing result is claimed yet.
 - Quality Gate #155 (`48337418587`) ran on prior head `ab4801fbb0a3899b0cf0fd0fde03665ae2a4b459`; secret scanning passed while Android, client, backend and repository jobs were still running at last check. The earlier gate #153 Android compile issue was resolved by adding the missing import; a later Android test run then exposed the stale comprehensive-suite assertion described below.
 - CI recovery code commit `db4fdbf78c2199dfbd12870d37c8ff76d0eae1ed` adds the missing `JSONArray` import and fixes the duplicate dashboard-label assertion. A follow-up analytics fix `f1463584939430b091ab92a5ed715db577d3d44b` includes project-only data presence and a regression test. Exact-head GitHub Actions remains unverified; the previous exact run #153 is still running its client job. Do not report the full gate as passing.
 - Email-notified Quality Gate #152 (`48308672069`) ran on older commit `82c1e31883a92224701f92257953ed98a9dd5a4c`: secret scan, backend and repository inspection passed; Android and client tests failed.
@@ -63,7 +63,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 1. Re-fetch PR #11/#12, current branch head, `main` head and CI runs.
 2. Read this file and `CAREER_HUB_MASTER_COMPLETION.md`.
-3. Run the complete gate on the latest branch head; verify Android import, dashboard assertion, project-only analytics, fact-preserving rewrite expectations, Gemini probe contract tests, grounded-search evidence validation, blank-by-default resume import, zero-evidence readiness, unsupported-role HTTP 422 behavior, honest signup defaults and confidence-weighted nine-pillar scoring. Inspect whether the Vitest worker SIGABRT recurs; do not hide it.
+3. Run the complete gate on the latest branch head; verify Android import, dashboard assertion, project-only analytics, fact-preserving rewrite expectations, Gemini probe contract tests, grounded-search evidence validation, blank-by-default resume import, zero-evidence readiness, unsupported-role HTTP 422 behavior, honest signup defaults, confidence-weighted nine-pillar scoring and role-scoped Next Best Action journeys. Inspect whether the Vitest worker SIGABRT recurs; do not hide it.
 4. Continue from the remaining critical UI/security/deployment items; do not repeat passed work.
 5. Update this tracker and master record after each meaningful implementation.
 6. Do not merge without explicit approval.
