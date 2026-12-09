@@ -30,7 +30,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 | Profile-driven resume builder | Backend + UI verified in #131 | Uses saved profile, education, skills with provenance, user-owned projects and user-entered work history. Default unselected role and legacy starter projects excluded. |
 | Work-history CRUD | Backend + UI verified in #131 | Migration 005, owner-scoped add/edit/delete, YYYY-MM validation, current-role/end-date rules, profile/builder persistence and UI add journey passed. Entries are user-reported, not independently verified. |
 | Resume DOCX/PDF export | Backend + UI verified in #131 | Valid OpenXML DOCX; browser print-to-PDF preserves Unicode via native print dialog. Uploaded and profile-driven resume paths are owner-scoped and tested. PDF is browser print flow, not a server-generated PDF binary. |
-| Android resume export | Implemented; prior Android CI passed #137–#139; latest branch gate pending | Added Resume Builder tab with native PdfDocument PDF and OpenXML DOCX via Storage Access Framework; exporter and source-provenance unit tests added. Physical device save flow remains unverified. |
+| Android resume export | Implemented; PDF long-token wrapping regression added; exact-head CI pending | Added Resume Builder tab with native PdfDocument PDF and OpenXML DOCX via Storage Access Framework; exporter and source-provenance unit tests added. PDF wrapping now splits overlong unspaced tokens without losing characters; unit tests cover token preservation and blank lines. Physical device save flow remains unverified. |
 | Gemini request reliability | Probe contract regression added; fabricated offline search fallback removed; exact-head CI pending | gemini-2.5-flash default; placeholder key rejection; bounded 429/5xx retries; key in x-goog-api-key header; schema validation and deterministic fallback. Live Google connectivity not verified. `test:qa` mocks unconfigured, valid and malformed probe responses and asserts the key is sent only in the header, not URL/result. Android SearchGrounding returns an explicit unavailable state with no fabricated compensation ranges, interview loops or generic links when Gemini is unavailable. A model response is now marked live only when real Google Search query metadata and HTTPS grounding sources are both present; ungrounded responses are discarded. Contract tests cover missing key, missing metadata, HTTP-only sources and valid HTTPS grounding. |
 | Opportunity catalog | Disclosure verified | Static match scores and unverified ROI claims removed; dates/fees/prizes/eligibility disclosed as not live-verified. |
 | Dependencies and backend reliability | Verified in #131 | Zod 4.6.7, Multer 2.5.0, dependency audit/lockfile remediation and backend test suites passed. |
@@ -67,3 +67,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 4. Continue from the remaining critical UI/security/deployment items; do not repeat passed work.
 5. Update this tracker and master record after each meaningful implementation.
 6. Do not merge without explicit approval.
+
+
+## 2026-12-09 PDF wrapping hardening
+- The Android PDF renderer previously allowed an unbroken URL or long token to exceed the printable line width. It now measures and splits overlong tokens with Android Paint while retaining all characters.
+- Added pure wrapping tests for long-token preservation and blank lines. These tests are added but not yet CI-verified.

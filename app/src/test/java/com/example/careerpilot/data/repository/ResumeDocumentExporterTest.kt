@@ -73,4 +73,27 @@ class ResumeDocumentExporterTest {
         assertTrue(document!!.contains("Candidate &amp; Co."))
         assertTrue(document.contains("Role &lt;Engineer&gt;"))
     }
+    @Test
+    fun pdfLineWrappingBreaksLongUnspacedTokensWithoutLosingCharacters() {
+        val lines = wrapTextLine(
+            line = "short extraordinarilylongtoken end",
+            maxWidth = 8f,
+            measureText = { it.length.toFloat() },
+            breakText = { value, width -> width.toInt().coerceAtMost(value.length) }
+        )
+
+        assertTrue(lines.all { it.length <= 8 })
+        assertTrue(lines.joinToString("") == "shortextraordinarilylongtokenend")
+    }
+
+    @Test
+    fun pdfLineWrappingPreservesBlankLines() {
+        val lines = wrapTextLine(
+            line = "",
+            maxWidth = 10f,
+            measureText = { it.length.toFloat() },
+            breakText = { value, width -> width.toInt().coerceAtMost(value.length) }
+        )
+        assertTrue(lines == listOf(""))
+    }
 }

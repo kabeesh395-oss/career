@@ -92,21 +92,44 @@ object ResumeDocumentExporter {
         .replace("\"", "&quot;")
         .replace("'", "&apos;")
 
-    private fun wrapLine(line: String, paint: Paint, maxWidth: Float): List<String> {
-        if (line.isEmpty()) return listOf("")
-        val words = line.split(Regex("\\s+"))
-        val result = mutableListOf<String>()
-        var current = StringBuilder()
-        words.forEach { word ->
-            val candidate = if (current.isEmpty()) word else "${current} ${word}"
-            if (paint.measureText(candidate) <= maxWidth || current.isEmpty()) {
-                current = StringBuilder(candidate)
-            } else {
+    private fun wrapLine(line: String, paint: Paint, maxWidth: Float): List<String> =
+        wrapTextLine(
+            line = line,
+            maxWidth = maxWidth,
+            measureText = { value -> paint.measureText(value) },
+            breakText = { value, width -> paint.breakText(value, true, width, null) }
+        )
+}
+
+internal fun wrapTextLine(
+    line: String,
+    maxWidth: Float,
+    measureText: (String) -> Float,
+    breakText: (String, Float) -> Int
+): List<String> {
+    require(maxWidth > 0f) { "Maximum line width must be positive." }
+    if (line.isEmpty()) return listOf("")
+    val result = mutableListOf<String>()
+    var current = StringBuilder()
+    line.split(Regex("\\s+")).forEach { word ->
+        val candidate = if (current.isEmpty()) word else "${current} $word"
+        if (measureText(candidate) <= maxWidth) {
+            current = StringBuilder(candidate)
+        } else {
+            if (current.isNotEmpty()) {
                 result += current.toString()
-                current = StringBuilder(word)
+                current = StringBuilder()
             }
+            var remainder = word
+            while (measureText(remainder) > maxWidth) {
+                val count = breakText(remainder, maxWidth).coerceIn(1, remainder.length)
+                result += remainder.substring(0, count)
+                remainder = remainder.substring(count)
+            }
+            current.append(remainder)
         }
-        if (current.isNotEmpty()) result += current.toString()
-        return result
     }
+    if (current.isNotEmpty()) result += current.toString()
+    return result
+}
 }
