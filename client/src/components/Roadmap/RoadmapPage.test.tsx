@@ -1,0 +1,52 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import RoadmapPage from './RoadmapPage';
+import * as apiClient from '../../api/client';
+
+describe('Career roadmap journey', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    const initialItem = {
+      id: 'milestone-1', title: 'Build a tested REST API', description: 'Create a small API and add tests.',
+      phase_number: 1, phase_title: 'Foundation', status: 'pending', estimated_hours: 4,
+      skill: 'Backend', why_it_matters: 'Demonstrates practical backend skills.',
+      learning_objective: 'Understand API contracts.', practice_suggestion: 'Add request validation.'
+    };
+    vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string, options?: any) => {
+      if (endpoint === '/roadmap') return {
+        roadmap: { id: 'roadmap-1', title: 'Backend Engineer Roadmap', target_role: 'Backend Engineer', progress_percent: 0, completed_tasks: 0, total_tasks: 1 },
+        items: [initialItem]
+      };
+      if (endpoint === '/roadmap/items/milestone-1' && options?.method === 'PATCH') return {
+        item: { ...initialItem, status: 'completed' },
+        roadmap: { id: 'roadmap-1', title: 'Backend Engineer Roadmap', target_role: 'Backend Engineer', progress_percent: 100, completed_tasks: 1, total_tasks: 1 }
+      };
+      if (endpoint === '/roadmap/generate' && options?.method === 'POST') return {
+        roadmap: { id: 'roadmap-2', title: 'Updated Backend Roadmap', target_role: 'Backend Engineer', progress_percent: 0, completed_tasks: 0, total_tasks: 1 },
+        items: [{ ...initialItem, id: 'milestone-2', title: 'Add API authentication' }]
+      };
+      return {};
+    });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('loads persisted milestones, expands guidance, toggles completion and regenerates from gaps', async () => {
+    render(<RoadmapPage />);
+    expect(await screen.findByText('Build a tested REST API')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Details ▼' }));
+    expect(screen.getByText('Demonstrates practical backend skills.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Build a tested REST API completed' }));
+    await waitFor(() => {
+      expect(apiClient.api).toHaveBeenCalledWith('/roadmap/items/milestone-1', expect.objectContaining({ method: 'PATCH' }));
+      expect(screen.getByRole('button', { name: 'Mark Build a tested REST API pending' })).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate from Gaps' }));
+    await waitFor(() => {
+      expect(apiClient.api).toHaveBeenCalledWith('/roadmap/generate', expect.objectContaining({ method: 'POST' }));
+      expect(screen.getByText('Add API authentication')).toBeTruthy();
+    });
+  });
+});

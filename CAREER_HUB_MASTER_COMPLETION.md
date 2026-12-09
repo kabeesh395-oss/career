@@ -9,7 +9,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## Mission state
 
 - PR #11 is open and unmerged; PR #12 is open and unmerged. `main` has not been modified.
-- Last verified full quality gate: #131, all six jobs passed. The latest branch commit after #131 adds AssessmentPage UI coverage; Quality Gate #132 failed the client build because the new AssessmentPage test declared an unused callback parameter; the parameter was removed and #133 will rerun. A ProfilePage preset/persistence UI regression is also included in #133.
+- Last verified full quality gate: #131, all six jobs passed. The latest branch commit after #131 adds AssessmentPage UI coverage; Quality Gate #132 failed the client build because the new AssessmentPage test declared an unused callback parameter; the parameter was removed and #133 will rerun. A ProfilePage preset/persistence UI regression is also included in #133. RoadmapPage UI coverage for persisted load, detail expansion, task completion and regeneration is added for #134.
 - Vercel status checks return a build-rate-limit upgrade prompt. No production deployment or preview runtime verification is claimed; no paid plan change is authorized.
 - No live Gemini request or physical Android device verification is claimed.
 

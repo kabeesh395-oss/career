@@ -18,7 +18,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 | Onboarding and profile | Backend verified; ProfilePage UI regression added; #133 pending | Zero-experience and skill provenance regressions pass. Complete frontend onboarding/profile edit and empty/error journeys. |
 | Nine readiness pillars | Backend verified | User-scoped evidence coverage for all nine pillars. Full UI presentation and navigation audit pending. |
 | Aptitude, communication and job-alignment assessments | Backend verified; AssessmentPage UI test corrected for #133 | Exact q1–q5 IDs enforced; invalid answers rejected with no evidence write. New AssessmentPage UI regression covers all three workflows. |
-| Roadmap and Next Best Action | Implemented; UI journey partial | Regeneration preserves prior roadmaps/tasks. Complete navigation, empty/error and history journeys. |
+| Roadmap and Next Best Action | Implemented; RoadmapPage UI regression added for #134 | Regeneration preserves prior roadmaps/tasks. New test covers persisted load, detail expansion, task completion and regenerate-from-gaps; navigation, empty/error and history journeys remain. |
 | Skill gap analysis | Backend verified; frontend audit pending | User-specific catalogue gaps and provenance. |
 | Learning progress | Backend + UI verified in #131 | Status invariants (0 / 1–99 / 100), timestamp semantics, persistence and LearningPage start/complete/filter test passed. Dedicated sprint planning still needs audit. |
 | Mock interviews | Backend + UI verified in #131 | Role/difficulty question selection and deterministic evaluation disclosed; InterviewPage test covers start, answers, feedback and completion. |
@@ -41,7 +41,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Quality Gates #123, #124, #125, #126, #127 and #128: all six jobs passed on their respective commits. #124 included browser cookie/CSRF and native WebView bearer compatibility; #127 included dashboard, resume upload export and CSP tests.
 - Quality Gate #131: all six jobs passed on commit `189e24ad92e382cdcdbcebce3e09ae07485664e0`, including backend, client, Android Gradle, secret scanner, repository inspection and dependency remediation. It covers work-history CRUD, profile-driven resume exports, LearningPage and InterviewPage journeys.
 - Quality Gates #129 and #130 failed on stale test expectations after source-label/work-history changes. The assertions were corrected; #131 passed.
-- Quality Gate #132 failed only the client TypeScript build due to an unused test callback parameter; removed the unused parameter. Quality Gate #133 will rerun AssessmentPage coverage and add ProfilePage preset/persistence coverage.
+- Quality Gate #132 failed only the client TypeScript build due to an unused test callback parameter; removed the unused parameter. Quality Gate #133 reruns AssessmentPage coverage and adds ProfilePage preset/persistence coverage. Quality Gate #134 will add RoadmapPage UI journey coverage.
 
 ## Current execution boundaries
 
