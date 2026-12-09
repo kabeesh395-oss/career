@@ -33,7 +33,6 @@ import com.example.careerpilot.data.model.TargetJobPosting
 import com.example.careerpilot.data.repository.ResumeBulletRewriter
 import com.example.careerpilot.data.repository.ResumeDocumentExporter
 import com.example.careerpilot.data.repository.buildAtsResumeText
-import com.example.careerpilot.data.repository.ResumeParser
 import com.example.careerpilot.data.repository.SamplePdfResume
 import com.example.careerpilot.ui.components.CircularScoreGauge
 import com.example.careerpilot.ui.components.CareerCardHighlight
@@ -70,7 +69,7 @@ fun ResumeAuditScreen(
     var selectedTab by remember { mutableIntStateOf(0) } // 0: ATS Audit, 1: Job Matcher, 2: X-Y-Z Bullet Rewriter, 3: Import Resume
     val tabTitles = listOf("ATS Audit", "Job Matcher", "X-Y-Z Rewriter", "PDF Upload", "Resume Builder")
 
-    var importResumeText by remember { mutableStateOf(ResumeParser.SAMPLE_IMPORT_RESUMES.first()) }
+    var importResumeText by remember { mutableStateOf("") }
 
     var resumeTextInput by remember {
         mutableStateOf("")
