@@ -121,3 +121,5 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - CSP fix: allow only Google Fonts stylesheet/font hosts required by the current HTML; deny inline event-handler scripts and frames. Security-header tests assert these directives. `connect-src https:` remains broad pending confirmed production API origin.
 
 - Job application tracker: removed hardcoded 85% match on manually added applications; no score is shown/assumed until an actual JD match runs. Unit regression added; CI pending.
+
+- Skill Sprint UI: replaced the verified credential icon with a neutral practice flag to match the self-reported completion wording.

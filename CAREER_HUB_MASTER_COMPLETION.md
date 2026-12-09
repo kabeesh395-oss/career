@@ -246,3 +246,5 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## 2026-12-09 job application match-score integrity
 - Manual job applications were assigned a hardcoded 85% match despite no job description or matching analysis. Removed the fabricated score assignment; manually added applications retain the model's 0/unassessed state. Added a unit regression for the default.
 - Actual matching remains through `JobMatcherEngine` when a job description is analyzed. CI pending.
+
+- Follow-up UI copy pass: replaced the misleading verified-badge icon in Skill Sprints with a neutral practice flag; completion remains explicitly self-reported.

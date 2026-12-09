@@ -241,7 +241,7 @@ private fun SprintCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Default.Verified, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Flag, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(18.dp))
                 Text(
                     text = "Practice milestone: ${sprint.badgeName}",
                     fontSize = 11.sp,
