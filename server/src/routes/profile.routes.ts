@@ -97,14 +97,14 @@ router.put('/', (req: AuthenticatedRequest, res: Response, next) => {
             updated_at = CURRENT_TIMESTAMP
         WHERE user_id = ?
       `).run(
-        body.headline,
-        body.bio,
-        body.location,
-        body.education,
-        body.experience_years,
-        body.target_role,
-        body.target_industry,
-        body.target_salary,
+        body.headline ?? null,
+        body.bio ?? null,
+        body.location ?? null,
+        body.education ?? null,
+        body.experience_years ?? null,
+        body.target_role ?? null,
+        body.target_industry ?? null,
+        body.target_salary ?? null,
         userId
       );
     }
