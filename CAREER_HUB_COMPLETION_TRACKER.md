@@ -78,3 +78,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Replaced the stale GitHub-proof / verifiable-credential / verified-badge labels in `SkillSprintsScreen.kt` with accurate self-reported practice language. Completed sprints are no longer presented as externally verified; milestone controls are disabled after completion.
 - Personalized sprint generation remains incomplete and is still a distinct product gap.
 - Tests/CI: awaiting exact-head gate.
+
+
+## 2026-12-09 exact-head verification checkpoint
+- Latest implementation commit: `0c7cf1d1185f11d38b1e5b9770e0d051a3ff8610`.
+- Quality Gate #179 (`48341938316`) is queued for that exact SHA. Earlier queued runs #175–#178 are on older commits and cannot be substituted for latest-head verification.
+- The PDF line-wrap tests and honest Android sprint disclosure changes are in the current head; neither is CI-verified yet.
