@@ -49,10 +49,10 @@ interface CareerDao {
     suspend fun clearSkillGaps(userId: String)
 
     // Roadmaps
-    @Query("SELECT * FROM roadmaps WHERE userId = :userId ORDER BY id DESC LIMIT 1")
+    @Query("SELECT * FROM roadmaps WHERE userId = :userId ORDER BY rowid DESC LIMIT 1")
     fun getActiveRoadmapFlow(userId: String): Flow<Roadmap?>
 
-    @Query("SELECT * FROM roadmaps WHERE userId = :userId ORDER BY id DESC LIMIT 1")
+    @Query("SELECT * FROM roadmaps WHERE userId = :userId ORDER BY rowid DESC LIMIT 1")
     suspend fun getActiveRoadmap(userId: String): Roadmap?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -62,7 +62,7 @@ interface CareerDao {
     suspend fun clearRoadmaps(userId: String)
 
     // Roadmap Items
-    @Query("SELECT * FROM roadmap_items WHERE userId = :userId ORDER BY phaseNumber ASC, orderIndex ASC")
+    @Query("SELECT * FROM roadmap_items WHERE userId = :userId AND roadmapId = (SELECT id FROM roadmaps WHERE userId = :userId ORDER BY rowid DESC LIMIT 1) ORDER BY phaseNumber ASC, orderIndex ASC")
     fun getRoadmapItemsFlow(userId: String): Flow<List<RoadmapItem>>
 
     @Query("SELECT * FROM roadmap_items WHERE userId = :userId ORDER BY phaseNumber ASC, orderIndex ASC")

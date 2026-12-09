@@ -449,7 +449,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 repository.applyCareerStarterTemplate(roleName)
                 refreshNextBestAction()
-                _userMessage.value = "Career preset applied for $roleName. Profile, roadmap, and skills updated!"
+                _userMessage.value = "Target role updated for $roleName. Existing skills and projects were preserved; your skill gaps and roadmap were recalculated."
             } catch (e: Exception) {
                 _userMessage.value = "Failed to apply preset: ${e.message}"
             } finally {

@@ -513,11 +513,11 @@ class CareerRepository(
             progressPercent = percent,
             status = "in_progress"
         )
-        dao.clearRoadmaps(uid)
+        // Keep previous roadmaps as history; active-roadmap queries select the newest inserted row.
         dao.insertOrUpdateRoadmap(roadmap)
 
         val userItems = items.map { it.copy(userId = uid, roadmapId = roadmapId) }
-        dao.clearRoadmapItems(uid)
+        // Preserve tasks attached to older roadmaps; insert only this roadmap's new tasks.
         dao.insertRoadmapItems(userItems)
 
         dao.insertAnalyticsEvent(
