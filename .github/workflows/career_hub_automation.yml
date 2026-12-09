@@ -141,6 +141,7 @@ jobs:
       - name: Execute AI Queue, Deduplication & Worker Tests (TASK-006)
         run: |
           npm run test:phase3
+          npm run test:assessment-validation
 
       - name: Execute Load & Chaos Resilience Tests (TASK-006)
         run: |
