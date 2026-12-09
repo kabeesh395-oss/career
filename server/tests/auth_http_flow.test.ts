@@ -53,6 +53,8 @@ try {
   const protectedProfile = await request('/api/profile', { headers: authHeaders });
   assert.equal(protectedProfile.status, 200);
 
+  const database = getDatabase();
+
   // Assessment endpoints must validate exact server-issued IDs and persist only valid attempts.
   const assessmentQuestionsResponse = await request('/api/assessments/aptitude/questions', { headers: authHeaders });
   assert.equal(assessmentQuestionsResponse.status, 200);
@@ -86,7 +88,6 @@ try {
   const evidenceCountAfterValid = (database.prepare('SELECT COUNT(*) as count FROM career_evidence WHERE user_id = ?').get(signupBody.user.id) as { count: number }).count;
   assert.equal(evidenceCountAfterValid, evidenceCountBeforeInvalid + 1, 'valid assessment should persist exactly one evidence record');
 
-  const database = getDatabase();
   database.prepare(`
     INSERT INTO resumes (
       id, user_id, original_filename, stored_filename, file_size, mime_type,
