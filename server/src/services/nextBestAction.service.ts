@@ -35,14 +35,28 @@ export class NextBestActionService {
       };
     }
 
-    // 2. Check skill gaps
-    const skillGapsCount = db.prepare('SELECT COUNT(*) as count FROM skill_gaps WHERE user_id = ?').get(userId) as { count: number };
-    if (skillGapsCount.count === 0) {
+    // Only a role-matched analysis can satisfy the calibration step. A completed
+    // analysis with zero gaps is valid and must not trigger an endless recalibration loop.
+    const analysisRows = db.prepare(`
+      SELECT event_data_json FROM analytics_events
+      WHERE user_id = ? AND event_name = 'career_analysis_generated'
+      ORDER BY timestamp DESC LIMIT 20
+    `).all(userId) as Array<{ event_data_json: string }>;
+    const hasCurrentRoleAnalysis = analysisRows.some(row => {
+      try { return JSON.parse(row.event_data_json || '{}').targetRole === profile.target_role; }
+      catch { return false; }
+    });
+
+    // 2. Check skill gaps for the active target role only.
+    const skillGapsCount = db.prepare(
+      'SELECT COUNT(*) as count FROM skill_gaps WHERE user_id = ? AND target_role = ?'
+    ).get(userId, profile.target_role) as { count: number };
+    if (!hasCurrentRoleAnalysis && skillGapsCount.count === 0) {
       return {
         actionId: 'act_run_skill_gap',
         title: `Calibrate Skill Readiness for ${profile.target_role}`,
         category: 'skill_gap',
-        whyItMatters: 'Determines the exact technical competencies required by top employers and pinpoints your specific elevation priorities.',
+        whyItMatters: 'Compares your saved skills with Career Hub's configured role matrix and identifies the next competencies to develop.',
         evidence: 'No skill gap assessment is recorded for your current target role.',
         estimatedMinutes: 2,
         priority: 'urgent',
@@ -53,7 +67,7 @@ export class NextBestActionService {
     }
 
     // 3. Check roadmap
-    const activeRoadmap = db.prepare('SELECT * FROM roadmaps WHERE user_id = ? ORDER BY created_at DESC LIMIT 1').get(userId) as any;
+    const activeRoadmap = db.prepare('SELECT * FROM roadmaps WHERE user_id = ? AND target_role = ? ORDER BY created_at DESC LIMIT 1').get(userId, profile.target_role) as any;
     if (!activeRoadmap) {
       return {
         actionId: 'act_generate_roadmap',
@@ -93,7 +107,7 @@ export class NextBestActionService {
     }
 
     // 5. Check resume
-    const resumeAnalysis = db.prepare('SELECT * FROM resume_analysis WHERE user_id = ? ORDER BY created_at DESC LIMIT 1').get(userId) as any;
+    const resumeAnalysis = db.prepare('SELECT * FROM resume_analysis WHERE user_id = ? AND target_role = ? ORDER BY created_at DESC LIMIT 1').get(userId, profile.target_role) as any;
     if (!resumeAnalysis) {
       return {
         actionId: 'act_upload_resume',
@@ -110,13 +124,13 @@ export class NextBestActionService {
     }
 
     // 6. Check mock interview
-    const interview = db.prepare('SELECT * FROM interviews WHERE user_id = ? ORDER BY created_at DESC LIMIT 1').get(userId) as any;
+    const interview = db.prepare('SELECT * FROM interviews WHERE user_id = ? AND role_target = ? ORDER BY created_at DESC LIMIT 1').get(userId, profile.target_role) as any;
     if (!interview || interview.status !== 'completed') {
       return {
         actionId: 'act_mock_interview',
         title: `Simulate Technical Interview for ${profile.target_role}`,
         category: 'interview',
-        whyItMatters: 'Practice real technical and architecture questions under timed conditions with instant rubric scoring and feedback.',
+        whyItMatters: 'Practice role-relevant technical questions under timed conditions with rubric-based scoring and feedback.',
         evidence: 'Completed mock interviews provide key signals for readiness verification.',
         estimatedMinutes: 15,
         priority: 'high',
@@ -126,13 +140,27 @@ export class NextBestActionService {
       };
     }
 
-    // 7. All primary milestones completed
+    // 7. All primary milestones completed. Never invent a fallback readiness score.
+    const latestRoleAnalysis = analysisRows.find(row => {
+      try { return JSON.parse(row.event_data_json || '{}').targetRole === profile.target_role; }
+      catch { return false; }
+    });
+    let savedReadinessScore: number | null = null;
+    if (latestRoleAnalysis) {
+      try {
+        const value = Number(JSON.parse(latestRoleAnalysis.event_data_json || '{}').readinessScore);
+        if (Number.isFinite(value) && value >= 0 && value <= 100) savedReadinessScore = value;
+      } catch { savedReadinessScore = null; }
+    }
+    const readinessEvidence = savedReadinessScore === null
+      ? 'No verified readiness score is available for the active target role.'
+      : `Latest saved readiness score for ${profile.target_role}: ${savedReadinessScore}%.`;
     return {
       actionId: 'act_portfolio_capstone',
       title: 'Review Capstone Deliverables & Prepare Applications',
       category: 'portfolio',
       whyItMatters: 'You have systematically completed your roadmap tasks, resume audit, and interview simulation.',
-      evidence: `Active readiness score is ${profile.current_readiness_score || 85}%.`,
+      evidence: readinessEvidence,
       estimatedMinutes: 30,
       priority: 'medium',
       actionType: 'NAVIGATE',

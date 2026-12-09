@@ -60,7 +60,7 @@ async function runSecurityAndE2ETests() {
   const roadmapAId = `rdm_a_${Date.now()}`;
   db.prepare(`
     INSERT INTO roadmaps (id, user_id, title, target_role, total_tasks, completed_tasks, progress_percent)
-    VALUES (?, ?, 'Alpha Full Stack Plan', 'Full Stack Engineer', 4, 1, 25.0)
+    VALUES (?, ?, 'Alpha Full Stack Plan', 'Full Stack Engineer', 1, 1, 100.0)
   `).run(roadmapAId, userAId);
 
   const taskAId = `rit_a_${Date.now()}`;
@@ -145,11 +145,59 @@ async function runSecurityAndE2ETests() {
   console.log(`✅ [5/7] RESUME PARSING & ATS EVALUATION VERIFIED: Score = ${resumeScore.overallScore}/100, Detected ${parsed.extractedSkills.length} skills.`);
 
   // 6. NEXT BEST ACTION & ROADMAP ENGINE VERIFICATION
-  const nextActionA = NextBestActionService.calculateNextBestAction(userAId);
-  if (!nextActionA || !nextActionA.title || !nextActionA.whyItMatters) {
-    throw new Error('❌ NEXT BEST ACTION FAILED: Invalid action calculation.');
+  // Seed newer records for a different role; they must not satisfy Full Stack milestones.
+  const staleRoadmapId = `rdm_a_stale_${Date.now()}`;
+  db.prepare(`
+    INSERT INTO roadmaps (id, user_id, title, target_role, total_tasks, completed_tasks, progress_percent)
+    VALUES (?, ?, 'Stale Frontend Plan', 'Frontend Engineer', 1, 0, 0)
+  `).run(staleRoadmapId, userAId);
+  db.prepare(`
+    INSERT INTO roadmap_items (id, roadmap_id, user_id, phase_number, phase_title, title, order_index, status)
+    VALUES (?, ?, ?, 1, 'Old Role', 'Old role task', 1, 'pending')
+  `).run(`rit_stale_${Date.now()}`, staleRoadmapId, userAId);
+
+  const staleResumeId = `res_stale_${Date.now()}`;
+  db.prepare('INSERT INTO resumes (id, user_id, original_filename, stored_filename, file_size, mime_type, file_path, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(staleResumeId, userAId, 'frontend.pdf', 'frontend-stored.pdf', 100, 'application/pdf', '/tmp/frontend.pdf', 'analyzed');
+  db.prepare('INSERT INTO resume_analysis (id, resume_id, user_id, target_role, overall_score, impact_score, brevity_score, style_score, skills_detected_json, strengths_json, weaknesses_json, recommendations_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(`analysis_stale_${Date.now()}`, staleResumeId, userAId, 'Frontend Engineer', 90, 90, 90, 90, '[]', '[]', '[]', '[]');
+  db.prepare('INSERT INTO interviews (id, user_id, role_target, status, total_questions, completed_questions, overall_score) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(`interview_stale_${Date.now()}`, userAId, 'Frontend Engineer', 'completed', 5, 5, 95);
+
+  const beforeAnalysisAction = NextBestActionService.calculateNextBestAction(userAId);
+  if (beforeAnalysisAction.actionId !== 'act_run_skill_gap') {
+    throw new Error('❌ NEXT BEST ACTION FAILED: Current role must be calibrated before using stale role assets.');
   }
-  console.log(`✅ [6/7] NEXT BEST ACTION ENGINE VERIFIED: Next action is "${nextActionA.title}" (Priority: ${nextActionA.priority}).`);
+
+  AnalyticsService.trackEvent(userAId, 'career_analysis_generated', {
+    targetRole: 'Full Stack Engineer',
+    readinessScore: 0,
+    skillGapsCount: 0
+  });
+  const afterAnalysisAction = NextBestActionService.calculateNextBestAction(userAId);
+  if (afterAnalysisAction.actionId !== 'act_upload_resume') {
+    throw new Error('❌ NEXT BEST ACTION FAILED: A valid zero-gap analysis must not trigger an endless recalibration loop or reuse another role resume.');
+  }
+
+  const currentResumeId = `res_current_${Date.now()}`;
+  db.prepare('INSERT INTO resumes (id, user_id, original_filename, stored_filename, file_size, mime_type, file_path, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(currentResumeId, userAId, 'full-stack.pdf', 'full-stack-stored.pdf', 100, 'application/pdf', '/tmp/full-stack.pdf', 'analyzed');
+  db.prepare('INSERT INTO resume_analysis (id, resume_id, user_id, target_role, overall_score, impact_score, brevity_score, style_score, skills_detected_json, strengths_json, weaknesses_json, recommendations_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(`analysis_current_${Date.now()}`, currentResumeId, userAId, 'Full Stack Engineer', 80, 80, 80, 80, '[]', '[]', '[]', '[]');
+  const beforeCurrentInterview = NextBestActionService.calculateNextBestAction(userAId);
+  if (beforeCurrentInterview.actionId !== 'act_mock_interview') {
+    throw new Error('❌ NEXT BEST ACTION FAILED: A completed interview for another role must not satisfy the active role.');
+  }
+
+  db.prepare('INSERT INTO interviews (id, user_id, role_target, status, total_questions, completed_questions, overall_score) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(`interview_current_${Date.now()}`, userAId, 'Full Stack Engineer', 'completed', 5, 5, 78);
+  const completedAction = NextBestActionService.calculateNextBestAction(userAId);
+  if (completedAction.actionId !== 'act_portfolio_capstone' ||
+      !completedAction.evidence.includes('Latest saved readiness score for Full Stack Engineer: 0%') ||
+      completedAction.evidence.includes('85%')) {
+    throw new Error('❌ NEXT BEST ACTION FAILED: Final action must use the actual saved readiness score, never a fallback 85%.');
+  }
+  console.log(`✅ [6/7] NEXT BEST ACTION ENGINE VERIFIED: Role-scoped analysis, roadmap, resume and interview progression; evidence: "${completedAction.evidence}".`);
 
   // 7. ANALYTICS & DASHBOARD METRICS CALCULATION
   AnalyticsService.trackEvent(userAId, 'test_event_1', { feature: 'e2e_testing' });
