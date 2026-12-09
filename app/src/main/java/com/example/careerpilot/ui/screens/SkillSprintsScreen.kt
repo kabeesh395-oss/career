@@ -45,14 +45,14 @@ fun SkillSprintsScreen(
         item {
             Column {
                 Text(
-                    text = "Weekly Skill Sprints & Proof Badges",
+                    text = "Skill Development Sprints",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Complete 7-day micro-challenges & earn verifiable GitHub credentials",
+                    text = "Work through short practice milestones and record your own progress. Completion is self-reported, not an external credential.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -167,7 +167,7 @@ private fun SprintCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(6.dp))
-                        .clickable { onToggleMilestone(idx) }
+                        .clickable(enabled = !sprint.isClaimed) { onToggleMilestone(idx) }
                         .padding(vertical = 4.dp, horizontal = 4.dp)
                 ) {
                     Icon(
@@ -197,7 +197,7 @@ private fun SprintCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Default.Verified, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(18.dp))
                 Text(
-                    text = sprint.badgeName,
+                    text = "Practice milestone: ${sprint.badgeName}",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = WarningAmber
@@ -217,7 +217,7 @@ private fun SprintCard(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "Badge Claimed & Verified",
+                        text = "Completion self-reported",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = SuccessGreen
@@ -233,7 +233,7 @@ private fun SprintCard(
                         .defaultMinSize(minHeight = 36.dp)
                         .testTag("claim_sprint_button_${sprint.id}")
                 ) {
-                    Text("Submit GitHub Proof", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Mark Self-Reported Complete", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
