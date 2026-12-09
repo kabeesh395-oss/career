@@ -368,7 +368,7 @@ try {
   const profileResumeContent = await request('/api/resume/builder/content', { headers: authHeaders });
   assert.equal(profileResumeContent.status, 200);
   const profileResumeContentBody = await profileResumeContent.json() as { filename: string; text: string };
-  assert.equal(profileResumeContentBody.text, profileResumeBody.resumeText);
+  assert.equal(profileResumeContentBody.text, builderWithWorkBody.resumeText);
   assert.match(profileResumeContent.headers.get('cache-control') || '', /no-store/);
 
   const docxExport = await request('/api/resume/resume_privacy_test/export?format=docx', { headers: authHeaders });

@@ -20,7 +20,7 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 | Registration, login, profile retrieval and logout | P0 | Verified (API) | Signup/login/profile/protected-route/logout/session-revocation HTTP suite passed; onboarding/profile-edit UI still requires journey testing |
 | Account deletion retryability | P0 | Implemented; PR open | PR #12 includes filesystem-failure/retry regression; historical Quality Gate #65 passed. Not merged; production account-erasure test not run |
 | Authentication, JWT and tenant isolation | P0 | Verified (backend) | Algorithm/issuer/audience/expiry, token-version revocation, protected routes and cross-user isolation suites passed |
-| Skill gap analysis and learning progress | P1 | Backend contract verified | Learning resources and per-user progress exist. Status/percentage invariants and timestamp reset/restart semantics are covered by authenticated HTTP regressions; Quality Gate #114 passed. Dedicated sprint-planning entity and full UI journey remain unverified |\n| Skill provenance | P0 | Verified (backend and Android) | Web self-reported/onboarding skills are unverified; legacy false flags are reset by migration 004; Android high self-reported proficiency no longer sets verified=true; evidence labels shown in client UI |
+| Skill gap analysis and learning progress | P1 | Backend contract verified; UI regression added | Learning resources and per-user progress exist. Status/percentage invariants and timestamp reset/restart semantics are covered by authenticated HTTP regressions; Quality Gate #114 passed. New LearningPage start/complete/filter UI test is committed; latest CI pending |\n| Skill provenance | P0 | Verified (backend and Android) | Web self-reported/onboarding skills are unverified; legacy false flags are reset by migration 004; Android high self-reported proficiency no longer sets verified=true; evidence labels shown in client UI |
 | Resume upload, analysis and export | P1 | DOCX + print-to-PDF implemented; current CI pending | Added owner-scoped DOCX export from persisted extracted text, private no-store content endpoint and browser print/save PDF view; DOCX parser, cross-user isolation, and ResumePage DOCX/PDF print interaction regressions added. Profile-driven builder and structured work-history CRUD are now implemented; current CI pending; #124 and #125 passed all six jobs |
 | Job-description matching | P1 | Implemented; partial verification | Exact catalogue keyword overlap is labelled as an estimate, not semantic ATS matching; test end-to-end with user skills and empty-match cases |
 | Mock interviews and feedback | P1 | Verified (backend) | Five-question banks now honor junior/intermediate/advanced/expert and target role; Full Stack gets technical prompts, other roles get explicitly general role-readiness prompts; deterministic rubric is disclosed; regression tests pass |
@@ -73,6 +73,10 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 - The remediation job is restricted to same-repository PRs, runs after backend/client verification, uses job-scoped contents write, and never force-pushes.
 
 ## Latest verification evidence
+
+- Quality Gate #129: failed at an outdated builder source-label assertion after work-history support was added; assertion corrected.
+- Quality Gate #130: failed because a content endpoint assertion compared the pre-work-history draft with the updated post-work-history draft; test now compares the updated snapshot.
+- Quality Gate #131 will include the corrected work-history HTTP tests, resume UI tests, and new LearningPage/InterviewPage critical-journey tests.
 
 - Quality Gate #113: exact commit `26fd61f063786389f7705bcdbbef66b3e1dbeefe` passed all six jobs.
 - Quality Gate #114: commit `081880f60d97336a1d23bd86c82284af0411a2ab` passed all six jobs, including analytics provenance and learning-progress HTTP tests.

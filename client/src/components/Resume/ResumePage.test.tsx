@@ -16,10 +16,10 @@ describe('Resume export journey', () => {
     vi.restoreAllMocks();
     vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string) => {
       if (endpoint === '/resume') return { resumes: [resume], latestAnalysis: null };
-      if (endpoint === '/resume/builder') return { resumeText: 'Saved Profile Candidate\\nSKILLS\\nVerified TypeScript' };
-      if (endpoint === '/resume/builder/content') return { filename: 'career-hub-profile-resume', text: 'Saved Profile Candidate\\nSKILLS\\nVerified TypeScript' };
-      if (endpoint === '/resume/builder') return { resumeText: 'Saved Profile Candidate\\nSKILLS\\nVerified TypeScript' };
-      if (endpoint === '/resume/builder/content') return { filename: 'career-hub-profile-resume', text: 'Saved Profile Candidate\\nSKILLS\\nVerified TypeScript' };
+      if (endpoint === '/resume/builder') return { resumeText: 'Saved Profile Candidate\nSKILLS\nVerified TypeScript' };
+      if (endpoint === '/resume/builder/content') return { filename: 'career-hub-profile-resume', text: 'Saved Profile Candidate\nSKILLS\nVerified TypeScript' };
+      if (endpoint === '/resume/builder') return { resumeText: 'Saved Profile Candidate\nSKILLS\nVerified TypeScript' };
+      if (endpoint === '/resume/builder/content') return { filename: 'career-hub-profile-resume', text: 'Saved Profile Candidate\nSKILLS\nVerified TypeScript' };
       if (endpoint === '/resume/resume-export-1/content') {
         return { filename: resume.original_filename, text: 'Candidate Name\nSKILLS\nTypeScript and testing' };
       }
@@ -90,8 +90,8 @@ describe('Resume export journey', () => {
     vi.mocked(apiClient.api).mockImplementation(async (endpoint: string, options?: any) => {
       if (endpoint === '/resume') return { resumes: [resume], latestAnalysis: null };
       if (endpoint === '/resume/builder') {
-        const experienceText = entries.map(entry => `${entry.job_title} — ${entry.company_name}`).join('\\n');
-        return { resumeText: `Saved Profile Candidate\\n${experienceText}`, workExperiences: entries };
+        const experienceText = entries.map(entry => `${entry.job_title} — ${entry.company_name}`).join('\n');
+        return { resumeText: `Saved Profile Candidate\n${experienceText}`, workExperiences: entries };
       }
       if (endpoint === '/profile/work-experience' && options?.method === 'POST') {
         const body = JSON.parse(options.body);

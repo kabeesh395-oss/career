@@ -1,0 +1,70 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import InterviewPage from './InterviewPage';
+import * as apiClient from '../../api/client';
+
+vi.mock('../../context/AuthContext', () => ({
+  useAuth: () => ({ profile: { target_role: 'Data Scientist' } })
+}));
+
+describe('Mock interview journey', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    let submitted = 0;
+    const questions = [
+      { id: 'question-1', question_text: 'Explain a data pipeline.', category: 'Technical', difficulty: 'expert' },
+      { id: 'question-2', question_text: 'How do you monitor model drift?', category: 'ML Operations', difficulty: 'expert' }
+    ];
+    vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string, options?: any) => {
+      if (endpoint === '/interview/history') return { interviews: [] };
+      if (endpoint === '/interview/start') return {
+        interview: { id: 'interview-1', role_target: 'Data Scientist', difficulty: 'expert', status: 'in_progress', total_questions: 2, completed_questions: 0 },
+        questions
+      };
+      if (endpoint === '/interview/interview-1/answer' && options?.method === 'POST') {
+        submitted += 1;
+        const questionId = JSON.parse(options.body).questionId;
+        const answer = {
+          id: `answer-${submitted}`, question_id: questionId, score: submitted === 1 ? 82 : 88,
+          feedback: `Evidence-based feedback ${submitted}`, suggested_improvement: 'Add a measurable example.'
+        };
+        return {
+          answer,
+          interview: {
+            id: 'interview-1', role_target: 'Data Scientist', difficulty: 'expert',
+            status: submitted === 2 ? 'completed' : 'in_progress',
+            total_questions: 2, completed_questions: submitted, overall_score: 85
+          },
+          evaluation: { score: answer.score, feedback: answer.feedback, suggestedImprovement: answer.suggested_improvement }
+        };
+      }
+      return {};
+    });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('starts the selected role/difficulty, submits answers and displays evaluation results', async () => {
+    render(<InterviewPage />);
+    fireEvent.change(await screen.findByLabelText('Interview Difficulty'), { target: { value: 'expert' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start Interview' }));
+
+    expect(await screen.findByText('Explain a data pipeline.')).toBeTruthy();
+    expect(apiClient.api).toHaveBeenCalledWith('/interview/start', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ difficulty: 'expert', targetRole: 'Data Scientist' })
+    }));
+
+    fireEvent.change(screen.getByPlaceholderText(/Write a structured response/), { target: { value: 'I would validate data quality and monitor latency.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit & Score Answer' }));
+    expect(await screen.findByText('How do you monitor model drift?')).toBeTruthy();
+    expect(screen.getByText(/Previous Answer Evaluation — Score: 82\/100/)).toBeTruthy();
+
+    fireEvent.change(screen.getByPlaceholderText(/Write a structured response/), { target: { value: 'I monitor drift using PSI and scheduled validation.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit & Score Answer' }));
+
+    await waitFor(() => expect(screen.getByText('85%')).toBeTruthy());
+    expect(screen.getByText(/Evidence-based feedback 1/)).toBeTruthy();
+    expect(screen.getByText(/Evidence-based feedback 2/)).toBeTruthy();
+  });
+});
