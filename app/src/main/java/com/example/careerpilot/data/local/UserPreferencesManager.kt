@@ -8,12 +8,32 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_preferences")
 
 class UserPreferencesManager(private val context: Context) {
+
+    init {
+        // Migrate previously stored plaintext Gemini keys to Android Keystore-backed AES-GCM.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching {
+                val stored = context.dataStore.data.first()[CUSTOM_GEMINI_API_KEY].orEmpty()
+                if (stored.isNotBlank() && !ApiKeyCipher.isEncrypted(stored)) {
+                    val encrypted = ApiKeyCipher.encrypt(stored)
+                    context.dataStore.edit { prefs ->
+                        if (prefs[CUSTOM_GEMINI_API_KEY] == stored) prefs[CUSTOM_GEMINI_API_KEY] = encrypted
+                    }
+                }
+            }
+        }
+    }
 
     companion object {
         val DARK_MODE_ENABLED = booleanPreferencesKey("dark_mode_enabled")
@@ -25,7 +45,8 @@ class UserPreferencesManager(private val context: Context) {
     }
 
     val customGeminiApiKey: Flow<String> = context.dataStore.data.map { prefs ->
-        prefs[CUSTOM_GEMINI_API_KEY] ?: ""
+        val stored = prefs[CUSTOM_GEMINI_API_KEY].orEmpty()
+        runCatching { ApiKeyCipher.decrypt(stored) }.getOrDefault("")
     }
 
     val isDarkMode: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -79,8 +100,10 @@ class UserPreferencesManager(private val context: Context) {
     }
 
     suspend fun setCustomGeminiApiKey(apiKey: String) {
+        val normalized = apiKey.trim()
+        val stored = if (normalized.isBlank()) "" else ApiKeyCipher.encrypt(normalized)
         context.dataStore.edit { prefs ->
-            prefs[CUSTOM_GEMINI_API_KEY] = apiKey.trim()
+            prefs[CUSTOM_GEMINI_API_KEY] = stored
         }
     }
 }

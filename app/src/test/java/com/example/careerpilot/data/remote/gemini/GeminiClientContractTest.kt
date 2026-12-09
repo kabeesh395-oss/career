@@ -2,11 +2,22 @@ package com.example.careerpilot.data.remote.gemini
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.http.Header
 import retrofit2.http.Query
 
 class GeminiClientContractTest {
+    @Test
+    fun providerKeyIsNotBundledAndCustomKeyIsOnlyHeldInMemory() {
+        GeminiClient.setCustomApiKey("")
+        assertFalse(GeminiClient.hasValidApiKey())
+        GeminiClient.setCustomApiKey("user-supplied-test-key")
+        assertTrue(GeminiClient.hasValidApiKey())
+        assertEquals("user-supplied-test-key", GeminiClient.getApiKey())
+        GeminiClient.setCustomApiKey("")
+    }
+
     @Test
     fun apiKeyIsSentInHeaderAndNeverInQueryParameters() {
         val method = GeminiApiService::class.java.methods.single { it.name == "generateContent" }

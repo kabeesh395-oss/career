@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.secrets)
 }
 
 // Firebase configuration is supplied by each developer/CI environment.
@@ -70,11 +69,6 @@ android {
         compose = true
         buildConfig = true
     }
-}
-
-secrets {
-    propertiesFileName = ".env"
-    defaultPropertiesFileName = ".env.example"
 }
 
 dependencies {

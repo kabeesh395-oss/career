@@ -1,7 +1,6 @@
 package com.example.careerpilot.data.remote.gemini
 
 import android.util.Log
-import com.example.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
@@ -67,11 +66,9 @@ object GeminiClient {
         if (customApiKey.isNotBlank()) {
             return customApiKey
         }
-        return try {
-            BuildConfig.GEMINI_API_KEY
-        } catch (e: Exception) {
-            ""
-        }
+        // Never bundle a provider API key in an APK. A future native backend integration
+        // must supply a short-lived/user-owned key explicitly through this in-memory setter.
+        return ""
     }
 
     fun hasValidApiKey(): Boolean {

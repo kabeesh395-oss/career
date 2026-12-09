@@ -1337,7 +1337,11 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     fun saveCustomGeminiApiKey(apiKey: String) {
         viewModelScope.launch {
             userPreferencesManager.setCustomGeminiApiKey(apiKey)
-            _userMessage.value = "Google AI Studio Key updated. Gemini Search Grounding Active."
+            _userMessage.value = if (apiKey.isBlank()) {
+                "Saved Gemini key cleared. AI features will use their documented offline fallback."
+            } else {
+                "User-supplied Gemini key saved encrypted on this device."
+            }
         }
     }
 

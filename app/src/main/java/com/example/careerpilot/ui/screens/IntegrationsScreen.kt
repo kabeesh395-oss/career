@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -615,7 +616,7 @@ fun IntegrationsScreen(
                         }
 
                         StatusBadge(
-                            text = if (hasCustomKey) "ACTIVE" else "BUILT-IN",
+                            text = if (hasCustomKey) "USER KEY" else "NOT CONFIGURED",
                             statusType = if (hasCustomKey) "primary" else "neutral"
                         )
                     }
@@ -628,6 +629,8 @@ fun IntegrationsScreen(
                         label = { Text("Google AI Studio API Key (AIzaSy...)") },
                         placeholder = { Text("Paste Gemini API Key from Google AI Studio") },
                         singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        supportingText = { Text("Stored encrypted with Android Keystore. User-supplied key only; it is never bundled in the APK.") },
                         leadingIcon = {
                             Icon(imageVector = Icons.Default.Key, contentDescription = null, tint = TextMuted)
                         },
@@ -659,6 +662,19 @@ fun IntegrationsScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(text = "Save Google AI Studio Key", fontSize = 14.sp)
+                    }
+
+                    if (hasCustomKey) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                apiKeyInput = ""
+                                viewModel.saveCustomGeminiApiKey("")
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Clear saved Gemini key")
+                        }
                     }
                 }
             }
