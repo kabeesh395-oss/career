@@ -247,7 +247,7 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
                 <div style={{ fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.04em', fontWeight: 600 }}>
                   Readiness Index
                 </div>
-                <div style={{ fontSize: 22, fontWeight: 800, color: readiness >= 70 ? '#34d399' : '#38bdf8', lineHeight: 1.1 }}>
+                <div data-testid="readiness-index-value" style={{ fontSize: 22, fontWeight: 800, color: readiness >= 70 ? '#34d399' : '#38bdf8', lineHeight: 1.1 }}>
                   {readinessAvailable ? `${readiness}%` : 'Calibrating'}
                 </div>
                 {readinessSnapshot && (

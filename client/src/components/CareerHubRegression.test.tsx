@@ -141,6 +141,21 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
       if (endpoint === '/career/next-best-action') {
         return { action: null };
       }
+      if (endpoint === '/readiness/current') {
+        const pillarNames = [
+          'technical_skills', 'resume_ats', 'projects_github', 'aptitude', 'communication',
+          'interview', 'profile', 'job_alignment', 'learning_consistency'
+        ];
+        return {
+          snapshot: {
+            overallScore: 0,
+            overallConfidence: 0,
+            pillars: Object.fromEntries(pillarNames.map(name => [name, {
+              score: 0, confidence: 0, evidence: [], gaps: ['No evidence has been recorded yet.'], nextActions: []
+            }]))
+          }
+        };
+      }
       if (endpoint === '/roadmap') {
         return { roadmap: null, items: [] };
       }
@@ -151,6 +166,8 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Calibrating')).toBeDefined();
+    expect(screen.getByText('0/9')).toBeDefined();
+    expect(screen.getByTestId('readiness-index-value').textContent).toBe('Calibrating');
     });
 
     expect(screen.getAllByText('Not set').length).toBeGreaterThan(0);
