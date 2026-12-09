@@ -56,13 +56,16 @@ class AiCareerAssistantTest {
 
     @Test
     fun interviewRubricProducesBoundedScoreAndExplicitDeterministicFeedback() {
-        val result = AiCareerAssistant.evaluateInterviewAnswerWithAi(
+        val result = AiCareerAssistant.evaluateInterviewAnswerWithRubric(
             question = "How would you design a reliable service?",
             userAnswer = "I would monitor latency and throughput, use Redis caching, and define an SLO.",
             category = "System Design"
         )
-        assertTrue(result.first in 60..98)
-        assertTrue(result.second.isNotBlank())
+        assertTrue(result.first in 0..100)
+        assertTrue(result.second.contains("Offline practice indicator only"))
+        assertTrue(result.second.contains("does not establish technical correctness, clarity, or job readiness"))
         assertTrue(result.third.startsWith("Follow-up:"))
+        assertFalse(result.third.contains("celebrity"))
+        assertFalse(result.third.contains("10-second"))
     }
 }

@@ -141,48 +141,35 @@ object AiCareerAssistant {
         return unsupportedClaims.none { candidateText.contains(it) && !baseText.contains(it) }
     }
     /** Deterministic rubric evaluation; this method does not call a generative AI model. */
-    fun evaluateInterviewAnswerWithAi(
+    fun evaluateInterviewAnswerWithRubric(
         question: String,
         userAnswer: String,
         category: String
     ): Triple<Int, String, String> {
         val lower = userAnswer.lowercase()
-        var score = 75
-        val feedbackBuilder = StringBuilder()
-        var followUpProbe = ""
+        val terms = listOf("trade-off", "latency", "throughput", "redis", "kafka", "lock", "mutex", "cache", "sharding", "metrics", "sla", "slo", "monitoring")
+        val matched = terms.count { lower.contains(it) }
+        val wordCount = userAnswer.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+        val termSignal = matched.toFloat() / terms.size
+        val lengthSignal = minOf(wordCount, 120).toFloat() / 120f
+        val practiceIndicator = (termSignal * 70f + lengthSignal * 30f).toInt().coerceIn(0, 100)
 
-        if (lower.contains("tradeoff") || lower.contains("trade-off") || lower.contains("latency") || lower.contains("throughput")) {
-            score += 10
-            feedbackBuilder.append("Strong articulation of architectural trade-offs. ")
-        } else {
-            score -= 5
-            feedbackBuilder.append("Notice: You could strengthen this by explicitly contrasting latency vs. consistency trade-offs. ")
-        }
+        val feedback = "Offline practice indicator only — not an AI evaluation or expert grade. " +
+            "It detected $matched of " + terms.size + " generic technical terms across $wordCount words. " +
+            "Keyword presence and answer length do not establish technical correctness, clarity, or job readiness."
 
-        if (lower.contains("redis") || lower.contains("kafka") || lower.contains("lock") || lower.contains("mutex") || lower.contains("cache") || lower.contains("sharding")) {
-            score += 10
-            feedbackBuilder.append("Concrete technical mechanisms identified. ")
-        }
-
-        if (lower.contains("metrics") || lower.contains("sla") || lower.contains("slo") || lower.contains("%") || lower.contains("monitoring")) {
-            score += 5
-            feedbackBuilder.append("Included telemetry and operational observability. ")
-        }
-
-        val clampedScore = score.coerceIn(60, 98)
-
-        followUpProbe = when {
+        val followUp = when {
             category.contains("Concurrency", ignoreCase = true) || lower.contains("lock") ->
-                "Follow-up: How do you prevent split-brain execution if the node holding the distributed lock encounters an unexpected 10-second JVM Stop-the-World GC pause before releasing it?"
-            category.contains("Cache", ignoreCase = true) || lower.contains("cache") ->
-                "Follow-up: Suppose a celebrity user account causes an unexpected 100x hotkey spike. How does your caching topology prevent downstream database collapse during cache invalidation?"
+                "What race condition could occur in this approach, and how would you reproduce and test it?"
+            category.contains("Cache", ignoreCase = true) || lower.contains("cache") || question.contains("cache", ignoreCase = true) ->
+                "What happens if the cache is stale or unavailable, and how would you verify the fallback behavior?"
             category.contains("Database", ignoreCase = true) || lower.contains("shard") ->
-                "Follow-up: When rebalancing your hash ring with virtual nodes, how do you handle in-flight concurrent writes during the data migration window without data corruption?"
+                "What consistency and recovery guarantees does this design require, and how would you validate them?"
             else ->
-                "Follow-up: If your primary cloud region suffers a complete network partition, what is your fallback mechanism for maintaining read availability while preventing dirty writes?"
+                "What failure case would you test first, and what observable evidence would show the approach works?"
         }
 
-        return Triple(clampedScore, feedbackBuilder.toString().trim(), followUpProbe)
+        return Triple(practiceIndicator, feedback, "Follow-up: $followUp")
     }
 }
 

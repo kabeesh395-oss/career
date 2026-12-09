@@ -330,3 +330,8 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## 2026-12-09 onboarding route integration correction
 - A post-commit diff audit found the first-run onboarding component and tests had been added but the AppContent gate had not actually landed in `client/src/main.tsx`. Wired the gate into the authenticated app shell, pass the current profile state, reset dismissal when the account changes, and connect the dashboard action to reopen onboarding.
 - Corrected the dashboard test so the navigation click occurs after the asynchronous assertions rather than inside `waitFor`. This integration fix is now included in the branch; CI is pending.
+
+
+## 2026-12-09 legacy interview helper cleanup
+- Found an unused Android helper still named `evaluateInterviewAnswerWithAi` that returned a fixed 75-point baseline, positive technical claims from keyword presence, and exaggerated infrastructure follow-ups. Renamed it to `evaluateInterviewAnswerWithRubric`, changed the output to a disclosed offline practice indicator, and replaced extreme scenario prompts with testable category-relevant follow-ups.
+- Updated unit assertions to verify disclosure and bounded indicator output. Exact-head Android CI pending.
