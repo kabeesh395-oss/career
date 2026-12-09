@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.careerpilot.data.model.UserProfile
+import com.example.careerpilot.data.repository.buildAtsResumeText
 import com.example.careerpilot.data.repository.CheatSheetProvider
 import com.example.careerpilot.ui.components.GlassCard
 import com.example.careerpilot.ui.components.SectionHeader
@@ -39,6 +40,7 @@ fun ExportCenterScreen(
     val clipboardManager = LocalClipboardManager.current
     val profileState by viewModel.userProfile.collectAsState()
     val skills by viewModel.userSkills.collectAsState()
+    val projects by viewModel.projects.collectAsState()
     val roadmap by viewModel.activeRoadmap.collectAsState()
     val roadmapItems by viewModel.roadmapItems.collectAsState()
 
@@ -46,7 +48,7 @@ fun ExportCenterScreen(
         fullName = "",
         email = "",
         location = "",
-        targetRole = "Software Engineer",
+        targetRole = "",
         bio = "",
         education = ""
     )
@@ -57,39 +59,9 @@ fun ExportCenterScreen(
 
     val cheatSheets = CheatSheetProvider.CHEAT_SHEETS
 
-    // Clean plain ATS text generator
-    val atsPlainText = remember(profile, skills) {
-        buildString {
-            val displayName = profile.fullName.ifEmpty { "CANDIDATE NAME" }.uppercase()
-            val displayRole = profile.targetRole.ifEmpty { "SOFTWARE ENGINEER" }
-            appendLine("$displayName | $displayRole")
-            val contactItems = listOfNotNull(
-                profile.email.takeIf { it.isNotBlank() },
-                profile.location.takeIf { it.isNotBlank() }
-            )
-            if (contactItems.isNotEmpty()) {
-                appendLine(contactItems.joinToString(" | "))
-            }
-            appendLine()
-            if (profile.bio.isNotBlank()) {
-                appendLine("PROFESSIONAL SUMMARY")
-                appendLine(profile.bio)
-                appendLine()
-            }
-            appendLine("TECHNICAL SKILLS")
-            appendLine("Core: " + (if (skills.isNotEmpty()) skills.joinToString(", ") { it.skillName } else "Add your verified skills in Career Hub"))
-            appendLine("Architectures: Microservices, Distributed Systems, REST, gRPC, CI/CD, Event-Driven Kafka")
-            appendLine()
-            appendLine("EXPERIENCE")
-            appendLine("Senior Software Engineer | CloudScale Systems (2022 - Present)")
-            appendLine("• Architected high-throughput microservices handling 40M+ daily transactions with 99.99% availability.")
-            appendLine("• Reduced p99 database query latency by 45% by restructuring PostgreSQL indexes and Redis cache clustering.")
-            appendLine("• Built reactive Android mobile client interfaces in Jetpack Compose with offline-first Room persistence.")
-            appendLine("• Automated multi-region CI/CD deployment pipelines with Docker and Kubernetes, reducing release time by 60%.")
-            appendLine()
-            appendLine("EDUCATION")
-            appendLine("${profile.education} | University of California (GPA: 3.8/4.0)")
-        }
+    // Resume output is built only from user-entered profile, skills and portfolio data.
+    val atsPlainText = remember(profile, skills, projects) {
+        buildAtsResumeText(profile, skills, projects)
     }
 
     // Roadmap Export text
@@ -129,6 +101,12 @@ fun ExportCenterScreen(
                 Text(
                     text = "1-click ATS resumes, architecture blueprints & milestone cheat sheets",
                     style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Resume exports use only saved profile, skill and project data. Career Hub does not invent employers, grades, experience or achievements.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
             }

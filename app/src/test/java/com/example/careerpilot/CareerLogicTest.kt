@@ -3,6 +3,7 @@ package com.example.careerpilot
 import com.example.careerpilot.data.model.*
 import com.example.careerpilot.data.repository.BenchmarkCatalog
 import com.example.careerpilot.data.repository.applyCareerStarterRole
+import com.example.careerpilot.data.repository.buildAtsResumeText
 import com.example.careerpilot.data.repository.shouldSeedInitialCodingChallenges
 import org.junit.Assert.*
 import org.junit.Test
@@ -34,6 +35,55 @@ class CareerLogicTest {
         val resources = BenchmarkCatalog.INITIAL_LEARNING_RESOURCES
         assertTrue("Curated learning resources should exist", resources.isNotEmpty())
         assertTrue(resources.any { it.second.contains("Martin Kleppmann") })
+    }
+
+    @Test
+    fun testAtsResumeExportUsesOnlyUserEvidence() {
+        val profile = UserProfile(
+            fullName = "Kabeesh Example",
+            email = "candidate@example.test",
+            location = "Coimbatore",
+            targetRole = "AI / Machine Learning Engineer",
+            bio = "B.Tech student building tested AI applications.",
+            education = "B.Tech Artificial Intelligence and Machine Learning",
+            experienceYears = 0.0f
+        )
+        val skills = listOf(
+            UserSkill(skillName = "Python", category = "Programming", proficiencyLevel = 4, verified = false, source = "self_reported")
+        )
+        val projects = listOf(
+            PortfolioProject(
+                title = "StudyMate",
+                description = "A study assistant with regression-tested document workflows.",
+                repositoryUrl = "https://github.com/example/studymate",
+                liveUrl = "",
+                status = "completed",
+                technologies = "Kotlin, TypeScript",
+                skillsTargeted = "Android, Full Stack"
+            ),
+            PortfolioProject(
+                title = "Legacy Starter Example",
+                description = "A preset example inserted by an old career template.",
+                repositoryUrl = "https://github.com/alexchen/compose-fintech",
+                liveUrl = "",
+                status = "completed",
+                technologies = "Kotlin",
+                skillsTargeted = "Android"
+            )
+        )
+
+        val export = buildAtsResumeText(profile, skills, projects)
+
+        assertTrue(export.contains("Kabeesh Example"))
+        assertTrue(export.contains("B.Tech Artificial Intelligence and Machine Learning"))
+        assertTrue(export.contains("Python (Level 4, self-reported)"))
+        assertTrue(export.contains("StudyMate"))
+        assertTrue(export.contains("No professional experience has been added."))
+        assertFalse(export.contains("CloudScale Systems"))
+        assertFalse(export.contains("University of California"))
+        assertFalse(export.contains("99.99%"))
+        assertFalse(export.contains("alexchen"))
+        assertFalse(export.contains("3.8/4.0"))
     }
 
     @Test
