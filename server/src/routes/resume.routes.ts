@@ -39,6 +39,16 @@ router.get('/', (req: AuthenticatedRequest, res: Response, next) => {
   }
 });
 
+function getProfileWorkExperience(userId: string) {
+  return getDatabase().prepare(
+    'SELECT * FROM work_experiences WHERE user_id = ? ORDER BY start_date DESC, created_at DESC'
+  ).all(userId) as Array<{
+    id: string; company_name: string; job_title: string; employment_type?: string | null;
+    location?: string | null; start_date: string; end_date?: string | null;
+    is_current: number; description?: string | null;
+  }>;
+}
+
 function getProfileResumeText(userId: string): string {
   const db = getDatabase();
   const user = db.prepare('SELECT full_name, email FROM users WHERE id = ?').get(userId) as { full_name: string; email: string } | undefined;
@@ -53,6 +63,7 @@ function getProfileResumeText(userId: string): string {
     FROM user_skills us JOIN skills s ON s.id = us.skill_id
     WHERE us.user_id = ? ORDER BY us.proficiency_level DESC, s.name ASC
   `).all(userId) as Array<{ name: string; proficiency_level: number; verified: number }>;
+  const workExperiences = getProfileWorkExperience(userId);
   const projects = db.prepare(`
     SELECT title, description, repository_url, live_url, status, technologies
     FROM projects WHERE user_id = ? ORDER BY updated_at DESC
@@ -70,6 +81,7 @@ function getProfileResumeText(userId: string): string {
     email: user?.email || '',
     profile: safeProfile,
     skills,
+    workExperiences,
     projects
   });
 }
@@ -79,7 +91,7 @@ router.get('/builder', (req: AuthenticatedRequest, res: Response, next) => {
   try {
     const resumeText = getProfileResumeText(req.user!.id);
     res.setHeader('Cache-Control', 'private, no-store');
-    return res.json({ resumeText, source: 'saved_profile_skills_projects' });
+    return res.json({ resumeText, source: 'saved_profile_skills_projects_work_experience', workExperiences: getProfileWorkExperience(req.user!.id) });
   } catch (err) { next(err); }
 });
 

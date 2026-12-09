@@ -13,6 +13,14 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
   const [latestAnalysis, setLatestAnalysis] = useState<any>(null);
   const [builderText, setBuilderText] = useState('');
   const [builderError, setBuilderError] = useState('');
+  const [workExperiences, setWorkExperiences] = useState<any[]>([]);
+  const [editingWorkExperienceId, setEditingWorkExperienceId] = useState('');
+  const [workExperienceError, setWorkExperienceError] = useState('');
+  const [workExperienceSaving, setWorkExperienceSaving] = useState(false);
+  const [workExperienceForm, setWorkExperienceForm] = useState({
+    companyName: '', jobTitle: '', employmentType: 'full_time', location: '',
+    startDate: '', endDate: '', isCurrent: false, description: ''
+  });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
@@ -44,6 +52,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
       try {
         const builder = await api('/resume/builder');
         setBuilderText(builder.resumeText || '');
+        setWorkExperiences(builder.workExperiences || []);
         setBuilderError('');
       } catch (builderLoadError: any) {
         setBuilderError(builderLoadError?.message || 'Could not load the profile-based resume draft.');
@@ -169,6 +178,57 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
     } catch (err: any) {
       printWindow.close();
       setError(err?.message || 'Could not prepare the resume print view.');
+    }
+  };
+
+  const refreshProfileResume = async () => {
+    const builder = await api('/resume/builder');
+    setBuilderText(builder.resumeText || '');
+    setWorkExperiences(builder.workExperiences || []);
+  };
+
+  const saveWorkExperience = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setWorkExperienceError('');
+    setWorkExperienceSaving(true);
+    try {
+      const payload = { ...workExperienceForm, endDate: workExperienceForm.isCurrent ? null : workExperienceForm.endDate || null };
+      const endpoint = editingWorkExperienceId
+        ? `/profile/work-experience/${encodeURIComponent(editingWorkExperienceId)}`
+        : '/profile/work-experience';
+      await api(endpoint, { method: editingWorkExperienceId ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+      setEditingWorkExperienceId('');
+      setWorkExperienceForm({ companyName: '', jobTitle: '', employmentType: 'full_time', location: '', startDate: '', endDate: '', isCurrent: false, description: '' });
+      await refreshProfileResume();
+    } catch (err: any) {
+      setWorkExperienceError(err?.message || 'Could not save this work experience entry.');
+    } finally {
+      setWorkExperienceSaving(false);
+    }
+  };
+
+  const editWorkExperience = (entry: any) => {
+    setEditingWorkExperienceId(entry.id);
+    setWorkExperienceForm({
+      companyName: entry.company_name || '', jobTitle: entry.job_title || '',
+      employmentType: entry.employment_type || 'other', location: entry.location || '',
+      startDate: entry.start_date || '', endDate: entry.end_date || '',
+      isCurrent: entry.is_current === 1, description: entry.description || ''
+    });
+    setWorkExperienceError('');
+  };
+
+  const deleteWorkExperience = async (id: string) => {
+    setWorkExperienceError('');
+    try {
+      await api(`/profile/work-experience/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (editingWorkExperienceId === id) {
+        setEditingWorkExperienceId('');
+        setWorkExperienceForm({ companyName: '', jobTitle: '', employmentType: 'full_time', location: '', startDate: '', endDate: '', isCurrent: false, description: '' });
+      }
+      await refreshProfileResume();
+    } catch (err: any) {
+      setWorkExperienceError(err?.message || 'Could not delete this work experience entry.');
     }
   };
 
@@ -343,6 +403,60 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
                   Download Profile DOCX
                 </button>
               </div>
+            </div>
+            <div style={{ marginTop: 16, borderTop: '1px solid rgba(148,163,184,0.18)', paddingTop: 16 }}>
+              <h3 style={{ fontSize: 14, fontWeight: 700, margin: '0 0 8px' }}>Work experience</h3>
+              <p style={{ color: '#94a3b8', fontSize: 12, margin: '0 0 12px' }}>Add real employer, role and date details. Entries are user-reported and are not independently verified.</p>
+              {workExperiences.length === 0 ? <p style={{ color: '#94a3b8', fontSize: 12 }}>No work experience entries saved yet.</p> : (
+                <div style={{ display: 'grid', gap: 8, marginBottom: 14 }}>
+                  {workExperiences.map((entry: any) => (
+                    <div key={entry.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: 10, borderRadius: 8, background: 'rgba(15,23,42,0.35)' }}>
+                      <div>
+                        <strong style={{ color: '#e2e8f0', fontSize: 13 }}>{entry.job_title} · {entry.company_name}</strong>
+                        <div style={{ color: '#94a3b8', fontSize: 11 }}>{entry.start_date} – {entry.is_current === 1 ? 'Present' : entry.end_date}</div>
+                      </div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button type="button" className="btn-secondary" onClick={() => editWorkExperience(entry)} style={{ fontSize: 11, padding: '4px 8px' }}>Edit</button>
+                        <button type="button" className="btn-secondary" onClick={() => deleteWorkExperience(entry.id)} style={{ fontSize: 11, padding: '4px 8px' }}>Delete</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <form onSubmit={saveWorkExperience} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                <label style={{ display: 'grid', gap: 4, color: '#cbd5e1', fontSize: 11 }}>Company
+                  <input required maxLength={120} value={workExperienceForm.companyName} onChange={e => setWorkExperienceForm(v => ({ ...v, companyName: e.target.value }))} />
+                </label>
+                <label style={{ display: 'grid', gap: 4, color: '#cbd5e1', fontSize: 11 }}>Job title
+                  <input required maxLength={120} value={workExperienceForm.jobTitle} onChange={e => setWorkExperienceForm(v => ({ ...v, jobTitle: e.target.value }))} />
+                </label>
+                <label style={{ display: 'grid', gap: 4, color: '#cbd5e1', fontSize: 11 }}>Employment type
+                  <select value={workExperienceForm.employmentType} onChange={e => setWorkExperienceForm(v => ({ ...v, employmentType: e.target.value }))}>
+                    <option value="full_time">Full-time</option><option value="part_time">Part-time</option><option value="contract">Contract</option><option value="internship">Internship</option><option value="freelance">Freelance</option><option value="volunteer">Volunteer</option><option value="other">Other</option>
+                  </select>
+                </label>
+                <label style={{ display: 'grid', gap: 4, color: '#cbd5e1', fontSize: 11 }}>Location
+                  <input maxLength={120} value={workExperienceForm.location} onChange={e => setWorkExperienceForm(v => ({ ...v, location: e.target.value }))} />
+                </label>
+                <label style={{ display: 'grid', gap: 4, color: '#cbd5e1', fontSize: 11 }}>Start month
+                  <input required type="month" value={workExperienceForm.startDate} onChange={e => setWorkExperienceForm(v => ({ ...v, startDate: e.target.value }))} />
+                </label>
+                <label style={{ display: 'grid', gap: 4, color: '#cbd5e1', fontSize: 11 }}>End month
+                  <input type="month" disabled={workExperienceForm.isCurrent} required={!workExperienceForm.isCurrent} value={workExperienceForm.endDate} onChange={e => setWorkExperienceForm(v => ({ ...v, endDate: e.target.value }))} />
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#cbd5e1', fontSize: 12 }}>
+                  <input type="checkbox" checked={workExperienceForm.isCurrent} onChange={e => setWorkExperienceForm(v => ({ ...v, isCurrent: e.target.checked, endDate: e.target.checked ? '' : v.endDate }))} />
+                  I currently work here
+                </label>
+                <label style={{ display: 'grid', gap: 4, color: '#cbd5e1', fontSize: 11, gridColumn: '1 / -1' }}>Responsibilities and achievements
+                  <textarea maxLength={3000} rows={3} value={workExperienceForm.description} onChange={e => setWorkExperienceForm(v => ({ ...v, description: e.target.value }))} />
+                </label>
+                {workExperienceError && <p role="alert" style={{ color: '#f87171', fontSize: 12, gridColumn: '1 / -1' }}>{workExperienceError}</p>}
+                <div style={{ display: 'flex', gap: 8, gridColumn: '1 / -1' }}>
+                  <button type="submit" className="btn-primary" disabled={workExperienceSaving}>{workExperienceSaving ? 'Saving…' : editingWorkExperienceId ? 'Update experience' : 'Add experience'}</button>
+                  {editingWorkExperienceId && <button type="button" className="btn-secondary" onClick={() => { setEditingWorkExperienceId(''); setWorkExperienceForm({ companyName: '', jobTitle: '', employmentType: 'full_time', location: '', startDate: '', endDate: '', isCurrent: false, description: '' }); }}>Cancel edit</button>}
+                </div>
+              </form>
             </div>
             {builderError && <p role="alert" style={{ color: '#f87171', fontSize: 12 }}>{builderError}</p>}
             <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 300, overflowY: 'auto', marginTop: 14, padding: 14, borderRadius: 10, background: 'rgba(15,23,42,0.45)', color: '#cbd5e1', fontSize: 12, lineHeight: 1.55 }}>

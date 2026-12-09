@@ -85,6 +85,43 @@ describe('Resume export journey', () => {
     expect(printWindow.print).toHaveBeenCalled();
   });
 
+  it('saves structured work experience and refreshes the profile resume draft', async () => {
+    const entries: any[] = [];
+    vi.mocked(apiClient.api).mockImplementation(async (endpoint: string, options?: any) => {
+      if (endpoint === '/resume') return { resumes: [resume], latestAnalysis: null };
+      if (endpoint === '/resume/builder') {
+        const experienceText = entries.map(entry => `${entry.job_title} — ${entry.company_name}`).join('\\n');
+        return { resumeText: `Saved Profile Candidate\\n${experienceText}`, workExperiences: entries };
+      }
+      if (endpoint === '/profile/work-experience' && options?.method === 'POST') {
+        const body = JSON.parse(options.body);
+        const entry = {
+          id: 'work-entry-1', company_name: body.companyName, job_title: body.jobTitle,
+          employment_type: body.employmentType, location: body.location,
+          start_date: body.startDate, end_date: body.endDate, is_current: body.isCurrent ? 1 : 0,
+          description: body.description
+        };
+        entries.push(entry);
+        return { workExperience: entry };
+      }
+      return {};
+    });
+
+    render(<ResumePage />);
+    fireEvent.change(await screen.findByLabelText('Company'), { target: { value: 'Example Labs' } });
+    fireEvent.change(screen.getByLabelText('Job title'), { target: { value: 'Software Intern' } });
+    fireEvent.change(screen.getByLabelText('Start month'), { target: { value: '2024-01' } });
+    fireEvent.change(screen.getByLabelText('End month'), { target: { value: '2024-06' } });
+    fireEvent.change(screen.getByLabelText('Responsibilities and achievements'), { target: { value: 'Built API tests.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add experience' }));
+
+    await waitFor(() => {
+      expect(apiClient.api).toHaveBeenCalledWith('/profile/work-experience', expect.objectContaining({ method: 'POST' }));
+      expect(screen.getByText('Software Intern · Example Labs')).toBeTruthy();
+    });
+    expect(entries).toHaveLength(1);
+  });
+
   it('opens a Unicode-capable print view and requests the owner-scoped resume text for PDF saving', async () => {
     const documentMock = {
       write: vi.fn(),

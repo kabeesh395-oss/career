@@ -24,6 +24,27 @@ const AddSkillSchema = z.object({
   proficiencyLevel: z.number().int().min(1).max(5)
 });
 
+const WorkExperienceSchema = z.object({
+  companyName: z.string().trim().min(1).max(120),
+  jobTitle: z.string().trim().min(1).max(120),
+  employmentType: z.enum(['full_time', 'part_time', 'contract', 'internship', 'freelance', 'volunteer', 'other']).optional(),
+  location: z.string().trim().max(120).optional(),
+  startDate: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Start date must use YYYY-MM format'),
+  endDate: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'End date must use YYYY-MM format').nullable().optional(),
+  isCurrent: z.boolean().default(false),
+  description: z.string().trim().max(3000).optional()
+}).superRefine((value, context) => {
+  if (value.isCurrent && value.endDate) {
+    context.addIssue({ code: 'custom', path: ['endDate'], message: 'Current roles must not have an end date.' });
+  }
+  if (!value.isCurrent && !value.endDate) {
+    context.addIssue({ code: 'custom', path: ['endDate'], message: 'An end date is required for past roles.' });
+  }
+  if (value.endDate && value.endDate < value.startDate) {
+    context.addIssue({ code: 'custom', path: ['endDate'], message: 'End date cannot be earlier than start date.' });
+  }
+});
+
 const OnboardingSchema = z.object({
   targetRole: z.string().trim().min(2).max(120).optional(),
   experienceYears: z.number().min(0).max(50).default(0),
@@ -38,6 +59,7 @@ router.get('/', (req: AuthenticatedRequest, res: Response, next) => {
 
     const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId);
     const goals = db.prepare('SELECT * FROM career_goals WHERE user_id = ? ORDER BY created_at DESC').all(userId);
+    const workExperience = db.prepare('SELECT * FROM work_experiences WHERE user_id = ? ORDER BY start_date DESC, created_at DESC').all(userId);
     
     // User skills joined with canonical skill metadata
     const skills = db.prepare(`
@@ -51,7 +73,8 @@ router.get('/', (req: AuthenticatedRequest, res: Response, next) => {
     return res.json({
       profile,
       goals,
-      skills
+      skills,
+      workExperience
     });
   } catch (err) {
     next(err);
@@ -121,6 +144,78 @@ router.put('/', (req: AuthenticatedRequest, res: Response, next) => {
     }
     next(err);
   }
+});
+
+// GET /api/profile/work-experience
+router.get('/work-experience', (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const entries = getDatabase().prepare(
+      'SELECT * FROM work_experiences WHERE user_id = ? ORDER BY start_date DESC, created_at DESC'
+    ).all(req.user!.id);
+    return res.json({ workExperience: entries });
+  } catch (err) { next(err); }
+});
+
+// POST /api/profile/work-experience
+router.post('/work-experience', (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const body = WorkExperienceSchema.parse(req.body);
+    const db = getDatabase();
+    const id = `work_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    db.prepare(`
+      INSERT INTO work_experiences
+        (id, user_id, company_name, job_title, employment_type, location, start_date, end_date, is_current, description)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id, req.user!.id, body.companyName, body.jobTitle, body.employmentType ?? null,
+      body.location ?? null, body.startDate, body.isCurrent ? null : body.endDate ?? null,
+      body.isCurrent ? 1 : 0, body.description ?? null
+    );
+    AnalyticsService.trackEvent(req.user!.id, 'work_experience_added', { workExperienceId: id });
+    const entry = db.prepare('SELECT * FROM work_experiences WHERE id = ? AND user_id = ?').get(id, req.user!.id);
+    return res.status(201).json({ workExperience: entry });
+  } catch (err: any) {
+    if (err.name === 'ZodError') return res.status(422).json({
+      error: { code: 'VALIDATION_ERROR', message: err.issues.map((issue: any) => issue.message).join(', ') }
+    });
+    next(err);
+  }
+});
+
+// PUT /api/profile/work-experience/:id
+router.put('/work-experience/:id', (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const body = WorkExperienceSchema.parse(req.body);
+    const db = getDatabase();
+    const result = db.prepare(`
+      UPDATE work_experiences SET
+        company_name = ?, job_title = ?, employment_type = ?, location = ?,
+        start_date = ?, end_date = ?, is_current = ?, description = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ? AND user_id = ?
+    `).run(
+      body.companyName, body.jobTitle, body.employmentType ?? null, body.location ?? null,
+      body.startDate, body.isCurrent ? null : body.endDate ?? null, body.isCurrent ? 1 : 0,
+      body.description ?? null, req.params.id, req.user!.id
+    );
+    if (!result.changes) return res.status(404).json({ error: { code: 'WORK_EXPERIENCE_NOT_FOUND', message: 'Work experience entry not found.' } });
+    const entry = db.prepare('SELECT * FROM work_experiences WHERE id = ? AND user_id = ?').get(req.params.id, req.user!.id);
+    return res.json({ workExperience: entry });
+  } catch (err: any) {
+    if (err.name === 'ZodError') return res.status(422).json({
+      error: { code: 'VALIDATION_ERROR', message: err.issues.map((issue: any) => issue.message).join(', ') }
+    });
+    next(err);
+  }
+});
+
+// DELETE /api/profile/work-experience/:id
+router.delete('/work-experience/:id', (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const result = getDatabase().prepare('DELETE FROM work_experiences WHERE id = ? AND user_id = ?')
+      .run(req.params.id, req.user!.id);
+    if (!result.changes) return res.status(404).json({ error: { code: 'WORK_EXPERIENCE_NOT_FOUND', message: 'Work experience entry not found.' } });
+    return res.json({ success: true });
+  } catch (err) { next(err); }
 });
 
 // POST /api/profile/skills (Upsert user skill)

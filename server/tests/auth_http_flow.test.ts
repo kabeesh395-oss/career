@@ -329,6 +329,36 @@ try {
   assert.ok(!profileResumeBody.resumeText.includes('Legacy Sample Project'));
   assert.ok(profileResumeBody.resumeText.includes('Employer names, job titles, dates and achievements are not stored'));
 
+  const invalidWorkExperience = await request('/api/profile/work-experience', {
+    method: 'POST', headers: authHeaders,
+    body: JSON.stringify({ companyName: 'Example Labs', jobTitle: 'Intern', startDate: '2023-06', endDate: '2022-05', isCurrent: false })
+  });
+  assert.equal(invalidWorkExperience.status, 422, 'work history must reject an end date before its start date');
+
+  const workExperienceResponse = await request('/api/profile/work-experience', {
+    method: 'POST', headers: authHeaders,
+    body: JSON.stringify({
+      companyName: 'Example Labs', jobTitle: 'Software Intern', employmentType: 'internship',
+      location: 'Coimbatore, India', startDate: '2024-01', endDate: '2024-06',
+      isCurrent: false, description: 'Built a TypeScript API and added regression tests.'
+    })
+  });
+  assert.equal(workExperienceResponse.status, 201);
+  const workExperienceBody = await workExperienceResponse.json() as { workExperience: { id: string; company_name: string; job_title: string } };
+  assert.equal(workExperienceBody.workExperience.company_name, 'Example Labs');
+  const workExperienceId = workExperienceBody.workExperience.id;
+
+  const profileWithWork = await request('/api/profile', { headers: authHeaders });
+  assert.equal(profileWithWork.status, 200);
+  const profileWithWorkBody = await profileWithWork.json() as { workExperience: Array<{ id: string }> };
+  assert.ok(profileWithWorkBody.workExperience.some(entry => entry.id === workExperienceId));
+
+  const builderWithWork = await request('/api/resume/builder', { headers: authHeaders });
+  const builderWithWorkBody = await builderWithWork.json() as { resumeText: string };
+  assert.ok(builderWithWorkBody.resumeText.includes('Software Intern — Example Labs'));
+  assert.ok(builderWithWorkBody.resumeText.includes('2024-01 – 2024-06'));
+  assert.ok(builderWithWorkBody.resumeText.includes('Built a TypeScript API and added regression tests.'));
+
   const profileResumeDocx = await request('/api/resume/builder/export?format=docx', { headers: authHeaders });
   assert.equal(profileResumeDocx.status, 200);
   const profileDocx = await mammoth.extractRawText({ buffer: Buffer.from(await profileResumeDocx.arrayBuffer()) });
@@ -360,6 +390,31 @@ try {
     method: 'POST',
     body: JSON.stringify({ email: `other_resume_${Date.now()}@example.test`, password, fullName: 'Other User' })
   }).then(response => response.json()) as { token: string }).token;
+  const foreignWorkUpdate = await request(`/api/profile/work-experience/${workExperienceId}`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${otherUserToken}` },
+    body: JSON.stringify({ companyName: 'Other', jobTitle: 'Other', startDate: '2024-01', endDate: '2024-02', isCurrent: false })
+  });
+  assert.equal(foreignWorkUpdate.status, 404, 'users cannot update another account work history');
+
+  const updatedWorkExperience = await request(`/api/profile/work-experience/${workExperienceId}`, {
+    method: 'PUT', headers: authHeaders,
+    body: JSON.stringify({
+      companyName: 'Example Labs', jobTitle: 'Junior Software Intern', employmentType: 'internship',
+      location: 'Coimbatore, India', startDate: '2024-01', endDate: '2024-06',
+      isCurrent: false, description: 'Updated user-entered role details.'
+    })
+  });
+  assert.equal(updatedWorkExperience.status, 200);
+
+  const deletedWorkExperience = await request(`/api/profile/work-experience/${workExperienceId}`, {
+    method: 'DELETE', headers: authHeaders
+  });
+  assert.equal(deletedWorkExperience.status, 200);
+  const deletedWorkBuilder = await request('/api/resume/builder', { headers: authHeaders });
+  const deletedWorkBuilderBody = await deletedWorkBuilder.json() as { resumeText: string };
+  assert.ok(!deletedWorkBuilderBody.resumeText.includes('Junior Software Intern — Example Labs'));
+
   const otherProfileResume = await request('/api/resume/builder', {
     headers: { Authorization: `Bearer ${otherUserToken}` }
   });

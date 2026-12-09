@@ -119,6 +119,24 @@ function runMigrations(): void {
     ]],
     ['004_user_skill_provenance', [
       "UPDATE user_skills SET verified = 0 WHERE source IN ('self_reported', 'onboarding')"
+    ]],
+    ['005_work_experiences', [
+      `CREATE TABLE IF NOT EXISTS work_experiences (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        company_name TEXT NOT NULL,
+        job_title TEXT NOT NULL,
+        employment_type TEXT,
+        location TEXT,
+        start_date TEXT NOT NULL,
+        end_date TEXT,
+        is_current INTEGER NOT NULL DEFAULT 0 CHECK (is_current IN (0, 1)),
+        description TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      'CREATE INDEX IF NOT EXISTS idx_work_experiences_user_dates ON work_experiences(user_id, start_date DESC)'
     ]]
   ] as const;
 

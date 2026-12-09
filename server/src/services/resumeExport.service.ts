@@ -76,6 +76,11 @@ export interface ProfileResumeSource {
     target_role?: string | null;
   } | null;
   skills: Array<{ name: string; proficiency_level: number; verified: number }>;
+  workExperiences: Array<{
+    company_name: string; job_title: string; employment_type?: string | null;
+    location?: string | null; start_date: string; end_date?: string | null;
+    is_current: number; description?: string | null;
+  }>;
   projects: Array<{
     title: string;
     description?: string | null;
@@ -108,13 +113,21 @@ export function buildProfileResumeText(source: ProfileResumeSource): string {
   }
 
   lines.push('EXPERIENCE');
-  const years = Number(profile?.experience_years || 0);
-  if (years > 0) {
-    lines.push(`Profile-reported experience: ${years} years.`);
+  if (source.workExperiences.length) {
+    source.workExperiences.forEach(entry => {
+      lines.push(`${entry.job_title} — ${entry.company_name}`);
+      lines.push(`${entry.start_date} – ${entry.is_current === 1 ? 'Present' : entry.end_date || 'End date not supplied'}`);
+      if (entry.employment_type) lines.push(`Employment type: ${entry.employment_type.replace(/_/g, ' ')}`);
+      if (entry.location?.trim()) lines.push(entry.location.trim());
+      if (entry.description?.trim()) lines.push(entry.description.trim());
+      lines.push('User-entered experience; not independently verified.', '');
+    });
   } else {
-    lines.push('No professional work history has been added to this profile.');
+    const years = Number(profile?.experience_years || 0);
+    if (years > 0) lines.push(`Profile-reported experience: ${years} years.`);
+    else lines.push('No professional work history has been added to this profile.');
+    lines.push('Employer names, job titles, dates and achievements are not stored and have not been invented.', '');
   }
-  lines.push('Employer names, job titles, dates and achievements are not stored and have not been invented.', '');
 
   lines.push('SKILLS');
   if (source.skills.length === 0) lines.push('No skills have been added.');

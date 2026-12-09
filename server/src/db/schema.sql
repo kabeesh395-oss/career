@@ -39,6 +39,23 @@ CREATE TABLE IF NOT EXISTS profiles (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- User-entered work history used by the profile-driven resume builder
+CREATE TABLE IF NOT EXISTS work_experiences (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    company_name TEXT NOT NULL,
+    job_title TEXT NOT NULL,
+    employment_type TEXT,
+    location TEXT,
+    start_date TEXT NOT NULL,
+    end_date TEXT,
+    is_current INTEGER NOT NULL DEFAULT 0 CHECK (is_current IN (0, 1)),
+    description TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 -- Career Goals table
 CREATE TABLE IF NOT EXISTS career_goals (
     id TEXT PRIMARY KEY,
