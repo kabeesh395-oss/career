@@ -143,6 +143,14 @@ router.post('/skills', (req: AuthenticatedRequest, res: Response, next) => {
       VALUES (?, ?, ?, ?, 0, 'self_reported', CURRENT_TIMESTAMP)
       ON CONFLICT(user_id, skill_id) DO UPDATE SET
         proficiency_level = excluded.proficiency_level,
+        verified = CASE
+          WHEN user_skills.verified = 1 AND user_skills.source NOT IN ('self_reported', 'onboarding') THEN 1
+          ELSE 0
+        END,
+        source = CASE
+          WHEN user_skills.verified = 1 AND user_skills.source NOT IN ('self_reported', 'onboarding') THEN user_skills.source
+          ELSE excluded.source
+        END,
         updated_at = CURRENT_TIMESTAMP
     `).run(id, userId, skillId, proficiencyLevel);
 
@@ -221,7 +229,14 @@ router.post('/onboarding', (req: AuthenticatedRequest, res: Response, next) => {
           INSERT INTO user_skills (id, user_id, skill_id, proficiency_level, verified, source, updated_at)
           VALUES (?, ?, ?, 3, 0, 'onboarding', CURRENT_TIMESTAMP)
           ON CONFLICT(user_id, skill_id) DO UPDATE SET
-            source = CASE WHEN user_skills.source = 'verified' THEN user_skills.source ELSE 'onboarding' END,
+            verified = CASE
+              WHEN user_skills.verified = 1 AND user_skills.source NOT IN ('self_reported', 'onboarding') THEN 1
+              ELSE 0
+            END,
+            source = CASE
+              WHEN user_skills.verified = 1 AND user_skills.source NOT IN ('self_reported', 'onboarding') THEN user_skills.source
+              ELSE 'onboarding'
+            END,
             updated_at = CURRENT_TIMESTAMP
         `).run(id, userId, skillId);
       }

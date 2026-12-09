@@ -65,6 +65,10 @@ try {
   const profileUpdateBody = await profileUpdate.json() as { profile: { experience_years: number } };
   assert.equal(profileUpdateBody.profile.experience_years, 0);
 
+  database.prepare(
+    "INSERT INTO user_skills (id, user_id, skill_id, proficiency_level, verified, source) VALUES (?, ?, ?, ?, 1, 'self_reported')"
+  ).run('legacy_unverified_skill', signupBody.user.id, 'skill_ts', 2);
+
   const addSkill = await request('/api/profile/skills', {
     method: 'POST',
     headers: authHeaders,

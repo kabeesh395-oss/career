@@ -116,6 +116,9 @@ function runMigrations(): void {
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )`,
       'CREATE INDEX IF NOT EXISTS idx_career_evidence_user_type_created ON career_evidence(user_id, evidence_type, created_at DESC)'
+    ]],
+    ['004_user_skill_provenance', [
+      "UPDATE user_skills SET verified = 0 WHERE source IN ('self_reported', 'onboarding')"
     ]]
   ] as const;
 
