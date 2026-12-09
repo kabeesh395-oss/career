@@ -119,3 +119,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Added a mocked connectivity contract to `server/tests/runtime_qa_pass.test.ts` (executed by `npm run test:qa`). It verifies no request is made without a configured key, configured probe sends the fake key only in `x-goog-api-key` (never URL or response), valid JSON status is accepted, and malformed output is not marked reachable.
 - No live Google request was made and no production key was read. This verifies request construction and response validation only; actual deployment connectivity still requires a configured server key and live backend.
 - Commit: `b103b3ff08dc1fdbf5ddf2bb85c249a52de794f2`. CI pending.
+
+
+## 2026-12-09 search-grounding fallback correction
+- Review found the offline Android Gemini search fallback still returned unsourced compensation ranges, interview-loop claims, technology-market assertions and generic links while setting `isLiveSearch=false`. The UI disclosure alone did not make those fabricated results safe.
+- Replaced that dataset with an explicit unavailable state: no market claims, no triggered-query claims, no source links; asks the user to configure Gemini and retry. Live provider failure paths now preserve the real HTTP/network error context around the same empty fallback.
+- Added `SearchGroundingServiceContractTest` to assert that a missing key returns no fabricated compensation/interview data or generic sources. Exact-head Android CI pending.
+- Commit: `d197f20dbcfd998937de74feb1dcdb9604ef62bc`.
