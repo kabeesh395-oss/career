@@ -38,6 +38,34 @@ try {
   assert.equal(signupBody.user.email, email);
   assert.ok(signupBody.token);
 
+  const browserSignup = await request('/api/auth/signup', {
+    method: 'POST',
+    headers: { Origin: 'https://career-hub.example' },
+    body: JSON.stringify({ email: `browser_cookie_${Date.now()}@example.test`, password, fullName: 'Browser Cookie User' })
+  });
+  assert.equal(browserSignup.status, 201);
+  const browserBody = await browserSignup.json() as { token?: string };
+  assert.equal(browserBody.token, undefined);
+  const cookieHeader = browserSignup.headers.get('set-cookie') || '';
+  const sessionCookie = cookieHeader.match(/cp_session=([^;,]+)/)?.[1];
+  const csrfCookie = cookieHeader.match(/cp_csrf=([^;,]+)/)?.[1];
+  assert.ok(sessionCookie);
+  assert.ok(csrfCookie);
+  assert.match(cookieHeader, /cp_session=[^;]+;[^,]*HttpOnly/i);
+  const browserCookieHeader = `cp_session=${sessionCookie}; cp_csrf=${csrfCookie}`;
+  const browserMe = await request('/api/auth/me', { headers: { Cookie: browserCookieHeader } });
+  assert.equal(browserMe.status, 200);
+  const csrfRejected = await request('/api/auth/logout', { method: 'POST', headers: { Cookie: browserCookieHeader } });
+  assert.equal(csrfRejected.status, 403);
+  const browserLogout = await request('/api/auth/logout', {
+    method: 'POST',
+    headers: { Cookie: browserCookieHeader, 'X-CSRF-Token': decodeURIComponent(csrfCookie!) }
+  });
+  assert.equal(browserLogout.status, 200);
+  assert.match(browserLogout.headers.get('set-cookie') || '', /Max-Age=0/);
+  const browserRevoked = await request('/api/auth/me', { headers: { Cookie: browserCookieHeader } });
+  assert.equal(browserRevoked.status, 401);
+
   const login = await request('/api/v1/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email: email.toUpperCase(), password })

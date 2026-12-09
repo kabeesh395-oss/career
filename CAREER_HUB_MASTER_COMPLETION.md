@@ -21,6 +21,30 @@ Related account-deletion PR: https://github.com/kabeesh395-oss/career/pull/12
 - No production deployment, live Gemini request, or physical Android device test is claimed.
 
 ## Work completed in this execution
+### Browser authentication hardening (CI pending)
+- Files: `server/src/middleware/auth.ts`, `server/src/routes/auth.routes.ts`, `server/src/server.ts`, `client/src/api/client.ts`, `client/src/context/AuthContext.tsx`, `client/src/context/AuthContext.test.tsx`, `server/tests/auth_http_flow.test.ts`.
+- Browser login/signup issue HttpOnly `cp_session` and readable CSRF cookies. Browser-origin login/signup omit the bearer JWT from JSON; mobile clients without a browser Origin retain bearer token responses.
+- Cookie-authenticated state-changing requests require a constant-time checked CSRF token. The API exposes the CSRF response header for cross-origin clients; the web client caches it in sessionStorage and sends credentials.
+- Native Android retains bearer authentication. Offline browser logout intent is retried on the next session restoration.
+- Added HTTP tests for browser cookie authentication, JWT non-disclosure, CSRF rejection/acceptance, logout cookie clearing and token revocation.
+- Status: committed in the next execution commit; CI pending. Cross-origin HTTPS cookie behavior still requires deployed-preview validation.
+
+### Resume exports (CI pending)
+- Files: `server/src/services/resumeExport.service.ts`, `server/src/routes/resume.routes.ts`, `client/src/api/client.ts`, `client/src/components/Resume/ResumePage.tsx`, `server/tests/auth_http_flow.test.ts`.
+- Added owner-only DOCX export from persisted extracted resume text and browser print-to-PDF view; no paid dependency added.
+- Export tests parse the generated DOCX and verify owner isolation/private caching. The PDF path relies on the browser's Unicode-capable print dialog; it is not a server-generated PDF binary.
+
+### Dashboard analytics
+- Removed synthetic readiness formula and 25-point fallback. Analytics readiness now mirrors the latest persisted nine-pillar snapshot or returns null.
+- Activity feed no longer calls itself a security audit stream. Added count/provenance regression coverage; CI run #114 passed.
+
+### Gemini reliability
+- Default model corrected to `gemini-2.5-flash`; placeholder keys treated as unconfigured; transient 429/5xx retry added within the existing timeout. A CI compile failure on the first patch was fixed in a follow-up commit; rerun pending.
+
+### Frontend CSP
+- Added Vercel Content-Security-Policy and additional security headers. Inline/eval scripts are disallowed; inline styles remain permitted for the existing component styling.
+- Browser XSS risk is reduced but not eliminated; do not claim complete XSS immunity.
+
 ### Resume document export
 - Files: `server/src/services/resumeExport.service.ts`, `server/src/routes/resume.routes.ts`, `client/src/api/client.ts`, `client/src/components/Resume/ResumePage.tsx`, `server/tests/auth_http_flow.test.ts`.
 - Added authenticated owner-only DOCX export from the stored extracted resume text, using a valid OpenXML ZIP package without adding paid dependencies.

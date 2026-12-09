@@ -9,6 +9,7 @@ vi.mock('../api/client', () => ({
   api: vi.fn(),
   setToken: vi.fn((token: string) => localStorage.setItem('cp_token', token)),
   clearToken: vi.fn(() => localStorage.removeItem('cp_token')),
+  isNativePlatform: vi.fn(() => false),
   getApiBase: vi.fn(() => '/api'),
 }));
 
@@ -54,7 +55,8 @@ describe('AuthContext & AuthProvider', () => {
     }
   });
 
-  it('initializes with loading: false and user: null when no token is present', async () => {
+  it('initializes with loading: false and user: null when no browser session cookie is present', async () => {
+    (apiClient.api as any).mockRejectedValueOnce(new Error('Session expired'));
     const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
 
     await waitFor(() => {
@@ -63,7 +65,7 @@ describe('AuthContext & AuthProvider', () => {
 
     expect(result.current.user).toBeNull();
     expect(result.current.profile).toBeNull();
-    expect(apiClient.api).not.toHaveBeenCalled();
+    expect(apiClient.api).toHaveBeenCalledWith('/auth/me');
   });
 
   it('restores user session automatically if a token exists in localStorage', async () => {
@@ -106,6 +108,7 @@ describe('AuthContext & AuthProvider', () => {
 
   it('handles login successfully, sets token, and restores profile', async () => {
     (apiClient.api as any)
+      .mockRejectedValueOnce(new Error('No existing session'))
       .mockResolvedValueOnce({
         token: 'auth_jwt_token_123',
         user: mockUser,
@@ -136,7 +139,9 @@ describe('AuthContext & AuthProvider', () => {
   });
 
   it('propagates error when login fails', async () => {
-    (apiClient.api as any).mockRejectedValueOnce(new Error('Invalid email or password'));
+    (apiClient.api as any)
+      .mockRejectedValueOnce(new Error('No existing session'))
+      .mockRejectedValueOnce(new Error('Invalid email or password'));
 
     const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
 
@@ -155,6 +160,7 @@ describe('AuthContext & AuthProvider', () => {
 
   it('handles signup successfully, sets token, and restores profile', async () => {
     (apiClient.api as any)
+      .mockRejectedValueOnce(new Error('No existing session'))
       .mockResolvedValueOnce({
         token: 'new_jwt_signup_token',
         user: mockUser,

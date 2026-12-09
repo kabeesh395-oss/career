@@ -51,7 +51,8 @@ app.use(cors({
   origin: createCorsOriginCallback(process.env.CORS_ORIGIN, process.env.NODE_ENV),
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-request-id']
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-request-id', 'x-csrf-token'],
+  exposedHeaders: ['X-CSRF-Token']
 }));
 
 // Global Rate Limiting for standard API endpoints

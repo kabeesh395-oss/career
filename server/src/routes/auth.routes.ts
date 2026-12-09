@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { z } from 'zod';
 import { getDatabase } from '../db/database.js';
-import { generateToken, authenticate, AuthenticatedRequest } from '../middleware/auth.js';
+import { generateToken, authenticate, AuthenticatedRequest, setAuthCookies, clearAuthCookies } from '../middleware/auth.js';
 import { AnalyticsService } from '../services/analytics.service.js';
 
 const router = Router();
@@ -64,6 +64,7 @@ router.post('/signup', async (req, res, next) => {
 
     const userPayload = { id: userId, email: normalizedEmail, role: 'user' };
     const token = generateToken(userPayload);
+    setAuthCookies(res, token);
 
     AnalyticsService.trackEvent(userId, 'user_signup', { method: 'password' });
 
@@ -74,7 +75,7 @@ router.post('/signup', async (req, res, next) => {
         fullName: fullName.trim(),
         role: 'user'
       },
-      token
+      ...(req.headers.origin ? {} : { token })
     });
   } catch (err: any) {
     if (err.name === 'ZodError') {
@@ -119,6 +120,7 @@ router.post('/login', async (req, res, next) => {
 
     const userPayload = { id: user.id, email: user.email, role: user.role };
     const token = generateToken(userPayload, Number(user.token_version || 0));
+    setAuthCookies(res, token);
 
     AnalyticsService.trackEvent(user.id, 'user_login', { method: 'password' });
 
@@ -130,7 +132,7 @@ router.post('/login', async (req, res, next) => {
         role: user.role,
         avatarUrl: user.avatar_url
       },
-      token
+      ...(req.headers.origin ? {} : { token })
     });
   } catch (err: any) {
     if (err.name === 'ZodError') {
@@ -185,6 +187,7 @@ router.post('/logout', authenticate, (req: AuthenticatedRequest, res: Response, 
     const db = getDatabase();
     db.prepare('UPDATE users SET token_version = token_version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
       .run(req.user!.id);
+    clearAuthCookies(res);
     return res.json({ success: true, message: 'Session revoked successfully.' });
   } catch (err) {
     next(err);
