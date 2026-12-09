@@ -3,123 +3,85 @@
 Last updated: 2026-12-09
 Repository: https://github.com/kabeesh395-oss/career
 Execution branch: `maintenance/daily-2026-12-08`
-Active feature PR: https://github.com/kabeesh395-oss/career/pull/11
-Related account-deletion PR: https://github.com/kabeesh395-oss/career/pull/12
+PR #11: https://github.com/kabeesh395-oss/career/pull/11
+Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
+
+## Mission state
+
+- PR #11 is open and unmerged; PR #12 is open and unmerged. `main` has not been modified.
+- Last verified full quality gate: #131, all six jobs passed. The latest branch commit after #131 adds AssessmentPage UI coverage; Quality Gate #132 is pending.
+- Vercel status checks return a build-rate-limit upgrade prompt. No production deployment or preview runtime verification is claimed; no paid plan change is authorized.
+- No live Gemini request or physical Android device verification is claimed.
 
 ## Execution rules
-- Work only on isolated feature branches; do not modify `main` directly.
-- Never merge without explicit approval.
-- Do not expose, retrieve, or log secret values; do not spend money, delete production data, or publish in the user's name.
-- Mark work verified only after relevant implementation, persisted data path, regression tests, and CI pass.
-- Preserve user data and existing functionality. Do not claim device tests, live provider connectivity, or deployment without evidence.
 
-## Current repository state (checked 2026-12-09)
-- Default branch: `main`, latest observed commit `e8911218d1372021b03b0fd46dc04efd83190e39`.
-- PR #11 is open, unmerged; branch `maintenance/daily-2026-12-08`; observed head before this change: `6c10bbc8b9f45b70ae5795662d12a4e3adfdfb14`.
-- PR #11 quality gate run #112 completed successfully with six jobs.
-- PR #12 is open, unmerged; account deletion retryability change; historical run #65 passed.
-- No production deployment, live Gemini request, or physical Android device test is claimed.
+- Resume from the current PR head and this record; do not restart or redo passed work.
+- Work only on isolated feature branches. Never modify `main`, force-push or merge without explicit approval.
+- Do not spend money, change credentials, delete production data, publish in the user's name, or expose/log secrets.
+- A feature is verified only after real persistence, validation, relevant regression tests and applicable CI pass.
+- Record failed runs and fixes; do not hide failures or claim production readiness without evidence.
 
-### Dashboard and resume UI journey regressions
-- Files: `client/src/components/Dashboard/DashboardPage.tsx`, `client/src/components/CareerHubRegression.test.tsx`, `client/src/components/Resume/ResumePage.test.tsx`.
-- Dashboard no longer labels the career radar as active or claims live synchronization; it describes saved evidence and milestones. Active-roadmap task counts are used only when an active roadmap exists; otherwise persisted analytics totals are used.
-- Updated empty-dashboard fixture to use `readinessScore: null`, matching the API contract when no assessment snapshot exists.
-- Added ResumePage UI tests for DOCX download and browser print-to-PDF flow, including content retrieval and A4 print layout.
-- Status: committed; CI pending.
+## Implemented and verified
 
-### Browser authentication hardening (CI pending)
-- Files: `server/src/middleware/auth.ts`, `server/src/routes/auth.routes.ts`, `server/src/server.ts`, `client/src/api/client.ts`, `client/src/context/AuthContext.tsx`, `client/src/context/AuthContext.test.tsx`, `server/tests/auth_http_flow.test.ts`.
-- Browser login/signup issue HttpOnly `cp_session` and readable CSRF cookies. Browser-origin login/signup omit the bearer JWT from JSON; mobile clients without a browser Origin retain bearer token responses.
-- Cookie-authenticated state-changing requests require a constant-time checked CSRF token. The API exposes the CSRF response header for cross-origin clients; the web client caches it in sessionStorage and sends credentials.
-- Native Android retains bearer authentication. Offline browser logout intent is retried on the next session restoration.
-- Added HTTP tests for browser cookie authentication, JWT non-disclosure, CSRF rejection/acceptance, logout cookie clearing and token revocation.
-- Status: committed in the next execution commit; CI pending. Cross-origin HTTPS cookie behavior still requires deployed-preview validation.
+### Analytics and dashboard
+- Readiness analytics use only the latest persisted nine-pillar snapshot. No synthetic baseline or activity-derived readiness score is generated; no snapshot returns null.
+- Dashboard task counts use active-roadmap items only when an active roadmap exists; otherwise saved analytics totals are used.
+- Activity feed is informational application activity, not a security audit log.
+- Quality Gates #114 and #127 passed analytics provenance and dashboard UI regression tests.
 
-### Resume exports (CI pending)
-- Files: `server/src/services/resumeExport.service.ts`, `server/src/routes/resume.routes.ts`, `client/src/api/client.ts`, `client/src/components/Resume/ResumePage.tsx`, `server/tests/auth_http_flow.test.ts`.
-- Added owner-only DOCX export from persisted extracted resume text and browser print-to-PDF view; no paid dependency added.
-- Export tests parse the generated DOCX and verify owner isolation/private caching. The PDF path relies on the browser's Unicode-capable print dialog; it is not a server-generated PDF binary.
+### Browser authentication and CSP
+- Browser signup/login issue HttpOnly `cp_session` and CSRF cookies. Browser-origin responses omit the bearer JWT from JSON.
+- Cookie-authenticated state-changing requests require constant-time CSRF validation. CSRF response header is exposed for cross-origin clients and cached in sessionStorage by the web client.
+- Native Capacitor clients send `X-Client-Platform: native` and retain bearer token responses/storage even when a WebView sends Origin.
+- Logout revokes token version and clears cookies; offline browser logout intent is retried on session restoration.
+- Auth HTTP tests cover browser cookie auth, JWT non-disclosure, CSRF rejection/acceptance, logout revocation, native bearer compatibility and cross-user isolation. Quality Gates #124 and #131 passed.
+- Vercel CSP blocks inline/eval scripts, frames and plugin objects; additional security headers are configured. Inline styles remain allowed. This reduces risk but does not eliminate XSS.
+- Production cross-origin HTTPS cookie behavior remains unverified because Vercel preview checks are blocked by build-rate-limit.
 
-### Dashboard analytics
-- Removed synthetic readiness formula and 25-point fallback. Analytics readiness now mirrors the latest persisted nine-pillar snapshot or returns null.
-- Activity feed no longer calls itself a security audit stream. Added count/provenance regression coverage; CI run #114 passed.
+### Resume builder, work history and exports
+- Owner-only DOCX export is a valid OpenXML package generated from stored resume text.
+- PDF output uses a Unicode-capable HTML print view and the browser's native print dialog; this is not a server-generated PDF binary.
+- Profile-driven resume draft uses only saved identity, profile summary, education, skills with evidence provenance, user-owned projects and user-entered work history.
+- Legacy starter-template projects are excluded; an unselected default target role is suppressed unless onboarding is complete or the user changed it.
+- Added `work_experiences` migration/table and authenticated owner-scoped GET/POST/PUT/DELETE routes. Validation enforces YYYY-MM dates, end date not before start date, and no end date for current roles.
+- ResumePage supports adding, editing and deleting employer, role, employment type, location, month dates, current-role state and description. Entries are explicitly user-reported, not independently verified.
+- Work history feeds profile-based resume DOCX and browser print-to-PDF export. Backend and client tests passed in #131.
+- Android native PDF/DOCX export remains incomplete.
+
+### Learning, interview and assessments
+- Learning progress enforces not_started=0, started=1–99, completed=100, with coherent timestamps and persistence regressions. LearningPage start/complete/filter UI test passed in #131.
+- Mock interview questions honor all four difficulty levels and target role. Evaluation is a deterministic rubric, not a live AI evaluator; InterviewPage UI test covers start, answer, feedback and completion. #131 passed.
+- Aptitude answer IDs are strictly q1–q5; invalid/missing/extra/arbitrary answers are rejected and do not write evidence.
+- Communication and job-description alignment APIs persist evidence. JD alignment is exact catalogue keyword overlap, not semantic matching or employer ATS ranking.
+- AssessmentPage UI test for aptitude, communication and JD alignment is in the current pending Quality Gate #132.
 
 ### Gemini reliability
-- Default model corrected to `gemini-2.5-flash`; placeholder keys treated as unconfigured; transient 429/5xx retry added within the existing timeout. A CI compile failure on the first patch was fixed in a follow-up commit; rerun pending.
+- Default model is `gemini-2.5-flash`; placeholder keys are treated as unconfigured.
+- Transient 429/5xx retry is bounded by the existing 12-second timeout. API key is sent in `x-goog-api-key`, not URL or logs.
+- Mocked retry and response validation/fallback tests passed backend CI #131.
+- Live Google connectivity and credential presence remain unverified. Do not inspect or reveal secret values.
 
-### Frontend CSP
-- Added Vercel Content-Security-Policy and additional security headers. Inline/eval scripts are disallowed; inline styles remain permitted for the existing component styling.
-- Browser XSS risk is reduced but not eliminated; do not claim complete XSS immunity.
+### Dependency and backend reliability
+- Server uses Zod 4.6.7 and Multer 2.5.0.
+- Client dependency overrides include patched glob 14.0.9, minimatch 11.0.12 and tar 8.1.5.
+- Quality Gate #131 passed backend, client, Android unit tests and compatible dependency remediation.
 
-### Resume document export
-- Files: `server/src/services/resumeExport.service.ts`, `server/src/routes/resume.routes.ts`, `client/src/api/client.ts`, `client/src/components/Resume/ResumePage.tsx`, `server/tests/auth_http_flow.test.ts`.
-- Added authenticated owner-only DOCX export from the stored extracted resume text, using a valid OpenXML ZIP package without adding paid dependencies.
-- Added a private no-store text endpoint and browser print view; users can print or save the Unicode-capable HTML view as PDF through the browser's native print dialog.
-- Added resume-card actions for DOCX download and Print / Save PDF.
-- Added HTTP regressions for DOCX parsing/content, print-content retrieval, cache headers, and cross-user 404 isolation.
-- Export is based on the user's uploaded resume text; it does not create missing work history or invent profile details. Structured resume authoring remains separate work.
-- Status: committed; CI pending.
+## Remaining work
 
-### Dashboard analytics provenance hardening
-- Files: `server/src/services/analytics.service.ts`, `client/src/components/Analytics/AnalyticsPage.tsx`, `server/tests/auth_http_flow.test.ts`.
-- Removed the fabricated 25-point readiness fallback and the secondary activity-weighted readiness formula. The analytics API now reads only the latest persisted nine-pillar readiness snapshot and returns null when none exists.
-- Added explicit readiness confidence/version/timestamp fields and a total event count; malformed event JSON no longer breaks the dashboard.
-- Renamed the activity page and feed so application activity is not misrepresented as a security audit log or verified session.
-- Added an authenticated API regression asserting readiness score/confidence match persisted snapshot data and event totals are consistent.
-- Status: committed; CI run #114 in progress at last check.
-
-### Gemini request reliability and frontend CSP
-- Files: `server/src/services/ai.service.ts`, `server/src/services/aiProvider.service.ts`, `server/tests/ai_queue_and_v1_api.test.ts`, `client/vercel.json`.
-- Corrected default model to `gemini-2.5-flash`; placeholder keys are treated as unconfigured.
-- Added up to two retries for transient 429/5xx provider failures, bounded by a 12-second overall timeout; request key remains in `x-goog-api-key`, never URL/log output.
-- Added mocked 429-then-success regression and model-default assertion. This proves request plumbing, not live Google connectivity.
-- Added Vercel CSP and browser security headers; script execution disallows inline/eval scripts, framing and plugin objects are blocked, and external resources are constrained. Bearer token remains in localStorage and still requires a coordinated HttpOnly-cookie/CSRF migration before claiming XSS resistance.
-- Status: implemented; CI pending.
-
-### Learning progress contract hardening
-- Files: `server/src/routes/learning.routes.ts`, `server/tests/auth_http_flow.test.ts`.
-- Reject fractional progress percentages.
-- Enforce status invariants: not_started=0, started=1–99, completed=100 (default percentages remain 0/50/100).
-- Clear started_at when resetting to not_started; establish a fresh started_at when restarting; preserve it while progressing; completed_at is set only for completed status.
-- Add authenticated HTTP regressions for invalid completion no-write behaviour, start, completion, reset, timestamps, and GET persistence.
-- Status: implemented; awaiting the new CI run. No local execution environment was used for these GitHub-hosted files.
-
-## Product completion inventory
-| Area | Status | Evidence / remaining verification |
-|---|---|---|
-| Authentication, password hashing, JWT validation, revocation, tenant isolation | Verified in backend CI | Existing auth/security/HTTP suites; browser token storage/CSP still requires threat-modelled review |
-| Onboarding and profile | Verified in backend CI; UI journey pending | Zero-experience and skill provenance regression coverage |
-| Nine readiness pillars | Backend evidence verified | End-to-end user presentation and journey tests pending |
-| Aptitude/communication/JD assessments | Backend verified | Latest PR #11 CI run #112 passed |
-| Roadmap and Next Best Action | Implemented; partial journey verification | Persistence/history covered; inspect UI navigation and empty/error states |
-| Skill gap analysis | Implemented; partial | Validate catalog accuracy and complete user journey |
-| Learning resources/progress | Contract hardening implemented; CI pending | Dedicated sprint plan/entity and UI journey still require verification |
-| Resume upload and heuristic analysis | Backend verified with limitations disclosed | Structured work history and PDF/DOCX export still incomplete |
-| ATS/JD analysis and matching | Implemented heuristic; limitations disclosed | End-to-end UI journeys and empty-match states pending; not employer ATS ranking |
-| Mock interviews | Backend verified; deterministic rubric disclosed | Full frontend journey remains to be verified |
-| Dashboard and analytics | Backend implemented; calculation/UI audit pending | Confirm metric provenance, no baseline fabrication, and all loading/empty/error states |
-| Gemini integration | Mocked request/validation/fallback verified | Live provider credentials and connectivity unverified; do not read secret values |
-| Notifications/reminders | Not yet audited | Confirm product support before implementation |
-| UI responsive/accessibility/navigation | Pending audit | Keyboard, screen reader, mobile/tablet/desktop and broken-link checks |
-| Security headers/CSP/browser token storage | Pending threat-modelled design | Do not blindly switch storage or CSP without validating API and deployment architecture |
-| Dependencies and CI | Verified at observed PR #11 head | Six jobs passed in run #112; rerun after this commit |
-| Production deployment/device verification | Not run | Requires deployment/device access and production-safe verification |
+1. Verify Quality Gate #132 and fix any failures.
+2. Complete frontend critical journeys for onboarding/profile, roadmap/Next Best Action, JD matching, navigation and responsive/accessibility behavior.
+3. Complete route-by-route mobile/tablet/desktop, keyboard, screen-reader and broken-link audit.
+4. Add Android native PDF/DOCX export if the native resume workflow remains supported.
+5. Verify live Gemini connectivity only if a configured credential exists, without reading or exposing the secret.
+6. Verify cross-origin HTTPS cookie/CORS behavior on an actual deployment when Vercel build quota permits.
+7. Verify production deployment and physical Android behavior only when access is available.
+8. Obtain explicit merge approval for PR #11 and PR #12. Neither is merged.
 
 ## Recovery procedure
-1. Re-fetch repository metadata, PR #11/#12, current branch head, and CI before editing.
+
+1. Re-fetch PR #11/#12, current branch head, main head and CI.
 2. Read this file and `CAREER_HUB_COMPLETION_TRACKER.md`.
-3. Resume from the first item not marked verified; do not repeat already verified work.
-4. After every code change, run relevant tests through CI and inspect job results/logs.
-5. Continue updating this file in the same branch and commit as work progresses.
-6. Do not declare the application complete until all definition-of-done criteria are evidenced.
-
-## Latest execution state (2026-12-09)
-- Current branch head at last commit: `a30eceda85c2fde1793e40a783684d677d537b1a` (plus pending tracker/env/native-test commit if advanced later).
-- Quality Gate #114 passed six of six jobs for the analytics provenance and learning progress changes.
-- Quality Gates #115–#122 caught TypeScript/test/integration issues and were not green. Fixes are committed; do not treat any of those failed runs as successful verification.
-- Quality Gate #123: backend, client, secret scanning, repository inspection and dependency remediation passed for commit `a30eceda85c2fde1793e40a783684d677d537b1a`; Android Gradle unit tests were still in progress. Quality Gate #124 passed all six jobs for commit `cd36964a9dbdd976746a70c1a8a3297c92e7df9f`, including native WebView auth. Quality Gate #125 passed all six jobs. Quality Gate #126 passed all six jobs, including dashboard, resume upload export and CSP configuration UI regression tests. A profile-driven web resume builder has since been added, using only saved user data. A `work_experiences` table and owner-scoped add/edit/delete APIs now feed the resume; dates and current-role invariants are validated, and entries are labeled user-reported. Its own CI remains pending; the first two runs exposed stale test expectations after the new source label and work-history updates, both corrected before the next run.
-- Browser auth now uses HttpOnly cookies with CSRF proof for web-origin requests; native clients retain bearer tokens via `X-Client-Platform: native`. Production cross-origin behavior remains unverified.
-- `server/.env.example` documents `AUTH_COOKIE_SAME_SITE=None` for cross-site HTTPS frontend/API deployments.
-
-## Current next operation
-Wait for and inspect CI for the learning progress contract hardening commit. If it passes, continue with the next highest-risk incomplete item: dashboard analytics calculation provenance and frontend rendering. If it fails, inspect logs, fix the root cause, and rerun.
+3. Resume from the first item not verified; do not repeat passed tasks unnecessarily.
+4. Inspect logs for every failed run, fix root causes and rerun.
+5. Update both records after each meaningful implementation and verification.
+6. Do not declare production readiness until all definition-of-done requirements are evidenced.
