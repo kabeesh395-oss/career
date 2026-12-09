@@ -51,6 +51,7 @@ export async function api<T = any>(
   };
 
   if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (isNativePlatform()) headers['X-Client-Platform'] = 'native';
   const csrfToken = getCsrfToken();
   if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
 
@@ -107,6 +108,7 @@ export async function apiBlob(endpoint: string): Promise<Blob> {
   const token = getToken();
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (isNativePlatform()) headers['X-Client-Platform'] = 'native';
   const csrfToken = getCsrfToken();
   if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
 

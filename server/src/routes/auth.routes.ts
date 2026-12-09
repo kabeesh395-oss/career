@@ -75,7 +75,7 @@ router.post('/signup', async (req, res, next) => {
         fullName: fullName.trim(),
         role: 'user'
       },
-      ...(req.headers.origin ? {} : { token })
+      ...((req.headers.origin && req.headers['x-client-platform'] !== 'native') ? {} : { token })
     });
   } catch (err: any) {
     if (err.name === 'ZodError') {

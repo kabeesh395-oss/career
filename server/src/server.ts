@@ -51,7 +51,7 @@ app.use(cors({
   origin: createCorsOriginCallback(process.env.CORS_ORIGIN, process.env.NODE_ENV),
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-request-id', 'x-csrf-token'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-request-id', 'x-csrf-token', 'x-client-platform'],
   exposedHeaders: ['X-CSRF-Token']
 }));
 

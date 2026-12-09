@@ -90,6 +90,7 @@ export async function apiBlob(endpoint) {
   const token = getToken();
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (isNativePlatform()) headers['X-Client-Platform'] = 'native';
   const csrfToken = getCsrfToken();
   if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
 
