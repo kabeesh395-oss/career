@@ -321,3 +321,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## 2026-12-09 onboarding dashboard resume action test
 - Added a dashboard regression asserting that an incomplete profile shows the setup action and that the action navigates back to profile setup after the user defers first-run onboarding.
+
+
+## 2026-12-09 browser signup logout-intent parity
+- A follow-up source review found that login cleared stale offline logout intent but signup did not. Signup now clears the same stale intent before restoring the newly issued browser session; the signup regression seeds the stale flag and asserts it is cleared.

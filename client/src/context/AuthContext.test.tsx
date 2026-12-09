@@ -160,6 +160,7 @@ describe('AuthContext & AuthProvider', () => {
   });
 
   it('handles signup successfully, sets token, and restores profile', async () => {
+    localStorage.setItem('cp_logout_pending', '1');
     (apiClient.api as any)
       .mockRejectedValueOnce(new Error('No existing session'))
       .mockResolvedValueOnce({
@@ -191,6 +192,7 @@ describe('AuthContext & AuthProvider', () => {
     });
 
     expect(apiClient.setToken).toHaveBeenCalledWith('new_jwt_signup_token');
+    expect(localStorage.getItem('cp_logout_pending')).toBeNull();
     expect(result.current.user).toEqual(mockUser);
     expect(result.current.profile).toEqual(mockProfile);
   });
