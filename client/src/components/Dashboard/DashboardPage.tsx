@@ -66,7 +66,7 @@ interface RoadmapData {
 }
 
 interface Analytics {
-  readinessScore: number;
+  readinessScore: number | null;
   targetRole: string | null;
   onboardingCompleted: boolean;
   tasks: { total: number; completed: number; percent: number };
@@ -151,10 +151,11 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
     ? Object.values(readinessSnapshot.pillars).filter(pillar => pillar.confidence > 0).length
     : 0;
 
-  // Calculate live roadmap stats
-  const totalTasks = roadmapData?.items?.length || analytics?.tasks?.total || 0;
-  const completedTasks = roadmapData?.items
-    ? roadmapData.items.filter(i => i.status === 'completed').length
+  // Prefer active-roadmap tasks only when an active roadmap exists; otherwise use saved analytics totals.
+  const hasActiveRoadmap = Boolean(roadmapData?.roadmap && Array.isArray(roadmapData.items));
+  const totalTasks = hasActiveRoadmap ? roadmapData!.items.length : (analytics?.tasks?.total || 0);
+  const completedTasks = hasActiveRoadmap
+    ? roadmapData!.items.filter(i => i.status === 'completed').length
     : (analytics?.tasks?.completed || 0);
   const progressPercent = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : (analytics?.tasks?.percent || 0);
   const nextPendingTask = roadmapData?.items?.find(i => i.status !== 'completed');
@@ -206,7 +207,7 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                 <span className="badge badge-primary" style={{ fontSize: 11, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <Zap size={11} /> CAREER RADAR ACTIVE
+                  <Zap size={11} /> CAREER RADAR
                 </span>
                 <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 500 }}>
                   Role: <strong style={{ color: '#e2e8f0' }}>{targetRoleName}</strong>
@@ -216,7 +217,7 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
                 Welcome back, <span className="gradient-text">{user?.fullName?.split(' ')[0] || 'Developer'}</span>
               </h1>
               <p style={{ color: '#94a3b8', fontSize: 13.5, margin: '6px 0 0', maxWidth: 640, lineHeight: 1.5 }}>
-                Your engineering milestones and skill gaps are actively synchronized. Complete high-priority tasks to improve role readiness.
+                Your saved career evidence and milestones are summarized here. Complete high-priority tasks to improve role readiness.
               </p>
             </div>
 

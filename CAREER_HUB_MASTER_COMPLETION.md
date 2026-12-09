@@ -20,7 +20,13 @@ Related account-deletion PR: https://github.com/kabeesh395-oss/career/pull/12
 - PR #12 is open, unmerged; account deletion retryability change; historical run #65 passed.
 - No production deployment, live Gemini request, or physical Android device test is claimed.
 
-## Work completed in this execution
+### Dashboard and resume UI journey regressions
+- Files: `client/src/components/Dashboard/DashboardPage.tsx`, `client/src/components/CareerHubRegression.test.tsx`, `client/src/components/Resume/ResumePage.test.tsx`.
+- Dashboard no longer labels the career radar as active or claims live synchronization; it describes saved evidence and milestones. Active-roadmap task counts are used only when an active roadmap exists; otherwise persisted analytics totals are used.
+- Updated empty-dashboard fixture to use `readinessScore: null`, matching the API contract when no assessment snapshot exists.
+- Added ResumePage UI tests for DOCX download and browser print-to-PDF flow, including content retrieval and A4 print layout.
+- Status: committed; CI pending.
+
 ### Browser authentication hardening (CI pending)
 - Files: `server/src/middleware/auth.ts`, `server/src/routes/auth.routes.ts`, `server/src/server.ts`, `client/src/api/client.ts`, `client/src/context/AuthContext.tsx`, `client/src/context/AuthContext.test.tsx`, `server/tests/auth_http_flow.test.ts`.
 - Browser login/signup issue HttpOnly `cp_session` and readable CSRF cookies. Browser-origin login/signup omit the bearer JWT from JSON; mobile clients without a browser Origin retain bearer token responses.
@@ -111,7 +117,7 @@ Related account-deletion PR: https://github.com/kabeesh395-oss/career/pull/12
 - Current branch head at last commit: `a30eceda85c2fde1793e40a783684d677d537b1a` (plus pending tracker/env/native-test commit if advanced later).
 - Quality Gate #114 passed six of six jobs for the analytics provenance and learning progress changes.
 - Quality Gates #115–#122 caught TypeScript/test/integration issues and were not green. Fixes are committed; do not treat any of those failed runs as successful verification.
-- Quality Gate #123: backend, client, secret scanning, repository inspection and dependency remediation passed for commit `a30eceda85c2fde1793e40a783684d677d537b1a`; Android Gradle unit tests were still in progress. A newer commit adds native WebView auth coverage and tracker/environment docs; its own CI must be checked.
+- Quality Gate #123: backend, client, secret scanning, repository inspection and dependency remediation passed for commit `a30eceda85c2fde1793e40a783684d677d537b1a`; Android Gradle unit tests were still in progress. Quality Gate #124 passed all six jobs for commit `cd36964a9dbdd976746a70c1a8a3297c92e7df9f`, including native WebView auth. Quality Gate #125 passed backend/client and was still running Android/dependency remediation. New UI regression tests and dashboard task-source correction are now committed after #125 and need their own CI.
 - Browser auth now uses HttpOnly cookies with CSRF proof for web-origin requests; native clients retain bearer tokens via `X-Client-Platform: native`. Production cross-origin behavior remains unverified.
 - `server/.env.example` documents `AUTH_COOKIE_SAME_SITE=None` for cross-site HTTPS frontend/API deployments.
 

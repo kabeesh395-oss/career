@@ -123,7 +123,9 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
         return {
           analytics: {
             hasSufficientData: false,
-            readinessScore: 0,
+            readinessScore: null,
+            readinessConfidence: null,
+            activityEventCount: 0,
             targetRole: null,
             onboardingCompleted: false,
             tasks: { total: 0, completed: 0, percent: 0, hasData: false },
