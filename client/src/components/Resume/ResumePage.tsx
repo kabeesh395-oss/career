@@ -11,6 +11,8 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
   const [activeTab, setActiveTab] = useState<'resume' | 'job_description'>(initialTab);
   const [resumes, setResumes] = useState<any[]>([]);
   const [latestAnalysis, setLatestAnalysis] = useState<any>(null);
+  const [builderText, setBuilderText] = useState('');
+  const [builderError, setBuilderError] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
@@ -39,6 +41,13 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
       const list = data.resumes || [];
       setResumes(list);
       setLatestAnalysis(data.latestAnalysis || null);
+      try {
+        const builder = await api('/resume/builder');
+        setBuilderText(builder.resumeText || '');
+        setBuilderError('');
+      } catch (builderLoadError: any) {
+        setBuilderError(builderLoadError?.message || 'Could not load the profile-based resume draft.');
+      }
       if (list[0]?.id) {
         setSelectedResumeId(prev => (prev && list.some((r: any) => r.id === prev) ? prev : list[0].id));
       } else {
@@ -163,6 +172,49 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
     }
   };
 
+  const downloadProfileResumeDocx = async () => {
+    setError('');
+    try {
+      const blob = await apiBlob('/resume/builder/export?format=docx');
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = 'career-hub-profile-resume.docx';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (err: any) {
+      setError(err?.message || 'Could not export the profile resume as DOCX.');
+    }
+  };
+
+  const printProfileResumePdf = async () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      setError('Allow pop-ups to open the profile resume print view, then choose Save as PDF.');
+      return;
+    }
+    printWindow.document.write('<!doctype html><html><head><title>Career Hub Profile Resume</title></head><body><p>Preparing resume…</p></body></html>');
+    printWindow.document.close();
+    setError('');
+    try {
+      const content = await api('/resume/builder/content') as { filename: string; text: string };
+      const escaped = content.text.replace(/[&<>]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[character]!));
+      printWindow.onload = () => printWindow.print();
+      printWindow.document.open();
+      printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Career Hub Profile Resume</title><style>
+        @page { size: A4; margin: 18mm; }
+        body { font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 10.5pt; line-height: 1.45; }
+        pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
+      </style></head><body><pre>${escaped}</pre></body></html>`);
+      printWindow.document.close();
+    } catch (err: any) {
+      printWindow.close();
+      setError(err?.message || 'Could not prepare the profile resume print view.');
+    }
+  };
+
   const handleAnalyzeJobDescription = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!jdText.trim()) return;
@@ -273,6 +325,30 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
               )}
             </div>
           )}
+
+          <section className="glass-card" aria-labelledby="profile-resume-builder-title" style={{ padding: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <h2 id="profile-resume-builder-title" style={{ fontSize: 17, fontWeight: 700, margin: '0 0 6px' }}>Build from saved profile</h2>
+                <p style={{ color: '#94a3b8', fontSize: 12.5, margin: 0, maxWidth: 700 }}>
+                  Creates a draft from your saved name, contact details, profile summary, education, skills and projects.
+                  Career Hub does not store detailed employer history yet, so employer names, job titles and dates are not invented.
+                </p>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button type="button" className="btn-secondary" onClick={printProfileResumePdf} disabled={!builderText}>
+                  Print Profile as PDF
+                </button>
+                <button type="button" className="btn-primary" onClick={downloadProfileResumeDocx} disabled={!builderText}>
+                  Download Profile DOCX
+                </button>
+              </div>
+            </div>
+            {builderError && <p role="alert" style={{ color: '#f87171', fontSize: 12 }}>{builderError}</p>}
+            <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 300, overflowY: 'auto', marginTop: 14, padding: 14, borderRadius: 10, background: 'rgba(15,23,42,0.45)', color: '#cbd5e1', fontSize: 12, lineHeight: 1.55 }}>
+              {builderText || (loading ? 'Preparing profile draft…' : 'Add profile, skills and project details to create a resume draft.')}
+            </pre>
+          </section>
 
           {/* Upload Zone */}
           <div className="glass-card" style={{ padding: 24, textAlign: 'center' }}>

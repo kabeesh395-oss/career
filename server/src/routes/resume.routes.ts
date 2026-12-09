@@ -7,7 +7,7 @@ import { uploadResume, validateResumeFile } from '../middleware/upload.js';
 import { extractTextFromResume, parseResumeContent, analyzeJobDescription } from '../services/resume.service.js';
 import { AIService } from '../services/ai.service.js';
 import { AnalyticsService } from '../services/analytics.service.js';
-import { createResumeDocx } from '../services/resumeExport.service.js';
+import { createResumeDocx, buildProfileResumeText } from '../services/resumeExport.service.js';
 
 const router = Router();
 router.use(authenticate);
@@ -37,6 +37,75 @@ router.get('/', (req: AuthenticatedRequest, res: Response, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+function getProfileResumeText(userId: string): string {
+  const db = getDatabase();
+  const user = db.prepare('SELECT full_name, email FROM users WHERE id = ?').get(userId) as { full_name: string; email: string } | undefined;
+  const profile = db.prepare(
+    'SELECT headline, bio, location, education, experience_years, target_role, onboarding_completed FROM profiles WHERE user_id = ?'
+  ).get(userId) as {
+    headline?: string | null; bio?: string | null; location?: string | null;
+    education?: string | null; experience_years?: number | null; target_role?: string | null; onboarding_completed?: number | null;
+  } | undefined;
+  const skills = db.prepare(`
+    SELECT s.name, us.proficiency_level, us.verified
+    FROM user_skills us JOIN skills s ON s.id = us.skill_id
+    WHERE us.user_id = ? ORDER BY us.proficiency_level DESC, s.name ASC
+  `).all(userId) as Array<{ name: string; proficiency_level: number; verified: number }>;
+  const projects = db.prepare(`
+    SELECT title, description, repository_url, live_url, status, technologies
+    FROM projects WHERE user_id = ? ORDER BY updated_at DESC
+  `).all(userId) as Array<{
+    title: string; description?: string | null; repository_url?: string | null;
+    live_url?: string | null; status?: string | null; technologies?: string | null;
+  }>;
+  const safeProfile = profile ? {
+    ...profile,
+    target_role: profile.onboarding_completed === 1 || profile.target_role !== 'Full Stack Engineer'
+      ? profile.target_role : null
+  } : null;
+  return buildProfileResumeText({
+    fullName: user?.full_name || '',
+    email: user?.email || '',
+    profile: safeProfile,
+    skills,
+    projects
+  });
+}
+
+// GET /api/resume/builder (profile-driven draft, no fabricated employment details)
+router.get('/builder', (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const resumeText = getProfileResumeText(req.user!.id);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.json({ resumeText, source: 'saved_profile_skills_projects' });
+  } catch (err) { next(err); }
+});
+
+// GET /api/resume/builder/content (private text for browser print-to-PDF)
+router.get('/builder/content', (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const resumeText = getProfileResumeText(req.user!.id);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.json({ filename: 'career-hub-profile-resume', text: resumeText });
+  } catch (err) { next(err); }
+});
+
+// GET /api/resume/builder/export?format=docx
+router.get('/builder/export', (req: AuthenticatedRequest, res: Response, next) => {
+  try {
+    const format = typeof req.query.format === 'string' ? req.query.format.toLowerCase() : '';
+    if (format !== 'docx') {
+      return res.status(422).json({ error: { code: 'UNSUPPORTED_EXPORT_FORMAT', message: 'Supported download format: docx. Use Print / Save as PDF for PDF output.' } });
+    }
+    const document = createResumeDocx(getProfileResumeText(req.user!.id));
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', 'attachment; filename="career-hub-profile-resume.docx"');
+    res.setHeader('Content-Length', document.length);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.send(document);
+  } catch (err) { next(err); }
 });
 
 // GET /api/resume/:id/export?format=docx

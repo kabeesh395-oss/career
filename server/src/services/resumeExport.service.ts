@@ -64,6 +64,86 @@ function zipFiles(files: Array<{ name: string; content: string }>): Buffer {
   return Buffer.concat([...localParts, centralDirectory, end]);
 }
 
+export interface ProfileResumeSource {
+  fullName: string;
+  email: string;
+  profile: {
+    headline?: string | null;
+    bio?: string | null;
+    location?: string | null;
+    education?: string | null;
+    experience_years?: number | null;
+    target_role?: string | null;
+  } | null;
+  skills: Array<{ name: string; proficiency_level: number; verified: number }>;
+  projects: Array<{
+    title: string;
+    description?: string | null;
+    repository_url?: string | null;
+    live_url?: string | null;
+    status?: string | null;
+    technologies?: string | null;
+  }>;
+}
+
+export function buildProfileResumeText(source: ProfileResumeSource): string {
+  const profile = source.profile;
+  const projects = source.projects.filter(project =>
+    !String(project.repository_url || '').toLowerCase().includes('github.com/alexchen/')
+  );
+  const lines: string[] = [];
+  const name = source.fullName.trim() || 'NAME NOT PROVIDED';
+  lines.push(name.toUpperCase());
+  if (profile?.headline?.trim()) lines.push(profile.headline.trim());
+  if (profile?.target_role?.trim()) lines.push(`TARGET ROLE: ${profile.target_role.trim()}`);
+  const contact = [source.email, profile?.location].filter(value => Boolean(value?.trim()));
+  if (contact.length) lines.push(contact.join(' | '));
+  lines.push('');
+
+  if (profile?.bio?.trim()) {
+    lines.push('PROFESSIONAL SUMMARY', profile.bio.trim(), '');
+  }
+  if (profile?.education?.trim()) {
+    lines.push('EDUCATION', profile.education.trim(), '');
+  }
+
+  lines.push('EXPERIENCE');
+  const years = Number(profile?.experience_years || 0);
+  if (years > 0) {
+    lines.push(`Profile-reported experience: ${years} years.`);
+  } else {
+    lines.push('No professional work history has been added to this profile.');
+  }
+  lines.push('Employer names, job titles, dates and achievements are not stored and have not been invented.', '');
+
+  lines.push('SKILLS');
+  if (source.skills.length === 0) lines.push('No skills have been added.');
+  else {
+    source.skills.forEach(skill => {
+      const evidence = skill.verified === 1 ? 'verified evidence' : 'self-reported';
+      lines.push(`${skill.name} (Level ${skill.proficiency_level}; ${evidence})`);
+    });
+  }
+  lines.push('');
+
+  if (projects.length) {
+    lines.push('PROJECTS');
+    projects.forEach(project => {
+      lines.push(project.title);
+      if (project.status) lines.push(`Status: ${project.status.replace(/_/g, ' ')}`);
+      if (project.description?.trim()) lines.push(project.description.trim());
+      if (project.technologies?.trim()) lines.push(`Technologies: ${project.technologies.trim()}`);
+      if (project.repository_url?.trim()) lines.push(`Repository: ${project.repository_url.trim()}`);
+      if (project.live_url?.trim()) lines.push(`Live demo: ${project.live_url.trim()}`);
+      lines.push('');
+    });
+  }
+
+  lines.push('REVIEW BEFORE SHARING');
+  lines.push('This draft uses only the saved profile, skill and project records. Verify every detail and add complete employment history before submitting.');
+  return lines.join('\n').trim();
+}
+
 /**
  * Creates a standards-compliant DOCX containing only the extracted text supplied
  * by the authenticated owner. It does not invent profile, employer, or education data.

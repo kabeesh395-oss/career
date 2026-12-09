@@ -310,6 +310,37 @@ try {
   assert.equal('stored_filename' in resumeListBody.resumes[0], false);
   assert.equal('extracted_text' in resumeListBody.resumes[0], false);
 
+  database.prepare(`
+    INSERT INTO projects (id, user_id, title, description, repository_url, status, technologies)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run('resume-builder-owned-project', signupBody.user.id, 'Owned Test Project', 'A project entered by this account.', 'https://github.com/example/owned-project', 'completed', 'TypeScript');
+  database.prepare(`
+    INSERT INTO projects (id, user_id, title, description, repository_url, status, technologies)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run('resume-builder-sample-project', signupBody.user.id, 'Legacy Sample Project', 'Legacy sample content.', 'https://github.com/alexchen/sample-project', 'completed', 'Python');
+
+  const profileResume = await request('/api/resume/builder', { headers: authHeaders });
+  assert.equal(profileResume.status, 200);
+  const profileResumeBody = await profileResume.json() as { resumeText: string; source: string };
+  assert.equal(profileResumeBody.source, 'saved_profile_skills_projects');
+  assert.ok(profileResumeBody.resumeText.includes(signupBody.user.email));
+  assert.ok(profileResumeBody.resumeText.includes('Owned Test Project'));
+  assert.ok(!profileResumeBody.resumeText.includes('TARGET ROLE: Full Stack Engineer'), 'default target-role placeholders must not be presented as user-selected resume content');
+  assert.ok(!profileResumeBody.resumeText.includes('Legacy Sample Project'));
+  assert.ok(profileResumeBody.resumeText.includes('Employer names, job titles, dates and achievements are not stored'));
+
+  const profileResumeDocx = await request('/api/resume/builder/export?format=docx', { headers: authHeaders });
+  assert.equal(profileResumeDocx.status, 200);
+  const profileDocx = await mammoth.extractRawText({ buffer: Buffer.from(await profileResumeDocx.arrayBuffer()) });
+  assert.ok(profileDocx.value.includes('Owned Test Project'));
+  assert.ok(!profileDocx.value.includes('Legacy Sample Project'));
+
+  const profileResumeContent = await request('/api/resume/builder/content', { headers: authHeaders });
+  assert.equal(profileResumeContent.status, 200);
+  const profileResumeContentBody = await profileResumeContent.json() as { filename: string; text: string };
+  assert.equal(profileResumeContentBody.text, profileResumeBody.resumeText);
+  assert.match(profileResumeContent.headers.get('cache-control') || '', /no-store/);
+
   const docxExport = await request('/api/resume/resume_privacy_test/export?format=docx', { headers: authHeaders });
   assert.equal(docxExport.status, 200);
   assert.ok((docxExport.headers.get('content-type') || '').includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document'));
@@ -329,6 +360,13 @@ try {
     method: 'POST',
     body: JSON.stringify({ email: `other_resume_${Date.now()}@example.test`, password, fullName: 'Other User' })
   }).then(response => response.json()) as { token: string }).token;
+  const otherProfileResume = await request('/api/resume/builder', {
+    headers: { Authorization: `Bearer ${otherUserToken}` }
+  });
+  assert.equal(otherProfileResume.status, 200);
+  const otherProfileResumeBody = await otherProfileResume.json() as { resumeText: string };
+  assert.ok(!otherProfileResumeBody.resumeText.includes('Owned Test Project'), 'profile resume builder must be scoped to the authenticated account');
+
   const forbiddenResumeExport = await request('/api/resume/resume_privacy_test/export?format=docx', {
     headers: { Authorization: `Bearer ${otherUserToken}` }
   });
