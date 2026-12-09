@@ -56,7 +56,7 @@ router.post('/signup', async (req, res, next) => {
 
       db.prepare(`
         INSERT INTO profiles (id, user_id, headline, bio, experience_years, target_role, onboarding_completed, created_at, updated_at)
-        VALUES (?, ?, 'Software Engineer', '', 1, 'Full Stack Engineer', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        VALUES (?, ?, '', '', 0, NULL, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       `).run(profileId, userId);
     });
 

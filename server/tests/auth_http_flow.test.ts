@@ -107,6 +107,13 @@ try {
 
   const database = getDatabase();
 
+  const signupProfile = database.prepare('SELECT headline, experience_years, target_role, onboarding_completed FROM profiles WHERE user_id = ?')
+    .get(signupBody.user.id) as { headline: string; experience_years: number; target_role: string | null; onboarding_completed: number };
+  assert.equal(signupProfile.headline, '', 'signup must not invent a professional headline');
+  assert.equal(signupProfile.experience_years, 0, 'signup must not invent professional experience');
+  assert.equal(signupProfile.target_role, null, 'signup must not silently choose a target role');
+  assert.equal(signupProfile.onboarding_completed, 0);
+
   // Fresh-graduate zero experience must remain zero, and self-reported skills must not be verified.
   const profileUpdate = await request('/api/profile', {
     method: 'PUT',

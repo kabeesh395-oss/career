@@ -102,8 +102,8 @@ router.put('/', (req: AuthenticatedRequest, res: Response, next) => {
         body.location || '',
         body.education || '',
         body.experience_years ?? 0,
-        body.target_role || 'Full Stack Engineer',
-        body.target_industry || 'Tech',
+        body.target_role || null,
+        body.target_industry || null,
         body.target_salary || ''
       );
     } else {
