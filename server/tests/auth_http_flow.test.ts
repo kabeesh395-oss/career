@@ -55,6 +55,46 @@ try {
 
   const database = getDatabase();
 
+  // Fresh-graduate zero experience must remain zero, and self-reported skills must not be verified.
+  const profileUpdate = await request('/api/profile', {
+    method: 'PUT',
+    headers: authHeaders,
+    body: JSON.stringify({ target_role: 'AI / Machine Learning Engineer', experience_years: 0 })
+  });
+  assert.equal(profileUpdate.status, 200);
+  const profileUpdateBody = await profileUpdate.json() as { profile: { experience_years: number } };
+  assert.equal(profileUpdateBody.profile.experience_years, 0);
+
+  const addSkill = await request('/api/profile/skills', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ skillId: 'skill_ts', proficiencyLevel: 3 })
+  });
+  assert.equal(addSkill.status, 201);
+  const addSkillBody = await addSkill.json() as { skills: Array<{ skill_id: string; verified: number; source: string }> };
+  const selfReportedSkill = addSkillBody.skills.find(skill => skill.skill_id === 'skill_ts');
+  assert.equal(selfReportedSkill?.verified, 0);
+  assert.equal(selfReportedSkill?.source, 'self_reported');
+
+  const onboarding = await request('/api/profile/onboarding', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ targetRole: 'AI / Machine Learning Engineer', experienceYears: 0, selectedSkillIds: ['skill_py'] })
+  });
+  assert.equal(onboarding.status, 200);
+  const onboardingBody = await onboarding.json() as { profile: { experience_years: number }; skills: Array<{ skill_id: string; verified: number; source: string }> };
+  assert.equal(onboardingBody.profile.experience_years, 0);
+  const onboardingSkill = onboardingBody.skills.find(skill => skill.skill_id === 'skill_py');
+  assert.equal(onboardingSkill?.verified, 0);
+  assert.equal(onboardingSkill?.source, 'onboarding');
+
+  const invalidOnboarding = await request('/api/profile/onboarding', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ targetRole: 'AI / Machine Learning Engineer', experienceYears: -1, selectedSkillIds: ['unknown-skill'] })
+  });
+  assert.equal(invalidOnboarding.status, 422);
+
   // Assessment endpoints must validate exact server-issued IDs and persist only valid attempts.
   const assessmentQuestionsResponse = await request('/api/assessments/aptitude/questions', { headers: authHeaders });
   assert.equal(assessmentQuestionsResponse.status, 200);

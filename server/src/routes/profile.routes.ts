@@ -9,19 +9,25 @@ const router = Router();
 router.use(authenticate);
 
 const ProfileUpdateSchema = z.object({
-  headline: z.string().optional(),
-  bio: z.string().optional(),
-  location: z.string().optional(),
-  education: z.string().optional(),
+  headline: z.string().trim().max(160).optional(),
+  bio: z.string().trim().max(2000).optional(),
+  location: z.string().trim().max(120).optional(),
+  education: z.string().trim().max(500).optional(),
   experience_years: z.number().min(0).max(50).optional(),
-  target_role: z.string().min(2, 'Target role is required').optional(),
-  target_industry: z.string().optional(),
-  target_salary: z.string().optional()
+  target_role: z.string().trim().min(2, 'Target role is required').max(120).optional(),
+  target_industry: z.string().trim().max(120).optional(),
+  target_salary: z.string().trim().max(80).optional()
 });
 
 const AddSkillSchema = z.object({
-  skillId: z.string().min(1, 'Skill ID is required'),
-  proficiencyLevel: z.number().min(1).max(5)
+  skillId: z.string().trim().min(1, 'Skill ID is required').max(128),
+  proficiencyLevel: z.number().int().min(1).max(5)
+});
+
+const OnboardingSchema = z.object({
+  targetRole: z.string().trim().min(2).max(120).optional(),
+  experienceYears: z.number().min(0).max(50).default(0),
+  selectedSkillIds: z.array(z.string().trim().min(1).max(128)).max(100).default([])
 });
 
 // GET /api/profile
@@ -72,7 +78,7 @@ router.put('/', (req: AuthenticatedRequest, res: Response, next) => {
         body.bio || '',
         body.location || '',
         body.education || '',
-        body.experience_years ?? 1,
+        body.experience_years ?? 0,
         body.target_role || 'Full Stack Engineer',
         body.target_industry || 'Tech',
         body.target_salary || ''
@@ -134,7 +140,7 @@ router.post('/skills', (req: AuthenticatedRequest, res: Response, next) => {
     const id = `usk_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     db.prepare(`
       INSERT INTO user_skills (id, user_id, skill_id, proficiency_level, verified, source, updated_at)
-      VALUES (?, ?, ?, ?, 1, 'self_reported', CURRENT_TIMESTAMP)
+      VALUES (?, ?, ?, ?, 0, 'self_reported', CURRENT_TIMESTAMP)
       ON CONFLICT(user_id, skill_id) DO UPDATE SET
         proficiency_level = excluded.proficiency_level,
         updated_at = CURRENT_TIMESTAMP
@@ -188,36 +194,52 @@ router.delete('/skills/:skillId', (req: AuthenticatedRequest, res: Response, nex
 router.post('/onboarding', (req: AuthenticatedRequest, res: Response, next) => {
   try {
     const userId = req.user!.id;
-    const { targetRole, experienceYears, selectedSkillIds } = req.body;
+    const { targetRole, experienceYears, selectedSkillIds } = OnboardingSchema.parse(req.body);
     const db = getDatabase();
+    const existingProfile = db.prepare('SELECT target_role FROM profiles WHERE user_id = ?').get(userId) as { target_role?: string } | undefined;
+    const resolvedRole = targetRole ?? existingProfile?.target_role ?? 'Full Stack Engineer';
+
+    for (const skillId of selectedSkillIds) {
+      const skillExists = db.prepare('SELECT id FROM skills WHERE id = ?').get(skillId);
+      if (!skillExists) {
+        return res.status(422).json({
+          error: { code: 'UNKNOWN_SKILL', message: 'One or more selected skills are not in the canonical skill catalog.' }
+        });
+      }
+    }
 
     const onboardingTx = db.transaction(() => {
-      // Update profile
       db.prepare(`
-        UPDATE profiles 
+        UPDATE profiles
         SET target_role = ?, experience_years = ?, onboarding_completed = 1, updated_at = CURRENT_TIMESTAMP
         WHERE user_id = ?
-      `).run(targetRole || 'Full Stack Engineer', experienceYears || 1, userId);
+      `).run(resolvedRole, experienceYears, userId);
 
-      // Insert skills if provided
-      if (Array.isArray(selectedSkillIds)) {
-        for (const skillId of selectedSkillIds) {
-          const id = `usk_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-          db.prepare(`
-            INSERT OR IGNORE INTO user_skills (id, user_id, skill_id, proficiency_level, source, updated_at)
-            VALUES (?, ?, ?, 3, 'onboarding', CURRENT_TIMESTAMP)
-          `).run(id, userId, skillId);
-        }
+      for (const skillId of selectedSkillIds) {
+        const id = `usk_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+        db.prepare(`
+          INSERT INTO user_skills (id, user_id, skill_id, proficiency_level, verified, source, updated_at)
+          VALUES (?, ?, ?, 3, 0, 'onboarding', CURRENT_TIMESTAMP)
+          ON CONFLICT(user_id, skill_id) DO UPDATE SET
+            source = CASE WHEN user_skills.source = 'verified' THEN user_skills.source ELSE 'onboarding' END,
+            updated_at = CURRENT_TIMESTAMP
+        `).run(id, userId, skillId);
       }
     });
 
     onboardingTx();
 
-    AnalyticsService.trackEvent(userId, 'onboarding_completed', { targetRole, experienceYears });
+    AnalyticsService.trackEvent(userId, 'onboarding_completed', { targetRole: resolvedRole, experienceYears });
 
     const updatedProfile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId);
-    return res.json({ profile: updatedProfile });
-  } catch (err) {
+    const skills = db.prepare('SELECT skill_id, proficiency_level, verified, source FROM user_skills WHERE user_id = ?').all(userId);
+    return res.json({ profile: updatedProfile, skills });
+  } catch (err: any) {
+    if (err.name === 'ZodError') {
+      return res.status(422).json({
+        error: { code: 'VALIDATION_ERROR', message: err.issues.map((issue: any) => issue.message).join(', ') }
+      });
+    }
     next(err);
   }
 });
