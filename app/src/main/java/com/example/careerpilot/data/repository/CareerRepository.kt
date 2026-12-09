@@ -16,6 +16,19 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+internal fun nextSprintCompletedMilestones(currentCompleted: Int, totalMilestones: Int, selectedIndex: Int): Int? {
+    if (selectedIndex !in 0 until totalMilestones) return null
+    return when {
+        selectedIndex < currentCompleted -> selectedIndex
+        selectedIndex == currentCompleted -> currentCompleted + 1
+        else -> null
+    }
+}
+internal fun isSprintReadyToClaim(sprint: SkillSprint): Boolean =
+    sprint.milestoneTasks.isNotEmpty() &&
+        sprint.completedMilestones == sprint.milestoneTasks.size &&
+        !sprint.isClaimed
+
 class CareerRepository(
     private val dao: CareerDao,
     private val userIdFlow: Flow<String?> = flowOf(null),
@@ -1431,13 +1444,10 @@ class CareerRepository(
     // === SKILL SPRINTS ACTIONS ===
     suspend fun toggleSprintMilestone(sprintId: String, milestoneIndex: Int) = withContext(Dispatchers.IO) {
         val sprint = dao.getSkillSprint(sprintId)
-        if (sprint != null) {
+        if (sprint != null && !sprint.isClaimed) {
             val total = sprint.milestoneTasks.size
-            val newCompleted = if (milestoneIndex < sprint.completedMilestones) {
-                max(0, milestoneIndex)
-            } else {
-                min(total, milestoneIndex + 1)
-            }
+            val newCompleted = nextSprintCompletedMilestones(sprint.completedMilestones, total, milestoneIndex)
+                ?: return@withContext
             val updated = sprint.copy(
                 completedMilestones = newCompleted,
                 currentDay = min(sprint.durationDays, max(1, newCompleted * 2))
@@ -1453,21 +1463,19 @@ class CareerRepository(
         }
     }
 
-    suspend fun claimSprintReward(sprintId: String) = withContext(Dispatchers.IO) {
-        val sprint = dao.getSkillSprint(sprintId)
-        if (sprint != null) {
-            val updated = sprint.copy(isClaimed = true, completedMilestones = sprint.milestoneTasks.size)
-            dao.updateSkillSprint(updated)
-            dao.insertAnalyticsEvent(
-                AnalyticsEvent(
-                    userId = currentUid(),
-                    eventName = "Sprint Badge Awarded",
-                    detail = "Claimed ${sprint.badgeName} (+${sprint.rewardXp} XP)"
-                )
+    suspend fun claimSprintReward(sprintId: String): Boolean = withContext(Dispatchers.IO) {
+        val sprint = dao.getSkillSprint(sprintId) ?: return@withContext false
+        if (!isSprintReadyToClaim(sprint)) return@withContext false
+        dao.updateSkillSprint(sprint.copy(isClaimed = true))
+        dao.insertAnalyticsEvent(
+            AnalyticsEvent(
+                userId = currentUid(),
+                eventName = "Sprint Completion Self-Reported",
+                detail = "Self-reported completion of ${sprint.sprintTitle}; no external proof was verified."
             )
-        }
+        )
+        true
     }
-
     suspend fun updateOpportunityStatus(opportunityId: String, newStatus: String) = withContext(Dispatchers.IO) {
         dao.updateOpportunityStatus(opportunityId, newStatus)
         val opp = dao.getOpportunityById(opportunityId)

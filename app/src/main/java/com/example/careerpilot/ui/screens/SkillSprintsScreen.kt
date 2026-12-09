@@ -60,12 +60,23 @@ fun SkillSprintsScreen(
         }
 
         // Active Sprints List
-        items(sprints) { sprint ->
-            SprintCard(
-                sprint = sprint,
-                onToggleMilestone = { idx -> viewModel.toggleSprintMilestone(sprint.id, idx) },
-                onClaim = { viewModel.claimSprintReward(sprint.id) }
-            )
+        if (sprints.isEmpty()) {
+            item {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("No skill sprint templates available", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text("No sprint progress is recorded yet. New sprint templates will appear here when they are added.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        } else {
+            items(sprints) { sprint ->
+                SprintCard(
+                    sprint = sprint,
+                    onToggleMilestone = { idx -> viewModel.toggleSprintMilestone(sprint.id, idx) },
+                    onClaim = { viewModel.claimSprintReward(sprint.id) }
+                )
+            }
         }
     }
 }
@@ -101,7 +112,7 @@ private fun SprintCard(
             }
 
             StatusBadge(
-                text = "+${sprint.rewardXp} XP",
+                text = "PRACTICE",
                 color = AccentPurple
             )
         }

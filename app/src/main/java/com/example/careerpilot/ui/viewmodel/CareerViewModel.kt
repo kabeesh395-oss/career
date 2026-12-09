@@ -908,8 +908,12 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun claimSprintReward(sprintId: String) {
         viewModelScope.launch {
-            repository.claimSprintReward(sprintId)
-            _userMessage.value = "GitHub milestone proof submitted & verified! Credential badge awarded."
+            val claimed = repository.claimSprintReward(sprintId)
+            _userMessage.value = if (claimed) {
+                "Sprint completion recorded as self-reported; no external proof was verified."
+            } else {
+                "Complete every sprint milestone before marking the sprint complete."
+            }
         }
     }
 

@@ -197,10 +197,10 @@ object BenchmarkCatalog {
                 "Implement Murmur3 Consistent Hash Ring with virtual nodes",
                 "Build gRPC inter-node sync service with proto definitions",
                 "Add Raft consensus leader election simulation",
-                "Publish verified GitHub repo proof and load test benchmark"
+                "Publish your repository and document your own load-test results"
             ),
             completedMilestones = 0,
-            badgeName = "Distributed Systems Architect Certification",
+            badgeName = "Distributed Systems Practice Badge",
             rewardXp = 500,
             isClaimed = false
         ),
@@ -218,7 +218,7 @@ object BenchmarkCatalog {
                 "Push complete open-source Compose component library to GitHub"
             ),
             completedMilestones = 0,
-            badgeName = "Jetpack Compose Architecture Specialization",
+            badgeName = "Jetpack Compose Practice Badge",
             rewardXp = 450,
             isClaimed = false
         )
