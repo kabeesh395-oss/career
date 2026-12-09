@@ -45,6 +45,7 @@ internal object ApiKeyCipher {
         return String(cipher.doFinal(encrypted), StandardCharsets.UTF_8)
     }
 
+    @Synchronized
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
