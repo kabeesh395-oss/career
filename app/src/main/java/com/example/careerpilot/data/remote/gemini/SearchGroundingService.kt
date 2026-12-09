@@ -77,24 +77,16 @@ object SearchGroundingService {
             val text = candidate?.content?.parts?.joinToString("\n") { it.text ?: "" } ?: "No response generated."
             val metadata = candidate?.groundingMetadata
 
-            val searchQueries = metadata?.webSearchQueries ?: listOf("Google Search Grounding")
+            val searchQueries = metadata?.webSearchQueries.orEmpty()
             val sources = metadata?.groundingChunks?.mapNotNull { chunk ->
                 val web = chunk.web
-                if (web?.uri != null) {
-                    GroundedSource(
-                        title = web.title ?: web.uri,
-                        url = web.uri
-                    )
+                val uri = web?.uri
+                if (uri != null && uri.startsWith("https://", ignoreCase = true)) {
+                    GroundedSource(title = web.title ?: uri, url = uri)
                 } else null
             }?.distinctBy { it.url } ?: emptyList()
 
-            SearchGroundedResult(
-                query = prompt,
-                summary = text,
-                searchQueriesTriggered = searchQueries,
-                sources = sources,
-                isLiveSearch = true
-            )
+            buildGroundedResult(prompt, text, searchQueries, sources)
         } catch (e: Exception) {
             val fallback = getOfflineSearchGroundingFallback(prompt)
             fallback.copy(
@@ -120,6 +112,33 @@ object SearchGroundingService {
     suspend fun fetchTrendingTechSkills(): SearchGroundedResult {
         val prompt = "What are the highest demand programming languages, frameworks, AI engineering tools, distributed systems technologies, and cloud architectures in tech hiring for 2025/2026? Include which skills yield highest salary premiums."
         return queryMarketIntelligence(prompt)
+    }
+
+    internal fun buildGroundedResult(
+        prompt: String,
+        responseText: String,
+        searchQueries: List<String>,
+        sources: List<GroundedSource>
+    ): SearchGroundedResult {
+        val verifiedQueries = searchQueries.map(String::trim).filter(String::isNotEmpty).distinct()
+        val verifiedSources = sources.filter { it.url.startsWith("https://", ignoreCase = true) }
+            .distinctBy { it.url }
+        if (verifiedQueries.isEmpty() || verifiedSources.isEmpty()) {
+            return SearchGroundedResult(
+                query = prompt,
+                summary = "Gemini returned a response without verifiable Google Search grounding metadata and HTTPS source links. No current market research is shown. Retry the search to obtain cited evidence.",
+                searchQueriesTriggered = emptyList(),
+                sources = emptyList(),
+                isLiveSearch = false
+            )
+        }
+        return SearchGroundedResult(
+            query = prompt,
+            summary = responseText,
+            searchQueriesTriggered = verifiedQueries,
+            sources = verifiedSources,
+            isLiveSearch = true
+        )
     }
 
     private fun getOfflineSearchGroundingFallback(prompt: String): SearchGroundedResult {
