@@ -146,6 +146,13 @@ try {
   assert.equal(selfReportedSkill?.verified, 0);
   assert.equal(selfReportedSkill?.source, 'self_reported');
 
+  const supportedRolesResponse = await request('/api/career/supported-roles', {
+    headers: authHeaders
+  });
+  assert.equal(supportedRolesResponse.status, 200);
+  const supportedRolesBody = await supportedRolesResponse.json() as { roles: string[] };
+  assert.ok(supportedRolesBody.roles.includes('AI / Machine Learning Engineer'));
+
   const onboarding = await request('/api/profile/onboarding', {
     method: 'POST',
     headers: authHeaders,

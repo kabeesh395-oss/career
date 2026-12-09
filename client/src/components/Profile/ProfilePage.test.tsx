@@ -10,7 +10,7 @@ vi.mock('../../context/AuthContext', () => ({
       headline: 'Current headline', bio: 'Existing professional summary.',
       location: 'Coimbatore, India', education: 'B.Tech AIML',
       experience_years: 0, target_role: 'Junior AI Engineer',
-      target_industry: 'AI', target_salary: ''
+      target_industry: 'AI', target_salary: '₹8–10 LPA'
     },
     refreshProfile: vi.fn(),
     logout: vi.fn()
@@ -33,7 +33,7 @@ describe('Profile editing journey', () => {
     render(<ProfilePage />);
     fireEvent.click(screen.getByRole('button', { name: /AI \/ Machine Learning Engineer/ }));
     expect((screen.getByPlaceholderText('e.g. Full Stack Engineer | React & Node.js') as HTMLInputElement).value)
-      .toBe('Applied AI & ML Systems Engineer');
+      .toBe('Aspiring AI / Machine Learning Engineer');
 
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => {
@@ -42,7 +42,8 @@ describe('Profile editing journey', () => {
 
     const options = vi.mocked(apiClient.api).mock.calls.find(([endpoint]) => endpoint === '/profile')?.[1] as any;
     const saved = JSON.parse(options.body);
-    expect(saved.headline).toBe('Applied AI & ML Systems Engineer');
+    expect(saved.headline).toBe('Aspiring AI / Machine Learning Engineer');
+    expect(saved.target_salary).toBe('₹8–10 LPA');
     expect(saved.target_role).toBe('AI / Machine Learning Engineer');
     expect(saved.bio).toBe('Existing professional summary.');
     expect(saved.location).toBe('Coimbatore, India');

@@ -9,6 +9,11 @@ import { AnalyticsService } from '../services/analytics.service.js';
 const router = Router();
 router.use(authenticate);
 
+// GET /api/career/supported-roles
+router.get('/supported-roles', (_req: AuthenticatedRequest, res: Response) => {
+  return res.json({ roles: AIService.getSupportedRoles() });
+});
+
 // GET /api/career/skills-catalog
 router.get('/skills-catalog', (req: AuthenticatedRequest, res: Response, next) => {
   try {

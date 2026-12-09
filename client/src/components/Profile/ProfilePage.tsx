@@ -85,37 +85,33 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
       case 'Full Stack Engineer':
         setForm(prev => ({
           ...prev,
-          headline: 'Full Stack Engineer | React & Node.js',
+          headline: 'Aspiring Full Stack Developer | React & Node.js',
           target_role: 'Full Stack Engineer',
           target_industry: 'Fintech & Cloud Platforms',
-          target_salary: '$140,000 - $180,000',
         }));
         break;
       case 'Android Mobile Engineer':
         setForm(prev => ({
           ...prev,
-          headline: 'Android Engineer | Jetpack Compose & Kotlin',
+          headline: 'Aspiring Android Developer | Jetpack Compose & Kotlin',
           target_role: 'Android Mobile Engineer',
           target_industry: 'Consumer Apps & Mobile FinTech',
-          target_salary: '$145,000 - $185,000',
         }));
         break;
       case 'AI / Machine Learning Engineer':
         setForm(prev => ({
           ...prev,
-          headline: 'Applied AI & ML Systems Engineer',
+          headline: 'Aspiring AI / Machine Learning Engineer',
           target_role: 'AI / Machine Learning Engineer',
           target_industry: 'Enterprise AI & Autonomous Systems',
-          target_salary: '$160,000 - $210,000',
         }));
         break;
       case 'DevOps / Cloud Architect':
         setForm(prev => ({
           ...prev,
-          headline: 'Cloud Infrastructure & DevOps Architect',
+          headline: 'Aspiring Cloud & DevOps Engineer',
           target_role: 'DevOps / Cloud Architect',
           target_industry: 'Cloud Infrastructure & Security',
-          target_salary: '$150,000 - $195,000',
         }));
         break;
     }
@@ -244,7 +240,7 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
                 ⚡ Career Target Presets
               </h2>
               <p style={{ fontSize: 12.5, color: '#94a3b8', margin: 0 }}>
-                Updates only Headline, Target Role, Target Industry, and Target Salary in the form below without erasing your bio, location, education, or experience.
+                Updates only your headline, target role, and target industry. Your salary expectation and existing profile details are left unchanged.
               </p>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10 }}>

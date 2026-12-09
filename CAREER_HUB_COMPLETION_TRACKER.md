@@ -164,3 +164,11 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-09 resume and job-description journey coverage
 - Removed a duplicated profile-resume export test from the client suite and added an end-to-end component regression for selecting the JD view, submitting a real job-description string with the selected uploaded resume, and displaying the clearly labeled heuristic result with its limitations.
 - The test asserts the exact owner-selected resume ID and request payload. It is added but not CI-verified.
+
+
+## 2026-12-09 first-run onboarding journey
+- The backend already exposed an onboarding POST endpoint, but the React client never called it and new users could enter the dashboard without a guided setup. Added an authenticated supported-role catalog endpoint and made targetRole mandatory for onboarding so the server cannot silently choose Full Stack Engineer.
+- Added a first-run onboarding page that loads supported roles and canonical skills, captures an explicit target role and actual experience years (zero is valid), optionally selects up to 12 skills, and discloses that selected skills are self-reported at level 3/5. It persists through `POST /profile/onboarding`, refreshes the authenticated profile, and only then completes the flow.
+- Incomplete users are shown the setup on sign-in. They can defer without falsely completing onboarding; the dashboard then exposes a resume-setup action. The dismissed state resets when the authenticated user changes.
+- Role presets now use aspiring/target-role language and no longer inject US salary ranges into a user's profile; existing salary expectations are preserved. Added frontend and backend regressions for the onboarding journey, deferred/reopened flow, supported roles, required role, zero experience and completion persistence.
+- Implementation and tests are committed; exact-head CI is pending.

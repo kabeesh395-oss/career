@@ -46,7 +46,7 @@ const WorkExperienceSchema = z.object({
 });
 
 const OnboardingSchema = z.object({
-  targetRole: z.string().trim().min(2).max(120).optional(),
+  targetRole: z.string().trim().min(2).max(120),
   experienceYears: z.number().min(0).max(50).default(0),
   selectedSkillIds: z.array(z.string().trim().min(1).max(128)).max(100).default([])
 });

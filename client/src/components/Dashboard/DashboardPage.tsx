@@ -79,10 +79,11 @@ interface Analytics {
 
 interface Props {
   onNavigate: (page: string) => void;
+  onStartOnboarding?: () => void;
   initialTab?: 'overview' | 'analytics';
 }
 
-export default function DashboardPage({ onNavigate, initialTab = 'overview' }: Props) {
+export default function DashboardPage({ onNavigate, onStartOnboarding, initialTab = 'overview' }: Props) {
   const { user, profile } = useAuth();
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [nextAction, setNextAction] = useState<NextAction | null>(null);
@@ -166,6 +167,9 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
   const nextPendingTask = roadmapData?.items?.find(i => i.status !== 'completed');
 
   const targetRoleName = profile?.target_role || analytics?.targetRole || 'Not set';
+  const onboardingIncomplete = profile
+    ? Number(profile.onboarding_completed) !== 1
+    : analytics?.onboardingCompleted === false;
   const hasResumeAnalysis = Boolean(analytics?.resume && analytics.resume.hasData !== false);
 
   return (
@@ -175,6 +179,18 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
         <div role="status" className="glass-card" style={{ padding: 14, color: '#fbbf24' }}>
           {partialLoadError} <button type="button" className="btn-secondary" onClick={() => window.location.reload()} style={{ marginLeft: 8 }}>Retry dashboard</button>
         </div>
+      )}
+
+      {onboardingIncomplete && (
+        <section role="status" className="glass-card" style={{ padding: 18, border: '1px solid rgba(59,130,246,0.35)' }}>
+          <h2 style={{ color: '#f8fafc', fontSize: 16, fontWeight: 700, margin: '0 0 6px' }}>Complete your career setup</h2>
+          <p style={{ color: '#94a3b8', fontSize: 13, lineHeight: 1.5, margin: '0 0 12px' }}>
+            Choose a target role, record your real experience (zero is valid), and optionally select self-reported skills. Your readiness analysis stays uncalibrated until you save this setup.
+          </p>
+          <button type="button" className="btn-primary" onClick={() => onStartOnboarding ? onStartOnboarding() : onNavigate('profile')}>
+            Complete profile setup
+          </button>
+        </section>
       )}
 
       {/* Premium Hero Welcome Banner with PatternWaves */}
