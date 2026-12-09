@@ -8,9 +8,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## Mission state
 
-- PR #11 is open and unmerged; PR #12 is open and unmerged. `main` has not been modified.
-- Last verified full quality gate: #131, all six jobs passed. The latest branch commit after #131 adds AssessmentPage UI coverage; Quality Gate #132 failed the client build because the new AssessmentPage test declared an unused callback parameter; the parameter was removed and #133 reruns. A ProfilePage preset/persistence UI regression is included in #133. RoadmapPage and EdgeAiPage UI regressions are in #134/#135. Android resume PDF/DOCX export and unit tests are added for #136. RoadmapPage UI coverage for persisted load, detail expansion, task completion and regeneration is added for #134. EdgeAiPage UI coverage for provider status and measured API roundtrip diagnostics is added for #135.
-- Vercel status checks return a build-rate-limit upgrade prompt. No production deployment or preview runtime verification is claimed; no paid plan change is authorized.
+- PR #11 is open and unmerged at `5d326b1b6660b65333a1e7c15e4862f3dff8cffc`; PR #12 is open and unmerged. `main` has not been modified.
+- Last fully verified full quality gate: #131, all six jobs passed. Subsequent runs #137–#145 passed Android Gradle tests on several successive commits; recent backend and secret-scanner jobs also passed. Current exact-head run #148 has secret scanner and backend verification passed; Android and client jobs were still running at last check. No complete green gate is claimed for the latest head.
+- Vercel status checks for the current branch return a build-rate-limit upgrade prompt. No production deployment or preview runtime verification is claimed; no paid plan change is authorized.
 - No live Gemini request or physical Android device verification is claimed.
 
 ## Execution rules
@@ -32,7 +32,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Quality Gates #114 and #127 passed analytics provenance and dashboard UI regression tests.
 
 ### Browser authentication and CSP
-- Browser signup/login issue HttpOnly `cp_session` and CSRF cookies. Browser-origin responses omit the bearer JWT from JSON. Native WebView login now mirrors native signup: requests with Origin and `X-Client-Platform: native` receive a bearer token; regression test covers successful `/auth/me` session restoration.
+- Browser signup/login issue HttpOnly `cp_session` and CSRF cookies. Browser-origin responses omit the bearer JWT from JSON. Native WebView login now returns a bearer token when Origin and `X-Client-Platform: native` are present; the HTTP regression verifies `/auth/me` session restoration. Backend job passed in #143; exact-head CI pending. Native WebView login now mirrors native signup: requests with Origin and `X-Client-Platform: native` receive a bearer token; regression test covers successful `/auth/me` session restoration.
 - Cookie-authenticated state-changing requests require constant-time CSRF validation. CSRF response header is exposed for cross-origin clients and cached in sessionStorage by the web client.
 - Native Capacitor clients send `X-Client-Platform: native` and retain bearer token responses/storage even when a WebView sends Origin.
 - Logout revokes token version and clears cookies; offline browser logout intent is retried on session restoration.
@@ -72,11 +72,11 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## Remaining work
 
-1. Verify Quality Gate #132 and fix any failures.
-2. Complete frontend critical journeys for onboarding/profile, roadmap/Next Best Action, JD matching, navigation and responsive/accessibility behavior.
+1. Verify exact-head Quality Gate #148 and subsequent runs; fix any failures.
+2. Complete remaining frontend critical journeys for onboarding/profile, JD matching, navigation, sprint planning, and responsive/accessibility behavior.
 3. Complete route-by-route mobile/tablet/desktop, keyboard, screen-reader and broken-link audit.
 4. Verify native PDF/DOCX file-save behavior on a physical Android device; unit/CI coverage alone is not device verification.
-5. Verify live Gemini connectivity only if a configured credential exists, without reading or exposing the secret.
+5. Use the authenticated `/edge-ai/verify` action against a live deployment when available; it reports reachability without exposing the credential. Real connectivity is currently unverified.
 6. Verify cross-origin HTTPS cookie/CORS behavior on an actual deployment when Vercel build quota permits.
 7. Verify production deployment and physical Android behavior only when access is available.
 8. Obtain explicit merge approval for PR #11 and PR #12. Neither is merged.
