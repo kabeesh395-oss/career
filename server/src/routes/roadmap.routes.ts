@@ -72,10 +72,8 @@ router.post('/generate', async (req: AuthenticatedRequest, res: Response, next) 
     let totalTasks = 0;
 
     const createRoadmapTx = db.transaction(() => {
-      // Archive or remove old roadmaps for user (child items first for foreign key integrity)
-      db.prepare('DELETE FROM roadmap_items WHERE user_id = ?').run(userId);
-      db.prepare('DELETE FROM roadmaps WHERE user_id = ?').run(userId);
-
+      // Preserve prior roadmaps and their tasks as user history. The latest
+      // roadmap remains the active one through the GET /roadmap ordering.
       const taskCount = generated.phases.reduce((sum, phase) => sum + phase.items.length, 0);
 
       // Insert parent roadmap record BEFORE child items

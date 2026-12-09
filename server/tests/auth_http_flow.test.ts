@@ -88,6 +88,34 @@ try {
   const evidenceCountAfterValid = (database.prepare('SELECT COUNT(*) as count FROM career_evidence WHERE user_id = ?').get(signupBody.user.id) as { count: number }).count;
   assert.equal(evidenceCountAfterValid, evidenceCountBeforeInvalid + 1, 'valid assessment should persist exactly one evidence record');
 
+  // Regenerating a roadmap must preserve previous roadmap history and tasks.
+  const previousGeminiKey = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  const firstRoadmapResponse = await request('/api/roadmap/generate', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ targetRole: 'Full Stack Engineer' })
+  });
+  assert.equal(firstRoadmapResponse.status, 201);
+  const firstRoadmapBody = await firstRoadmapResponse.json() as { roadmap: { id: string }; items: Array<{ id: string }> };
+  assert.ok(firstRoadmapBody.items.length > 0);
+  const firstRoadmapItemId = firstRoadmapBody.items[0].id;
+
+  const secondRoadmapResponse = await request('/api/roadmap/generate', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ targetRole: 'Full Stack Engineer' })
+  });
+  assert.equal(secondRoadmapResponse.status, 201);
+  const secondRoadmapBody = await secondRoadmapResponse.json() as { roadmap: { id: string }; items: Array<{ id: string }> };
+  assert.notEqual(secondRoadmapBody.roadmap.id, firstRoadmapBody.roadmap.id);
+  assert.ok(database.prepare('SELECT id FROM roadmaps WHERE id = ? AND user_id = ?').get(firstRoadmapBody.roadmap.id, signupBody.user.id));
+  assert.ok(database.prepare('SELECT id FROM roadmap_items WHERE id = ? AND user_id = ?').get(firstRoadmapItemId, signupBody.user.id));
+  const roadmapCount = (database.prepare('SELECT COUNT(*) as count FROM roadmaps WHERE user_id = ?').get(signupBody.user.id) as { count: number }).count;
+  assert.equal(roadmapCount, 2, 'both generated roadmaps must remain in user history');
+  if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+  else process.env.GEMINI_API_KEY = previousGeminiKey;
+
   database.prepare(`
     INSERT INTO resumes (
       id, user_id, original_filename, stored_filename, file_size, mime_type,
