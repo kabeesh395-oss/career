@@ -26,17 +26,21 @@ async function runPhase3BackendTests() {
   assert.equal(shortAnswer.modelUsed, 'careerpilot-deterministic-nlp-v1', 'a short-answer early return must not claim Gemini evaluated it');
 
   const originalFetch = globalThis.fetch;
+  let geminiResponse = { readinessScore: 50, skillGaps: [] as Array<Record<string, unknown>> };
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const requestUrl = String(input);
     assert.equal(requestUrl.includes(testGeminiKey), false, 'Gemini key must not be placed in the request URL');
     assert.equal(new Headers(init?.headers).get('x-goog-api-key'), testGeminiKey, 'Gemini key must be sent in the API-key header');
     return new Response(JSON.stringify({
-      candidates: [{ content: { parts: [{ text: JSON.stringify({ readinessScore: 50, skillGaps: [] }) }] } }]
+      candidates: [{ content: { parts: [{ text: JSON.stringify(geminiResponse) }] } }]
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }) as typeof fetch;
   try {
     const geminiResult = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
     assert.equal(geminiResult.modelUsed, AIService.getModelName(), 'configured Gemini response should be attributed to the configured model');
+    geminiResponse = { readinessScore: 90, skillGaps: [{ skillName: 'Python' }] };
+    const malformedGeminiResult = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
+    assert.equal(malformedGeminiResult.modelUsed, 'careerpilot-deterministic-engine-v1', 'malformed Gemini data must be rejected in favour of the deterministic fallback');
   } finally {
     globalThis.fetch = originalFetch;
     if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;

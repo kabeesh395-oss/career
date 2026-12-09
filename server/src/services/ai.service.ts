@@ -119,6 +119,35 @@ const ROLE_SKILL_REQUIREMENTS: Record<string, Array<{ skill: string; category: s
   ]
 };
 
+function isValidGeminiReadinessResult(value: unknown): value is {
+  readinessScore: number;
+  skillGaps: Array<{
+    skillName: string;
+    category: string;
+    requiredLevel: number;
+    currentLevel: number;
+    gapScore: number;
+    priority: 'high' | 'medium' | 'low';
+    recommendation: string;
+  }>;
+} {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Record<string, unknown>;
+  if (typeof candidate.readinessScore !== 'number' || !Number.isFinite(candidate.readinessScore)) return false;
+  if (!Array.isArray(candidate.skillGaps) || candidate.skillGaps.length > 50) return false;
+  return candidate.skillGaps.every((gap: unknown) => {
+    if (!gap || typeof gap !== 'object') return false;
+    const item = gap as Record<string, unknown>;
+    return typeof item.skillName === 'string' && item.skillName.trim().length > 0
+      && typeof item.category === 'string' && item.category.trim().length > 0
+      && typeof item.requiredLevel === 'number' && Number.isFinite(item.requiredLevel) && item.requiredLevel >= 0 && item.requiredLevel <= 5
+      && typeof item.currentLevel === 'number' && Number.isFinite(item.currentLevel) && item.currentLevel >= 0 && item.currentLevel <= 5
+      && typeof item.gapScore === 'number' && Number.isFinite(item.gapScore) && item.gapScore >= 0 && item.gapScore <= 5
+      && (item.priority === 'high' || item.priority === 'medium' || item.priority === 'low')
+      && typeof item.recommendation === 'string' && item.recommendation.trim().length > 0;
+  });
+}
+
 export class AIService {
   public static normalizeExperienceYears(value: unknown): number {
     const years = Number(value);
@@ -191,11 +220,13 @@ export class AIService {
         const rawJson = await this.callGemini(prompt, "You are an expert tech career advisor. Provide strict JSON analysis.");
         if (rawJson) {
           const parsed = JSON.parse(rawJson);
-          if (typeof parsed.readinessScore === 'number' && Array.isArray(parsed.skillGaps)) {
+          if (isValidGeminiReadinessResult(parsed)) {
             return {
               readinessScore: Math.min(100, Math.max(0, parsed.readinessScore)),
               marketDemandRating: 'Not assessed',
-              roleRequirementsSummary: parsed.roleRequirementsSummary || `AI assessment calibrated for ${targetRole}.`,
+              roleRequirementsSummary: typeof parsed.roleRequirementsSummary === 'string' && parsed.roleRequirementsSummary.trim()
+                ? parsed.roleRequirementsSummary
+                : `AI assessment calibrated for ${targetRole}.`,
               skillGaps: parsed.skillGaps,
               modelUsed: this.getModelName()
             };
