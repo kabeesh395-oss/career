@@ -284,3 +284,8 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## 2026-12-09 practice-indicator word-count regression
 - During source review, caught an escaping error in the new whitespace-splitting expression that would have counted the literal sequence rather than normal word boundaries. Corrected the regex and added an assertion that the two-word sample is reported as two words.
 - This fix is included before the next exact-head CI run; no test is marked passed until Actions reports a completed successful job.
+
+
+## 2026-12-09 resume and job-description journey coverage
+- Removed a duplicated profile-resume export test from the client suite and added an end-to-end component regression for selecting the JD view, submitting a real job-description string with the selected uploaded resume, and displaying the clearly labeled heuristic result with its limitations.
+- The test asserts the exact owner-selected resume ID and request payload. It is added but not CI-verified.

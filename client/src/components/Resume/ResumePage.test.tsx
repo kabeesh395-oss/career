@@ -85,6 +85,43 @@ describe('Resume export journey', () => {
     expect(printWindow.print).toHaveBeenCalled();
   });
 
+  it('compares an uploaded resume with a real pasted job description and labels the result as heuristic', async () => {
+    vi.mocked(apiClient.api).mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/resume') return { resumes: [resume], latestAnalysis: null };
+      if (endpoint === '/resume/builder') return { resumeText: 'Saved Profile Candidate' };
+      if (endpoint === '/resume/analyze-jd') return {
+        analysis: {
+          jobRoleDetected: 'Junior Backend Developer',
+          experienceRequirement: 'Entry level',
+          overallMatchPercent: 60,
+          technicalSkillsRequired: ['TypeScript', 'SQL'],
+          matchedSkills: [{ skill: 'TypeScript', evidenceInResume: 'Built TypeScript APIs.' }],
+          partialSkills: [],
+          missingSkills: [{ skill: 'SQL', importance: 'Required' }],
+          softSkillsRequired: []
+        }
+      };
+      return {};
+    });
+
+    render(<ResumePage initialTab="job_description" />);
+    fireEvent.change(await screen.findByPlaceholderText(/Paste the job posting requirements/), {
+      target: { value: 'Junior backend developer. TypeScript, SQL, REST APIs, tests and debugging.' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Resume vs Job Description' }));
+
+    expect(await screen.findByText('60%')).toBeTruthy();
+    expect(screen.getByText('Overall Skill Match (heuristic)')).toBeTruthy();
+    expect(screen.getByText(/do not verify proficiency or predict an employer ATS ranking/)).toBeTruthy();
+    expect(apiClient.api).toHaveBeenCalledWith('/resume/analyze-jd', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({
+        jobDescription: 'Junior backend developer. TypeScript, SQL, REST APIs, tests and debugging.',
+        resumeId: resume.id
+      })
+    }));
+  });
+
   it('saves structured work experience and refreshes the profile resume draft', async () => {
     const entries: any[] = [];
     vi.mocked(apiClient.api).mockImplementation(async (endpoint: string, options?: any) => {
