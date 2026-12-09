@@ -24,7 +24,7 @@ export default function AnalyticsPage() {
   }, []);
 
   if (loading) {
-    return <div style={{ color: '#94a3b8', padding: 40 }}>Loading verified user activity analytics…</div>;
+    return <div style={{ color: '#94a3b8', padding: 40 }}>Loading saved career analytics…</div>;
   }
 
   const hasAnyData = analytics?.hasSufficientData;

@@ -618,7 +618,7 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
           <h3 style={{ fontSize: 15, fontWeight: 700, color: '#e2e8f0', margin: 0 }}>Recent Career Activity</h3>
         </div>
         {(!analytics?.recentActivity || analytics.recentActivity.length === 0) ? (
-          <p style={{ color: '#64748b', fontSize: 13, margin: 0 }}>No recent career activity recorded yet.</p>
+          <p style={{ color: '#64748b', fontSize: 13, margin: 0 }}>{!analytics ? 'Activity data unavailable.' : 'No recent career activity recorded yet.'}</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {analytics.recentActivity.slice(0, 6).map((evt, i) => (

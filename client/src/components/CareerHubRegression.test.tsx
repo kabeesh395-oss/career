@@ -178,6 +178,7 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
     expect(screen.getByText('Analytics unavailable')).toBeDefined();
     expect(screen.getByText('Calibrating')).toBeDefined();
     expect(screen.getByText('Recent Career Activity')).toBeDefined();
+    expect(screen.getByText('Activity data unavailable.')).toBeDefined();
   });
   it('shows a recoverable unavailable state when every dashboard API request fails', async () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
