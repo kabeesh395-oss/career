@@ -59,7 +59,7 @@ router.get('/:id/export', (req: AuthenticatedRequest, res: Response, next) => {
     }
 
     const document = createResumeDocx(resume.extracted_text);
-    const baseName = resume.original_filename.replace(/\\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 60) || 'career-hub-resume';
+    const baseName = resume.original_filename.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 60) || 'career-hub-resume';
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     res.setHeader('Content-Disposition', `attachment; filename="${baseName}.docx"`);
     res.setHeader('Content-Length', document.length);
