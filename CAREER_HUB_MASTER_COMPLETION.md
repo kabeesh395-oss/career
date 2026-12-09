@@ -113,3 +113,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Quality Gate #154 (`48336799507`) compiled Android successfully after the missing `JSONArray` import was added, then failed one test: `ComprehensiveAppTestSuite.test5_FunctionalityTest_EnginesAndFeatures` still expected three invented X-Y-Z variants (METRIC_MAX, ARCHITECTURE_FOCUSED, SCALE_AND_QUALITY).
 - Updated that legacy test to assert one `FACT_PRESERVING` rewrite, source facts retained, zero impact score and no fabricated metrics. Dedicated `ResumeBulletRewriterTest` already covers no-metric, preserved-metric and blank-input cases.
 - Commit: `485de4dc0ea789b5b4de2c25246440bcfd788f2a`. Exact-head CI is pending; the changed test is not yet verified.
+
+
+## 2026-12-09 Gemini connectivity contract coverage
+- Added a mocked connectivity contract to `server/tests/runtime_qa_pass.test.ts` (executed by `npm run test:qa`). It verifies no request is made without a configured key, configured probe sends the fake key only in `x-goog-api-key` (never URL or response), valid JSON status is accepted, and malformed output is not marked reachable.
+- No live Google request was made and no production key was read. This verifies request construction and response validation only; actual deployment connectivity still requires a configured server key and live backend.
+- Commit: `b103b3ff08dc1fdbf5ddf2bb85c249a52de794f2`. CI pending.

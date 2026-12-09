@@ -31,7 +31,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 | Work-history CRUD | Backend + UI verified in #131 | Migration 005, owner-scoped add/edit/delete, YYYY-MM validation, current-role/end-date rules, profile/builder persistence and UI add journey passed. Entries are user-reported, not independently verified. |
 | Resume DOCX/PDF export | Backend + UI verified in #131 | Valid OpenXML DOCX; browser print-to-PDF preserves Unicode via native print dialog. Uploaded and profile-driven resume paths are owner-scoped and tested. PDF is browser print flow, not a server-generated PDF binary. |
 | Android resume export | Implemented; prior Android CI passed #137–#139; latest branch gate pending | Added Resume Builder tab with native PdfDocument PDF and OpenXML DOCX via Storage Access Framework; exporter and source-provenance unit tests added. Physical device save flow remains unverified. |
-| Gemini request reliability | Authenticated server-side live-probe endpoint/UI added; Android BuildConfig key path removed; user key masked and AES-GCM encrypted with Android Keystore. Exact-head CI #148 pending; real deployment connectivity and device encryption test remain unverified | gemini-2.5-flash default; placeholder key rejection; bounded 429/5xx retries; key in x-goog-api-key header; schema validation and deterministic fallback. Live Google connectivity not verified. |
+| Gemini request reliability | Probe contract regression added; exact-head CI pending; real provider connectivity unverified | gemini-2.5-flash default; placeholder key rejection; bounded 429/5xx retries; key in x-goog-api-key header; schema validation and deterministic fallback. Live Google connectivity not verified. `test:qa` now mocks unconfigured, valid and malformed probe responses and asserts the key is sent only in the header, not URL/result; run on latest head pending. |
 | Opportunity catalog | Disclosure verified | Static match scores and unverified ROI claims removed; dates/fees/prizes/eligibility disclosed as not live-verified. |
 | Dependencies and backend reliability | Verified in #131 | Zod 4.6.7, Multer 2.5.0, dependency audit/lockfile remediation and backend test suites passed. |
 | Responsive UI, accessibility and navigation | Pending audit | Route-by-route mobile/tablet/desktop, keyboard, screen-reader and broken-link testing remains. |
@@ -40,7 +40,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 ## Latest CI evidence
 
-- Current PR #11 head: `485de4dc0ea789b5b4de2c25246440bcfd788f2a`. A new exact-head gate is expected after the Android test expectation correction; no passing result is claimed yet.
+- Current PR #11 head after Gemini probe contract tests: `b103b3ff08dc1fdbf5ddf2bb85c249a52de794f2`. Exact-head CI is pending; no passing result is claimed yet.
 - Quality Gate #155 (`48337418587`) ran on prior head `ab4801fbb0a3899b0cf0fd0fde03665ae2a4b459`; secret scanning passed while Android, client, backend and repository jobs were still running at last check. The earlier gate #153 Android compile issue was resolved by adding the missing import; a later Android test run then exposed the stale comprehensive-suite assertion described below.
 - CI recovery code commit `db4fdbf78c2199dfbd12870d37c8ff76d0eae1ed` adds the missing `JSONArray` import and fixes the duplicate dashboard-label assertion. A follow-up analytics fix `f1463584939430b091ab92a5ed715db577d3d44b` includes project-only data presence and a regression test. Exact-head GitHub Actions remains unverified; the previous exact run #153 is still running its client job. Do not report the full gate as passing.
 - Email-notified Quality Gate #152 (`48308672069`) ran on older commit `82c1e31883a92224701f92257953ed98a9dd5a4c`: secret scan, backend and repository inspection passed; Android and client tests failed.
@@ -63,7 +63,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 1. Re-fetch PR #11/#12, current branch head, `main` head and CI runs.
 2. Read this file and `CAREER_HUB_MASTER_COMPLETION.md`.
-3. Run the complete gate on exact head `485de4d`; verify Android import, dashboard assertion, project-only analytics and the updated fact-preserving rewrite expectations. Inspect whether the Vitest worker SIGABRT recurs; do not hide it.
+3. Run the complete gate on the latest branch head; verify Android import, dashboard assertion, project-only analytics, fact-preserving rewrite expectations and Gemini probe contract tests. Inspect whether the Vitest worker SIGABRT recurs; do not hide it.
 4. Continue from the remaining critical UI/security/deployment items; do not repeat passed work.
 5. Update this tracker and master record after each meaningful implementation.
 6. Do not merge without explicit approval.
