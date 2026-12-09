@@ -151,7 +151,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px' }}>Resume & Job Match</h1>
           <p style={{ color: '#94a3b8', fontSize: 13.5, margin: 0 }}>
-            Upload a real resume for server-side text extraction, ATS scoring, and job description comparison.
+            Upload a real resume for server-side text extraction, deterministic resume-quality heuristics, and job description comparison. This is not a score from an employer's ATS.
           </p>
         </div>
 
@@ -256,7 +256,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
                   Uploading & Parsing Document…
                 </div>
                 <div style={{ fontSize: 12.5, color: '#94a3b8', lineHeight: 1.5 }}>
-                  Extracting text and running ATS evaluation on the server for{' '}
+                  Extracting text and running deterministic resume-quality analysis for{' '}
                   <strong>{lastUploadedFile?.name || 'your file'}</strong>.
                 </div>
               </div>
@@ -266,7 +266,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
                   Could Not Process Resume
                 </h3>
                 <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>
-                  Text extraction or ATS evaluation failed. Make sure the document contains selectable text (PDF, TXT, DOC, or DOCX up to 10MB).
+                  Text extraction or resume analysis failed. Make sure the document contains selectable text (PDF, TXT, DOC, or DOCX up to 10MB).
                 </p>
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
                   {lastUploadedFile && (
@@ -316,7 +316,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
                 <div>
                   <h3 style={{ fontSize: 17, fontWeight: 700, color: '#f8fafc', margin: 0 }}>
-                    ATS Evaluation Results
+                    Resume Analysis Results
                   </h3>
                   <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
                     Calibrated against: <strong>{latestAnalysis.target_role || 'Profile Target Role'}</strong>
@@ -332,6 +332,9 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
                 <ScoreCard label="Quantifiable Impact" score={latestAnalysis.impact_score} color="#10b981" />
                 <ScoreCard label="Brevity & Density" score={latestAnalysis.brevity_score} color="#8b5cf6" />
                 <ScoreCard label="Style & Structure" score={latestAnalysis.style_score} color="#f59e0b" />
+                <p style={{ color: '#94a3b8', fontSize: 12, margin: '10px 0 0' }}>
+                  These are deterministic heuristics over extracted text and the Career Hub skill catalog. They are not an employer ATS score or a hiring prediction.
+                </p>
               </div>
 
               {latestAnalysis.skills_detected?.length > 0 && (
@@ -393,7 +396,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
             </div>
           ) : (
             <div className="glass-card" style={{ padding: 24, textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>
-              No resume audited yet. Upload a PDF, DOCX, or TXT file above to run real ATS evaluation.
+              No resume analyzed yet. Upload a PDF, DOCX, or TXT file above to run the deterministic resume-quality checks.
             </div>
           )}
 
@@ -469,7 +472,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
                 Target Job Description Matcher
               </h3>
               <p style={{ color: '#94a3b8', fontSize: 13, margin: 0 }}>
-                Paste a real job posting to compare its required skills and experience against your uploaded resume.
+                Paste a real job posting to compare its required skills and experience against your uploaded resume. Matching uses exact skill-catalog overlap, not semantic ATS ranking.
               </p>
             </div>
 
