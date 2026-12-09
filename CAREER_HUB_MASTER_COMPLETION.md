@@ -107,5 +107,13 @@ Related account-deletion PR: https://github.com/kabeesh395-oss/career/pull/12
 5. Continue updating this file in the same branch and commit as work progresses.
 6. Do not declare the application complete until all definition-of-done criteria are evidenced.
 
+## Latest execution state (2026-12-09)
+- Current branch head at last commit: `a30eceda85c2fde1793e40a783684d677d537b1a` (plus pending tracker/env/native-test commit if advanced later).
+- Quality Gate #114 passed six of six jobs for the analytics provenance and learning progress changes.
+- Quality Gates #115–#122 caught TypeScript/test/integration issues and were not green. Fixes are committed; do not treat any of those failed runs as successful verification.
+- Quality Gate #123 is queued for the resume filename normalization and browser/native auth work; inspect the exact head and all job conclusions before claiming pass.
+- Browser auth now uses HttpOnly cookies with CSRF proof for web-origin requests; native clients retain bearer tokens via `X-Client-Platform: native`. Production cross-origin behavior remains unverified.
+- `server/.env.example` documents `AUTH_COOKIE_SAME_SITE=None` for cross-site HTTPS frontend/API deployments.
+
 ## Current next operation
 Wait for and inspect CI for the learning progress contract hardening commit. If it passes, continue with the next highest-risk incomplete item: dashboard analytics calculation provenance and frontend rendering. If it fails, inspect logs, fix the root cause, and rerun.

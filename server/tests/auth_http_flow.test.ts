@@ -38,6 +38,15 @@ try {
   assert.equal(signupBody.user.email, email);
   assert.ok(signupBody.token);
 
+  const nativeSignup = await request('/api/auth/signup', {
+    method: 'POST',
+    headers: { Origin: 'capacitor://localhost', 'X-Client-Platform': 'native' },
+    body: JSON.stringify({ email: `native_cookie_${Date.now()}@example.test`, password, fullName: 'Native Test User' })
+  });
+  assert.equal(nativeSignup.status, 201);
+  const nativeSignupBody = await nativeSignup.json() as { token?: string };
+  assert.ok(nativeSignupBody.token, 'native clients must retain bearer token responses even when a WebView sends Origin');
+
   const browserSignup = await request('/api/auth/signup', {
     method: 'POST',
     headers: { Origin: 'https://career-hub.example' },

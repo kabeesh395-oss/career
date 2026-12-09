@@ -20,13 +20,13 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 | Registration, login, profile retrieval and logout | P0 | Verified (API) | Signup/login/profile/protected-route/logout/session-revocation HTTP suite passed; onboarding/profile-edit UI still requires journey testing |
 | Account deletion retryability | P0 | Implemented; PR open | PR #12 includes filesystem-failure/retry regression; historical Quality Gate #65 passed. Not merged; production account-erasure test not run |
 | Authentication, JWT and tenant isolation | P0 | Verified (backend) | Algorithm/issuer/audience/expiry, token-version revocation, protected routes and cross-user isolation suites passed |
-| Skill gap analysis and learning sprints | P1 | Partially verified | Learning resources and per-user progress exist. Added strict status/percentage invariants, coherent start/completion/reset timestamps, and authenticated HTTP regressions in this execution; CI pending. No dedicated sprint-planning entity or UI journey evidence yet |\n| Skill provenance | P0 | Verified (backend and Android) | Web self-reported/onboarding skills are unverified; legacy false flags are reset by migration 004; Android high self-reported proficiency no longer sets verified=true; evidence labels shown in client UI |
-| Resume upload and analysis | P1 | Verified (heuristic limits disclosed) | File signature/type checks, private metadata handling, deterministic resume-quality analysis and JD skill-overlap tests pass; no employer ATS ranking is claimed; no-tech-requirement JDs show Not assessed rather than a fabricated baseline |
+| Skill gap analysis and learning progress | P1 | Backend contract verified | Learning resources and per-user progress exist. Status/percentage invariants and timestamp reset/restart semantics are covered by authenticated HTTP regressions; Quality Gate #114 passed. Dedicated sprint-planning entity and full UI journey remain unverified |\n| Skill provenance | P0 | Verified (backend and Android) | Web self-reported/onboarding skills are unverified; legacy false flags are reset by migration 004; Android high self-reported proficiency no longer sets verified=true; evidence labels shown in client UI |
+| Resume upload, analysis and export | P1 | DOCX + print-to-PDF implemented; current CI pending | Added owner-scoped DOCX export from persisted extracted text, private no-store content endpoint and browser print/save PDF view; DOCX parser and cross-user isolation regressions run in current CI. No profile-based work-history builder is claimed |
 | Job-description matching | P1 | Implemented; partial verification | Exact catalogue keyword overlap is labelled as an estimate, not semantic ATS matching; test end-to-end with user skills and empty-match cases |
 | Mock interviews and feedback | P1 | Verified (backend) | Five-question banks now honor junior/intermediate/advanced/expert and target role; Full Stack gets technical prompts, other roles get explicitly general role-readiness prompts; deterministic rubric is disclosed; regression tests pass |
 | Roadmap and Next Best Action | P1 | Implemented; partial verification | Backend runtime QA and persistence pass; inspect UI empty/error states and older-roadmap history browsing |
-| Dashboard and analytics | P1 | Pending verification | Verify every metric against user-scoped APIs, loading/error/empty states and no fabricated values |
-| AI/Gemini readiness workflow | P1 | Implemented; partial verification | Mocked Gemini request, API-key header, response validation and deterministic fallback tests pass. Live provider request and configured secret presence are unverified |
+| Dashboard and analytics | P1 | Evidence provenance verified (Quality Gate #114) | Readiness score mirrors the persisted nine-pillar snapshot or is null; synthetic 25-point baseline and activity-derived score removed; event stream relabeled informational; authenticated API regression checks persisted score/confidence and event counts. Full visual journey still pending |
+| AI/Gemini readiness workflow | P1 | Request reliability implemented; CI pending | Default model gemini-2.5-flash; placeholder keys rejected; transient 429/5xx retries bounded by 12-second timeout; key remains in x-goog-api-key header; mocked retry test added. Live provider call and key presence not verified |
 | AI honesty and market data | P1 | Verified | Unsupported market-demand claims now report Not assessed; short-answer early return no longer claims Gemini attribution; malformed model output falls back deterministically |
 | Zod security migration | P0 | Verified | Server migrated to Zod 4.6.7; seven route error handlers use `.issues`; backend TypeScript build and test suites pass |
 | Server dependency security | P0 | Verified | Latest npm audit: zero vulnerabilities after compatible lockfile fixes and Zod 4.6.7 migration; clean install/build/tests passed |
@@ -34,9 +34,9 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 | Multer security | P0 | Verified | Upgraded to 2.5.0; upload validation and backend suites pass |
 | Android career starter preset data integrity | P0 | Verified | Preset now changes only target role; existing profile fields, skills and projects are preserved; removes fictitious GitHub projects and fixed readiness score; profile-preservation unit test passed in Quality Gate #94 |
 | CORS, rate limits and error handling | P0 | Verified (backend suites) | Existing CORS, security, error-handler and tenant-isolation tests pass; review production policy/configuration remains |
-| Browser token storage / CSP | P0 | Pending security design | Bearer token remains in localStorage; API CSP is disabled. Requires threat-modelled migration/mitigation, not a blind cookie/CSP change |
-| Opportunity catalog provenance | P1 | Verified (disclosure) | Static match scores are no longer displayed; ROI claims are hidden; list and detail screens disclose that fees, dates, prizes, eligibility and outcomes are not live-verified |\n| Resume builder and export | P1 | Implemented; partial | Android builder edits and saves profile fields; plain-text preview/export uses only saved profile, skills and projects, excludes known legacy alexchen starter samples, and never invents employers/GPA/achievements. Work-history entry management and PDF/DOCX export remain pending |\n| Responsive UI, accessibility and navigation | P2 | Pending | Route-by-route mobile/tablet/desktop and keyboard/screen-reader audit not yet performed |
-| CI and builds | P0 | Verified | Quality Gate #110 all six jobs passed on the latest resume score display: secret scanner, backend build/tests, client build/tests, Android Gradle unit tests, repository inspection and compatible lockfile remediation |
+| Browser authentication and CSP | P0 | HttpOnly cookie + CSRF implementation committed; CI pending | Browser sessions use HttpOnly cp_session, readable CSRF cookie and X-CSRF-Token; browser-origin login/signup omit JWT from JSON; native Capacitor sends X-Client-Platform=native and retains bearer flow. Vercel CSP blocks inline/eval scripts, frames and objects. Cross-origin HTTPS preview validation remains |
+| Opportunity catalog provenance | P1 | Verified (disclosure) | Static match scores are no longer displayed; ROI claims are hidden; list and detail screens disclose that fees, dates, prizes, eligibility and outcomes are not live-verified |\n| Resume builder and export | P1 | Partial | Android builder edits/saves profile fields and exports a plain-text draft. Web uploaded-resume DOCX and browser print-to-PDF exports are implemented from stored source text. Structured work-history entry management and a profile-driven cross-platform resume builder remain incomplete |\n| Responsive UI, accessibility and navigation | P2 | Pending | Route-by-route mobile/tablet/desktop and keyboard/screen-reader audit not yet performed |
+| CI and builds | P0 | Latest checks running | Quality Gate #114 passed all six jobs for dashboard analytics/learning progress. Later Gemini/resume/browser-auth runs exposed compile/assertion issues that were corrected; current latest-head run #123 is queued/running and must pass before these changes are verified |
 | Production deployment and device verification | P0 | Blocked / not run | No production deployment or physical Android device test claimed. Requires deployment and device access/verification |
 
 ## Verified implementation record
@@ -74,6 +74,11 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 
 ## Latest verification evidence
 
+- Quality Gate #113: exact commit `26fd61f063786389f7705bcdbbef66b3e1dbeefe` passed all six jobs.
+- Quality Gate #114: commit `081880f60d97336a1d23bd86c82284af0411a2ab` passed all six jobs, including analytics provenance and learning-progress HTTP tests.
+- Quality Gates #115–#122 caught and exposed real integration issues (Gemini TypeScript narrowing, HTTP test regex, duplicate `.js` API entrypoint, DOCX filename normalization); each was fixed in subsequent commits. Those failing historical runs are not treated as current verification.
+- Quality Gate #123 targets commit `a30eceda85c2fde1793e40a783684d677d537b1a`; queued at last inspection.
+
 - Quality Gate #85: all five jobs passed on the server Zod 4 migration and route compatibility changes.
 - Quality Gate #86: backend and client jobs passed; npm audit server/client both zero; Android Gradle unit test job was still in progress at last inspection.
 - Compatible lockfile update commit: https://github.com/kabeesh395-oss/career/commit/73f8c2bc75ae6bdc06da0573c611af768dcef11d
@@ -81,12 +86,13 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 - Historical CI is not substituted for current-head checks.
 
 ## Remaining critical work
-1. Finish Android check on latest code/lockfiles and confirm latest PR head CI.
-2. Complete frontend critical-journey audit: onboarding/profile, learning sprints, resume builder, JD matching, mock interview, dashboard and navigation.
-3. Resolve localStorage bearer-token/CSP design risks with a compatible migration plan.
-4. Verify live Gemini credentials/provider call without retrieving secret values.
-5. Obtain review and explicit merge approval for PR #11 and PR #12; neither is merged.
-6. Verify production deployment and physical Android behaviour if access is provided.
+1. Verify latest-head CI #123 after the resume filename and native WebView auth fixes; debug and rerun if any job fails.
+2. Complete frontend critical-journey audit: onboarding/profile, learning sprints, resume export, JD matching, mock interview, dashboard and navigation.
+3. Verify browser cookie/CORS behavior on the actual HTTPS deployment; cookie-based auth is not production-verified until then.
+4. Verify live Gemini connectivity only if a configured credential exists; do not retrieve or reveal the key.
+5. Add structured work-history editing and profile-driven resume generation/export.
+6. Obtain review and explicit merge approval for PR #11 and PR #12; neither is merged.
+7. Verify production deployment and physical Android behaviour if access is provided.
 
 ## Safety and execution policy
 - Never modify `main` directly, force-push, merge without explicit approval, expose secrets, delete production data or enable paid services.
