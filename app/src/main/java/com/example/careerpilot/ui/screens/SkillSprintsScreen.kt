@@ -34,6 +34,10 @@ fun SkillSprintsScreen(
 ) {
     val sprints by viewModel.skillSprints.collectAsState()
     val skillGaps by viewModel.skillGaps.collectAsState()
+    val profile by viewModel.userProfile.collectAsState()
+    val activeRoleGaps = skillGaps.filter {
+        profile?.targetRole?.trim()?.equals(it.targetRole.trim(), ignoreCase = true) == true
+    }
 
     LazyColumn(
         modifier = modifier
@@ -69,10 +73,10 @@ fun SkillSprintsScreen(
                         color = TextSecondary,
                         style = MaterialTheme.typography.bodySmall
                     )
-                    if (skillGaps.isEmpty()) {
+                    if (activeRoleGaps.isEmpty()) {
                         Text("Run career analysis for your selected target role to generate skill gaps first.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                     } else {
-                        skillGaps.take(3).forEach { gap ->
+                        activeRoleGaps.take(3).forEach { gap ->
                             val alreadyCreated = sprints.any { it.sourceGapId == gap.id }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

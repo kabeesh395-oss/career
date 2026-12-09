@@ -194,3 +194,5 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Added an account-scoped action to generate a seven-day practice sprint from a saved skill gap. It uses the gap's skill, target role, self-reported current/required levels and priority.
 - Four milestones cover official documentation, a small exercise, a role-relevant feature, and tests/README. `sourceGapId` prevents duplicate generation. The sprint is local to the authenticated user and does not award XP or claim external verification.
 - Added unit coverage for generated content and owner attribution. Room migration, Android build/tests and UI journey await exact-head CI.
+
+- Follow-up hardening: sprint generation now rejects a gap unless it matches the user's current target role; the UI lists only current-role gaps. A unit regression covers matching, stale-role rejection and missing-role rejection. CI pending.

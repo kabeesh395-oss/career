@@ -27,6 +27,9 @@ internal fun nextSprintCompletedMilestones(currentCompleted: Int, totalMilestone
 internal fun skillSprintIdForUser(userId: String, templateId: String): String =
     "sprint_${UUID.nameUUIDFromBytes((userId + ":" + templateId).toByteArray(Charsets.UTF_8))}"
 
+internal fun isSkillGapForActiveRole(gap: SkillGap, activeRole: String): Boolean =
+    activeRole.isNotBlank() && gap.targetRole.trim().equals(activeRole.trim(), ignoreCase = true)
+
 internal fun buildSkillSprintFromGap(userId: String, gap: SkillGap): SkillSprint {
     val skill = gap.skillName.trim().ifBlank { "Selected skill" }
     val role = gap.targetRole.trim().ifBlank { "your target role" }
@@ -1505,7 +1508,9 @@ class CareerRepository(
     suspend fun generateSkillSprintFromGap(gapId: Long): Boolean = withContext(Dispatchers.IO) {
         val uid = currentUid()
         if (uid.isBlank() || uid == "legacy_user") return@withContext false
+        val activeRole = dao.getUserProfile(uid)?.targetRole.orEmpty()
         val gap = dao.getSkillGaps(uid).firstOrNull { it.id == gapId } ?: return@withContext false
+        if (!isSkillGapForActiveRole(gap, activeRole)) return@withContext false
         val sprint = buildSkillSprintFromGap(uid, gap)
         if (dao.getSkillSprint(sprint.id, uid) != null) return@withContext false
         dao.insertSkillSprint(sprint)

@@ -96,3 +96,5 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Gap-derived seven-day practice plans now use saved skill and target-role data, with four milestones and source-gap tracking.
 - Account scoping is preserved. Completion remains self-reported; no XP or external credential is awarded.
 - Unit tests added; migration and Android CI pending.
+
+- Sprint gap generation is role-scoped: UI only lists gaps for the active target role, and repository creation rejects stale-role or role-less gaps. Added role-scope regression tests; CI pending.

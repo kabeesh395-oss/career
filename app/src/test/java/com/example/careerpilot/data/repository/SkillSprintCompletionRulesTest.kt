@@ -22,6 +22,25 @@ class SkillSprintCompletionRulesTest {
     )
 
     @Test
+    fun sprintGenerationRejectsGapsFromAnotherTargetRole() {
+        val gap = SkillGap(
+            id = 7,
+            userId = "user-a",
+            targetRole = "Backend Engineer",
+            skillName = "Kotlin",
+            category = "Programming",
+            requiredLevel = 4,
+            currentLevel = 1,
+            gapScore = 3,
+            priority = "high",
+            recommendation = "Practice Kotlin."
+        )
+        assertTrue(isSkillGapForActiveRole(gap, "Backend Engineer"))
+        assertFalse(isSkillGapForActiveRole(gap, "Android Developer"))
+        assertFalse(isSkillGapForActiveRole(gap, ""))
+    }
+
+    @Test
     fun generatedSprintUsesSavedSkillGapAndAccountOwner() {
         val gap = SkillGap(
             id = 42,
