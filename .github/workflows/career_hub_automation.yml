@@ -278,6 +278,7 @@ jobs:
   client-verification:
     name: "Client Build & Tests"
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [security-gate]
     defaults:
       run:

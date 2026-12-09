@@ -109,3 +109,5 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Salary calculator no longer preloads assumed USD salary/equity/sign-on/bonus amounts or labels results as a Tier-1 market band. It starts blank, formats in device locale and labels scenario templates as input-based, not market data. Unit tests added; CI pending.
 
 - Client CI stability: Vitest worker concurrency capped at two in `vite.config.ts` and the workflow command. Quality Gate #165's client test step was still running at last check; the mitigation awaits a new exact-head run.
+
+- Client verification job now has a 30-minute timeout in addition to the two-worker Vitest cap; this prevents a stalled test process from holding the workflow indefinitely. Awaiting exact-head CI.

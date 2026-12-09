@@ -218,3 +218,5 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## 2026-12-09 client test worker stability
 - The client test job on older Quality Gate #165 remained in progress at the Vitest test step while build, Android, backend and security jobs had completed. To reduce worker pressure and avoid uncontrolled parallel test processes, Vitest is now configured for a two-worker thread pool and CI passes explicit `--maxWorkers=2 --minWorkers=1` limits.
 - This is a resource-stability mitigation, not a claim that the hanging test job has passed. Exact-head CI remains required.
+
+- Added a 30-minute timeout to the client verification job so a stalled Vitest process cannot hold the Actions queue indefinitely. The timeout has not yet been exercised by CI.
