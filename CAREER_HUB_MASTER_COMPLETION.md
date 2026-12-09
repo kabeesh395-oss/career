@@ -9,7 +9,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## Mission state
 
 - PR #11 is open and unmerged; PR #12 is open and unmerged. `main` has not been modified.
-- Last verified full quality gate: #131, all six jobs passed. The latest branch commit after #131 adds AssessmentPage UI coverage; Quality Gate #132 failed the client build because the new AssessmentPage test declared an unused callback parameter; the parameter was removed and #133 will rerun. A ProfilePage preset/persistence UI regression is also included in #133. RoadmapPage UI coverage for persisted load, detail expansion, task completion and regeneration is added for #134. EdgeAiPage UI coverage for provider status and measured API roundtrip diagnostics is added for #135.
+- Last verified full quality gate: #131, all six jobs passed. The latest branch commit after #131 adds AssessmentPage UI coverage; Quality Gate #132 failed the client build because the new AssessmentPage test declared an unused callback parameter; the parameter was removed and #133 reruns. A ProfilePage preset/persistence UI regression is included in #133. RoadmapPage and EdgeAiPage UI regressions are in #134/#135. Android resume PDF/DOCX export and unit tests are added for #136. RoadmapPage UI coverage for persisted load, detail expansion, task completion and regeneration is added for #134. EdgeAiPage UI coverage for provider status and measured API roundtrip diagnostics is added for #135.
 - Vercel status checks return a build-rate-limit upgrade prompt. No production deployment or preview runtime verification is claimed; no paid plan change is authorized.
 - No live Gemini request or physical Android device verification is claimed.
 
@@ -46,7 +46,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Added `work_experiences` migration/table and authenticated owner-scoped GET/POST/PUT/DELETE routes. Validation enforces YYYY-MM dates, end date not before start date, and no end date for current roles.
 - ResumePage supports adding, editing and deleting employer, role, employment type, location, month dates, current-role state and description. Entries are explicitly user-reported, not independently verified.
 - Work history feeds profile-based resume DOCX and browser print-to-PDF export. Backend and client tests passed in #131.
-- Android native PDF/DOCX export remains incomplete.
+- Android now has a Resume Builder tab with native PdfDocument PDF and OpenXML DOCX export through the Storage Access Framework. Unit tests cover source provenance, starter-sample exclusion, default-role suppression and DOCX ZIP/XML structure; Quality Gate #136 pending. Physical device save flow remains unverified.
 
 ### Learning, interview and assessments
 - Learning progress enforces not_started=0, started=1–99, completed=100, with coherent timestamps and persistence regressions. LearningPage start/complete/filter UI test passed in #131.
@@ -71,7 +71,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 1. Verify Quality Gate #132 and fix any failures.
 2. Complete frontend critical journeys for onboarding/profile, roadmap/Next Best Action, JD matching, navigation and responsive/accessibility behavior.
 3. Complete route-by-route mobile/tablet/desktop, keyboard, screen-reader and broken-link audit.
-4. Add Android native PDF/DOCX export if the native resume workflow remains supported.
+4. Verify native PDF/DOCX file-save behavior on a physical Android device; unit/CI coverage alone is not device verification.
 5. Verify live Gemini connectivity only if a configured credential exists, without reading or exposing the secret.
 6. Verify cross-origin HTTPS cookie/CORS behavior on an actual deployment when Vercel build quota permits.
 7. Verify production deployment and physical Android behavior only when access is available.

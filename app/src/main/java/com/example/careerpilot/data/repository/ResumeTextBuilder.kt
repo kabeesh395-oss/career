@@ -20,7 +20,7 @@ internal fun buildAtsResumeText(
         val displayName = profile.fullName.trim().ifEmpty { "NAME NOT PROVIDED" }
         appendLine(displayName.uppercase())
         val role = profile.targetRole.trim()
-        if (role.isNotEmpty()) appendLine("TARGET ROLE: $role")
+        if (role.isNotEmpty() && (profile.onboardingCompleted || role != "Full Stack Engineer")) appendLine("TARGET ROLE: $role")
 
         val contact = listOf(profile.email, profile.location).filter { it.isNotBlank() }
         if (contact.isNotEmpty()) appendLine(contact.joinToString(" | "))

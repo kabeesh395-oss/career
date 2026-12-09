@@ -1,6 +1,7 @@
 package com.example.careerpilot.ui.screens
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -30,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import com.example.careerpilot.data.model.BulletRewriteOption
 import com.example.careerpilot.data.model.TargetJobPosting
 import com.example.careerpilot.data.repository.ResumeBulletRewriter
+import com.example.careerpilot.data.repository.ResumeDocumentExporter
+import com.example.careerpilot.data.repository.buildAtsResumeText
 import com.example.careerpilot.data.repository.ResumeParser
 import com.example.careerpilot.data.repository.SamplePdfResume
 import com.example.careerpilot.ui.components.CircularScoreGauge
@@ -52,6 +55,9 @@ fun ResumeAuditScreen(
 ) {
     val context = LocalContext.current
     val profile by viewModel.userProfile.collectAsState()
+    val skills by viewModel.userSkills.collectAsState()
+    val projects by viewModel.projects.collectAsState()
+    val profileResumeText = remember(profile, skills, projects) { profile?.let { buildAtsResumeText(it, skills, projects) }.orEmpty() }
     val latestAudit by viewModel.latestResumeAudit.collectAsState()
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
     val jobPostings by viewModel.jobPostings.collectAsState()
@@ -62,7 +68,7 @@ fun ResumeAuditScreen(
     val uploadState by viewModel.resumeUploadState.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0: ATS Audit, 1: Job Matcher, 2: X-Y-Z Bullet Rewriter, 3: Import Resume
-    val tabTitles = listOf("ATS Audit", "Job Matcher", "X-Y-Z Rewriter", "PDF Upload")
+    val tabTitles = listOf("ATS Audit", "Job Matcher", "X-Y-Z Rewriter", "PDF Upload", "Resume Builder")
 
     var importResumeText by remember { mutableStateOf(ResumeParser.SAMPLE_IMPORT_RESUMES.first()) }
 
@@ -76,6 +82,38 @@ fun ResumeAuditScreen(
     ) { uri: Uri? ->
         if (uri != null) {
             viewModel.importResumeFromPdfUri(uri, context)
+        }
+    }
+
+    val pdfExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: error("Could not open the selected PDF destination.")
+                output.use { ResumeDocumentExporter.writePdf(it, profileResumeText) }
+            }.onSuccess {
+                Toast.makeText(context, "Resume PDF saved.", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, "PDF export failed: ${it.localizedMessage}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val docxExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: error("Could not open the selected DOCX destination.")
+                output.use { it.write(ResumeDocumentExporter.createDocxBytes(profileResumeText)) }
+            }.onSuccess {
+                Toast.makeText(context, "Resume DOCX saved.", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, "DOCX export failed: ${it.localizedMessage}", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -145,7 +183,8 @@ fun ResumeAuditScreen(
                                     0 -> Icons.Default.Assessment
                                     1 -> Icons.Default.WorkOutline
                                     2 -> Icons.Default.AutoFixHigh
-                                    else -> Icons.Default.FileUpload
+                                    3 -> Icons.Default.FileUpload
+                                    else -> Icons.Default.Description
                                 },
                                 contentDescription = title,
                                 modifier = Modifier.size(DesignSystem.Components.iconMd)
@@ -1046,6 +1085,52 @@ fun ResumeAuditScreen(
                         Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(DesignSystem.Components.iconMd))
                         Spacer(modifier = Modifier.width(DesignSystem.Spacing.sm))
                         Text("Parse & Sync to User Profile", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        } else if (selectedTab == 4) {
+            item {
+                GlassCard(modifier = Modifier.fillMaxWidth().testTag("profile_resume_export_tab")) {
+                    SectionHeader(
+                        title = "Build from Saved Profile",
+                        subtitle = "Uses saved profile, skills and projects. No employer history or achievements are invented."
+                    )
+                    if (profile == null) {
+                        EmptyStateCard(
+                            icon = Icons.Default.Person,
+                            title = "Profile not available",
+                            description = "Complete your profile before exporting a resume."
+                        )
+                    } else {
+                        Text(
+                            text = profileResumeText,
+                            color = DesignSystem.Colors.TextSecondary,
+                            style = DesignSystem.TypographyTokens.bodySmall
+                        )
+                        Spacer(modifier = Modifier.height(DesignSystem.Spacing.md))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm)
+                        ) {
+                            Button(
+                                onClick = { pdfExportLauncher.launch("career-hub-resume.pdf") },
+                                enabled = profileResumeText.isNotBlank(),
+                                modifier = Modifier.weight(1f).testTag("export_profile_resume_pdf")
+                            ) {
+                                Icon(Icons.Default.PictureAsPdf, contentDescription = null)
+                                Spacer(modifier = Modifier.width(DesignSystem.Spacing.xs))
+                                Text("Save PDF")
+                            }
+                            OutlinedButton(
+                                onClick = { docxExportLauncher.launch("career-hub-resume.docx") },
+                                enabled = profileResumeText.isNotBlank(),
+                                modifier = Modifier.weight(1f).testTag("export_profile_resume_docx")
+                            ) {
+                                Icon(Icons.Default.Description, contentDescription = null)
+                                Spacer(modifier = Modifier.width(DesignSystem.Spacing.xs))
+                                Text("Save DOCX")
+                            }
+                        }
                     }
                 }
             }
