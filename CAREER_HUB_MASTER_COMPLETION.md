@@ -56,6 +56,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - AssessmentPage UI test for aptitude, communication and JD alignment is in the current pending Quality Gate #133. ProfilePage preset/persistence UI test is also included in #133.
 
 ### Gemini reliability
+- Android Gemini transport now sends the API key through `x-goog-api-key` header rather than URL query parameters, disables HTTP request logging for Gemini calls, and retries transient 429/5xx responses at most twice with bounded backoff. Contract test verifies header use and no query parameter. Live provider connectivity remains unverified.
 - Outreach fallback no longer inserts default skills, senior-engineer framing, invented production achievements, uptime/latency metrics or a fabricated GitHub identity. Gemini prompt now explicitly forbids unsupported claims and its output is rejected if basic company/role, numeric-claim or achievement-verb grounding checks fail. Regression tests cover fabricated claims and skill provenance. This is a guardrail, not a complete semantic fact-check.
 - Default model is `gemini-2.5-flash`; placeholder keys are treated as unconfigured.
 - Transient 429/5xx retry is bounded by the existing 12-second timeout. API key is sent in `x-goog-api-key`, not URL or logs.

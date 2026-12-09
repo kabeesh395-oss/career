@@ -4,6 +4,7 @@ import android.util.Log
 import com.example.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -13,13 +14,13 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.POST
-import retrofit2.http.Query
+import retrofit2.http.Header
 import java.util.concurrent.TimeUnit
 
 interface GeminiApiService {
     @POST("v1beta/models/gemini-2.5-flash:generateContent")
     suspend fun generateContent(
-        @Query("key") apiKey: String,
+        @Header("x-goog-api-key") apiKey: String,
         @Body request: GeminiGenerateRequest
     ): Response<GeminiGenerateResponse>
 }
@@ -36,7 +37,8 @@ object GeminiClient {
 
     private val okHttpClient: OkHttpClient by lazy {
         val logging = HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
+            // Never log request URLs or headers for Gemini calls; API keys must not enter logs.
+            level = HttpLoggingInterceptor.Level.NONE
         }
         OkHttpClient.Builder()
             .connectTimeout(60, TimeUnit.SECONDS)
@@ -95,14 +97,19 @@ object GeminiClient {
                     maxOutputTokens = 2048
                 )
             )
-            val response = service.generateContent(getApiKey(), request)
-            if (!response.isSuccessful) {
-                val code = response.code()
-                val errorDetails = response.errorBody()?.string()
-                Log.e("GeminiClient", "Gemini API HTTP Error $code: $errorDetails")
+            var response: Response<GeminiGenerateResponse>? = null
+            for (attempt in 0..2) {
+                response = service.generateContent(getApiKey(), request)
+                val code = response?.code() ?: 0
+                if (response?.isSuccessful == true || code !in setOf(429, 500, 502, 503, 504) || attempt == 2) break
+                delay(400L * (1 shl attempt))
+            }
+            val completed = response ?: return@withContext null
+            if (!completed.isSuccessful) {
+                Log.w("GeminiClient", "Gemini request failed with HTTP ${completed.code()}; response body omitted.")
                 return@withContext null
             }
-            val body = response.body()
+            val body = completed.body()
             body?.candidates?.firstOrNull()?.content?.parts?.joinToString("\n") { it.text ?: "" }
         } catch (e: Exception) {
             Log.e("GeminiClient", "generateText exception: ${e.message}")
