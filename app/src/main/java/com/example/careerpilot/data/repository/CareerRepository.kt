@@ -27,6 +27,33 @@ internal fun nextSprintCompletedMilestones(currentCompleted: Int, totalMilestone
 internal fun skillSprintIdForUser(userId: String, templateId: String): String =
     "sprint_${UUID.nameUUIDFromBytes((userId + ":" + templateId).toByteArray(Charsets.UTF_8))}"
 
+internal fun buildSkillSprintFromGap(userId: String, gap: SkillGap): SkillSprint {
+    val skill = gap.skillName.trim().ifBlank { "Selected skill" }
+    val role = gap.targetRole.trim().ifBlank { "your target role" }
+    val current = gap.currentLevel.coerceIn(0, 5)
+    val required = gap.requiredLevel.coerceIn(1, 5)
+    return SkillSprint(
+        id = skillSprintIdForUser(userId, "gap:${gap.id}"),
+        userId = userId,
+        sourceGapId = gap.id,
+        sprintTitle = "$skill Practice Sprint",
+        targetSkill = skill,
+        description = "Generated from your saved $role skill gap (current self-reported level $current/5; target $required/5; priority ${gap.priority}). Practice guidance only; no credential or skill level is verified.",
+        durationDays = 7,
+        currentDay = 1,
+        milestoneTasks = listOf(
+            "Review official $skill documentation and summarize three core concepts.",
+            "Complete a small beginner exercise with $skill and save your work.",
+            "Build one role-relevant feature for $role that uses $skill; document assumptions and edge cases.",
+            "Add tests, review the result, and write a short README describing what you learned."
+        ),
+        completedMilestones = 0,
+        badgeName = "Self-reported practice",
+        rewardXp = 0,
+        isClaimed = false
+    )
+}
+
 internal fun isSprintReadyToClaim(sprint: SkillSprint): Boolean =
     sprint.milestoneTasks.isNotEmpty() &&
         sprint.completedMilestones == sprint.milestoneTasks.size &&
@@ -1473,6 +1500,23 @@ class CareerRepository(
                 )
             )
         }
+    }
+
+    suspend fun generateSkillSprintFromGap(gapId: Long): Boolean = withContext(Dispatchers.IO) {
+        val uid = currentUid()
+        if (uid.isBlank() || uid == "legacy_user") return@withContext false
+        val gap = dao.getSkillGaps(uid).firstOrNull { it.id == gapId } ?: return@withContext false
+        val sprint = buildSkillSprintFromGap(uid, gap)
+        if (dao.getSkillSprint(sprint.id, uid) != null) return@withContext false
+        dao.insertSkillSprint(sprint)
+        dao.insertAnalyticsEvent(
+            AnalyticsEvent(
+                userId = uid,
+                eventName = "Skill Sprint Generated",
+                detail = "Practice sprint generated from saved ${gap.skillName} gap for ${gap.targetRole}."
+            )
+        )
+        true
     }
 
     suspend fun claimSprintReward(sprintId: String): Boolean = withContext(Dispatchers.IO) {

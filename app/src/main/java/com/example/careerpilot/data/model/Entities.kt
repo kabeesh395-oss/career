@@ -390,6 +390,7 @@ data class PeerMatch(
 data class SkillSprint(
     @PrimaryKey val id: String,
     val userId: String = "legacy_user",
+    val sourceGapId: Long? = null,
     val sprintTitle: String,
     val targetSkill: String,
     val description: String,

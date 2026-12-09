@@ -1,6 +1,7 @@
 package com.example.careerpilot.data.repository
 
 import com.example.careerpilot.data.model.SkillSprint
+import com.example.careerpilot.data.model.SkillGap
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -19,6 +20,34 @@ class SkillSprintCompletionRulesTest {
         badgeName = "API Builder",
         isClaimed = claimed
     )
+
+    @Test
+    fun generatedSprintUsesSavedSkillGapAndAccountOwner() {
+        val gap = SkillGap(
+            id = 42,
+            userId = "user-a",
+            targetRole = "Android Developer",
+            skillName = "Kotlin Coroutines",
+            category = "Programming",
+            requiredLevel = 4,
+            currentLevel = 1,
+            gapScore = 3,
+            priority = "high",
+            recommendation = "Practice structured concurrency and cancellation."
+        )
+
+        val sprint = buildSkillSprintFromGap("user-a", gap)
+
+        assertEquals("user-a", sprint.userId)
+        assertEquals(42L, sprint.sourceGapId)
+        assertEquals("Kotlin Coroutines", sprint.targetSkill)
+        assertTrue(sprint.sprintTitle.contains("Kotlin Coroutines"))
+        assertTrue(sprint.description.contains("Android Developer"))
+        assertTrue(sprint.description.contains("self-reported"))
+        assertTrue(sprint.milestoneTasks.all { it.contains("Kotlin Coroutines") || it.contains("Android Developer") || it.contains("tests") || it.contains("README") })
+        assertFalse(sprint.isClaimed)
+        assertEquals(0, sprint.completedMilestones)
+    }
 
     @Test
     fun sprintIdsAreStablePerUserAndIsolatedAcrossAccounts() {

@@ -188,3 +188,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Existing legacy rows are not deleted or assigned to an arbitrary account. Because their historical owner was never stored, they remain under `legacy_user`; no signed-in account can claim them automatically.
 - The sprint screen now states completion is self-reported and disables edits after claiming; it no longer implies GitHub proof or external verification.
 - Implementation and migration tests are pending CI; no Room migration/device run is claimed. Dynamic personalized sprint generation remains incomplete.
+
+
+## 2026-12-09 personalized sprint generation
+- Added an account-scoped action to generate a seven-day practice sprint from a saved skill gap. It uses the gap's skill, target role, self-reported current/required levels and priority.
+- Four milestones cover official documentation, a small exercise, a role-relevant feature, and tests/README. `sourceGapId` prevents duplicate generation. The sprint is local to the authenticated user and does not award XP or claim external verification.
+- Added unit coverage for generated content and owner attribution. Room migration, Android build/tests and UI journey await exact-head CI.

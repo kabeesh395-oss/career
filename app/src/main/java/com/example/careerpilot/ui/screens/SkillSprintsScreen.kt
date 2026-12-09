@@ -33,6 +33,7 @@ fun SkillSprintsScreen(
     modifier: Modifier = Modifier
 ) {
     val sprints by viewModel.skillSprints.collectAsState()
+    val skillGaps by viewModel.skillGaps.collectAsState()
 
     LazyColumn(
         modifier = modifier
@@ -56,6 +57,47 @@ fun SkillSprintsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
+            }
+        }
+
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth().testTag("generate_skill_sprint_from_gap")) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Create a sprint from your skill gaps", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Plans use your saved career-analysis gaps and self-reported levels. They are practice guidance, not verified qualifications.",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (skillGaps.isEmpty()) {
+                        Text("Run career analysis for your selected target role to generate skill gaps first.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        skillGaps.take(3).forEach { gap ->
+                            val alreadyCreated = sprints.any { it.sourceGapId == gap.id }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(gap.skillName, color = TextPrimary, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "Current ${gap.currentLevel}/5 · Target ${gap.requiredLevel}/5 · ${gap.priority} priority",
+                                        color = TextSecondary,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Button(
+                                    onClick = { viewModel.generateSkillSprintFromGap(gap.id) },
+                                    enabled = !alreadyCreated,
+                                    modifier = Modifier.testTag("generate_sprint_gap_${gap.id}")
+                                ) {
+                                    Text(if (alreadyCreated) "Added" else "Create")
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 

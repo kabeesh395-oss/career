@@ -89,4 +89,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Added Room migration 6→7 to add a `userId` owner to `skill_sprints`, retaining old rows under `legacy_user`.
 - DAO list/detail queries now filter by owner; repository streams, milestone updates and completion claims use the authenticated user ID. Each authenticated user receives separate stable-ID starter templates.
 - Added a deterministic user-scoped ID unit test. Existing legacy sprint progress remains intact but is not automatically reassigned because its historical owner cannot be established.
-- Dynamic personalized sprint generation remains incomplete; static templates are disclosed as practice templates. Migration and code changes await exact-head Android CI.
+- Gap-driven personalized sprint generation is implemented; generic starter templates remain available. Migration and code changes await exact-head Android CI.
+
+
+## 2026-12-09 personalized sprint generation
+- Gap-derived seven-day practice plans now use saved skill and target-role data, with four milestones and source-gap tracking.
+- Account scoping is preserved. Completion remains self-reported; no XP or external credential is awarded.
+- Unit tests added; migration and Android CI pending.

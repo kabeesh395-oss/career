@@ -906,6 +906,17 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun generateSkillSprintFromGap(gapId: Long) {
+        viewModelScope.launch {
+            val created = repository.generateSkillSprintFromGap(gapId)
+            _userMessage.value = if (created) {
+                "A practice sprint was generated from your saved skill gap."
+            } else {
+                "No new sprint was created. Refresh career analysis or check whether this gap already has a sprint."
+            }
+        }
+    }
+
     fun claimSprintReward(sprintId: String) {
         viewModelScope.launch {
             val claimed = repository.claimSprintReward(sprintId)
