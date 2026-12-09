@@ -351,7 +351,7 @@ data class JobApplication(
     val salaryOffered: String,
     val notes: String,
     val interviewDate: String, // e.g. "Tomorrow at 2:00 PM"
-    val matchScore: Int = 85,
+    val matchScore: Int = 0,
     val appliedDate: Long = System.currentTimeMillis()
 )
 
@@ -409,6 +409,7 @@ data class SkillSprint(
 @Entity(tableName = "career_opportunities")
 data class CareerOpportunity(
     @PrimaryKey val id: String,
+    val userId: String = "legacy_user",
     val title: String,
     val category: String, // "CERTIFICATION", "HACKATHON", "FELLOWSHIP", "OPEN_SOURCE", "HIRING_CHALLENGE"
     val providerOrHost: String,

@@ -30,6 +30,21 @@ internal fun skillSprintIdForUser(userId: String, templateId: String): String =
 internal fun codingChallengeIdForUser(userId: String, templateId: String): String =
     "challenge_${UUID.nameUUIDFromBytes((userId + ":" + templateId).toByteArray(Charsets.UTF_8))}"
 
+internal fun opportunityIdForUser(userId: String, templateId: String): String =
+    "opportunity_${UUID.nameUUIDFromBytes((userId + ":" + templateId).toByteArray(Charsets.UTF_8))}"
+
+internal fun assignOpportunitiesToUser(userId: String, templates: List<CareerOpportunity>): List<CareerOpportunity> =
+    templates.map { template ->
+        template.copy(
+            id = opportunityIdForUser(userId, template.id),
+            userId = userId,
+            status = "EXPLORING",
+            userNotes = "",
+            reminderSet = false,
+            matchScore = 0
+        )
+    }
+
 internal fun assignLearningResourcesToUser(userId: String, templates: List<LearningResource>): List<LearningResource> =
     templates.map { template ->
         template.copy(
@@ -175,7 +190,10 @@ class CareerRepository(
     val skillSprintsFlow: Flow<List<SkillSprint>> = userIdFlow.flatMapLatest { uid ->
         if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getSkillSprintsFlow(uid)
     }
-    val opportunitiesFlow: Flow<List<CareerOpportunity>> = dao.getOpportunitiesFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val opportunitiesFlow: Flow<List<CareerOpportunity>> = userIdFlow.flatMapLatest { uid ->
+        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getOpportunitiesFlow(uid)
+    }
 
     suspend fun initializeDefaultDataIfEmpty(userId: String? = null) = withContext(Dispatchers.IO) {
         val uid = userId ?: currentUid()
@@ -322,9 +340,9 @@ class CareerRepository(
             }
         }
 
-        val existingOpps = dao.getAllOpportunities()
-        if (existingOpps.isEmpty()) {
-            dao.insertOpportunities(BenchmarkCatalog.INITIAL_OPPORTUNITIES)
+        val existingOpps = dao.getAllOpportunities(uid)
+        if (uid.isNotBlank() && uid != "legacy_user" && existingOpps.isEmpty()) {
+            dao.insertOpportunities(assignOpportunitiesToUser(uid, BenchmarkCatalog.INITIAL_OPPORTUNITIES))
         }
 
         dao.clearDummyPeerMatches()
@@ -1568,8 +1586,9 @@ class CareerRepository(
         true
     }
     suspend fun updateOpportunityStatus(opportunityId: String, newStatus: String) = withContext(Dispatchers.IO) {
-        dao.updateOpportunityStatus(opportunityId, newStatus)
-        val opp = dao.getOpportunityById(opportunityId)
+        val uid = currentUid()
+        dao.updateOpportunityStatus(opportunityId, uid, newStatus)
+        val opp = dao.getOpportunityById(opportunityId, uid)
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
                 userId = currentUid(),
@@ -1580,12 +1599,13 @@ class CareerRepository(
     }
 
     suspend fun updateOpportunityNotes(opportunityId: String, notes: String) = withContext(Dispatchers.IO) {
-        dao.updateOpportunityNotes(opportunityId, notes)
+        dao.updateOpportunityNotes(opportunityId, currentUid(), notes)
     }
 
     suspend fun toggleOpportunityReminder(opportunityId: String, reminderSet: Boolean) = withContext(Dispatchers.IO) {
-        dao.updateOpportunityReminder(opportunityId, reminderSet)
-        val opp = dao.getOpportunityById(opportunityId)
+        val uid = currentUid()
+        dao.updateOpportunityReminder(opportunityId, uid, reminderSet)
+        val opp = dao.getOpportunityById(opportunityId, uid)
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
                 userId = currentUid(),
@@ -1596,7 +1616,8 @@ class CareerRepository(
     }
 
     suspend fun addCustomOpportunity(opportunity: CareerOpportunity) = withContext(Dispatchers.IO) {
-        dao.insertOpportunity(opportunity)
+        val uid = currentUid()
+        dao.insertOpportunity(opportunity.copy(id = opportunityIdForUser(uid, opportunity.id), userId = uid))
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
                 userId = currentUid(),

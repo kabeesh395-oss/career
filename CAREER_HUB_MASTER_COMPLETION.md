@@ -230,3 +230,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## 2026-12-09 Android learning progress account isolation
 - Found that Android curated learning resources stored progress, notes and completion on globally shared rows. Added `userId` to `LearningResource` in Room 6→7, owner-filtered DAO queries and repository mutations, and per-account copies of the curated resource templates with fresh, empty progress state.
 - Existing legacy progress rows remain under `legacy_user` and are not assigned to an arbitrary account. Added a unit test confirming account-specific fresh copies do not inherit another row's progress or notes. Migration/build/Android tests await exact-head CI.
+
+
+## 2026-12-09 Android opportunity progress account isolation
+- Career opportunity rows mixed shared catalog content with user status, notes and reminders. Added `userId` in Room 6→7, owner-filtered flows/lookups/status/notes/reminder updates, and separate stable-ID copies of catalog entries for each authenticated account. Custom entries are also owner-scoped.
+- New account copies reset status, notes and reminders. Static catalog match scores are cleared to zero; the screen already labels matching as not assessed rather than showing a fabricated score. Added a unit test for per-account IDs and fresh private progress.
+- Existing legacy rows remain under `legacy_user`. Migration and Android tests await exact-head CI.

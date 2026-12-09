@@ -315,17 +315,17 @@ interface CareerDao {
     suspend fun updateSkillSprint(sprint: SkillSprint)
 
     // Career Opportunities (Certifications, Hackathons, Fellowships, Open Source, Hiring)
-    @Query("SELECT * FROM career_opportunities ORDER BY isFeatured DESC, matchScore DESC, title ASC")
-    fun getOpportunitiesFlow(): Flow<List<CareerOpportunity>>
+    @Query("SELECT * FROM career_opportunities WHERE userId = :userId ORDER BY isFeatured DESC, matchScore DESC, title ASC")
+    fun getOpportunitiesFlow(userId: String): Flow<List<CareerOpportunity>>
 
-    @Query("SELECT * FROM career_opportunities WHERE category = :category ORDER BY isFeatured DESC, matchScore DESC")
-    fun getOpportunitiesByCategoryFlow(category: String): Flow<List<CareerOpportunity>>
+    @Query("SELECT * FROM career_opportunities WHERE category = :category AND userId = :userId ORDER BY isFeatured DESC, matchScore DESC")
+    fun getOpportunitiesByCategoryFlow(category: String, userId: String): Flow<List<CareerOpportunity>>
 
-    @Query("SELECT * FROM career_opportunities WHERE id = :id LIMIT 1")
-    suspend fun getOpportunityById(id: String): CareerOpportunity?
+    @Query("SELECT * FROM career_opportunities WHERE id = :id AND userId = :userId LIMIT 1")
+    suspend fun getOpportunityById(id: String, userId: String): CareerOpportunity?
 
-    @Query("SELECT * FROM career_opportunities")
-    suspend fun getAllOpportunities(): List<CareerOpportunity>
+    @Query("SELECT * FROM career_opportunities WHERE userId = :userId")
+    suspend fun getAllOpportunities(userId: String): List<CareerOpportunity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOpportunities(opportunities: List<CareerOpportunity>)
@@ -336,12 +336,12 @@ interface CareerDao {
     @Update
     suspend fun updateOpportunity(opportunity: CareerOpportunity)
 
-    @Query("UPDATE career_opportunities SET status = :status WHERE id = :id")
-    suspend fun updateOpportunityStatus(id: String, status: String)
+    @Query("UPDATE career_opportunities SET status = :status WHERE id = :id AND userId = :userId")
+    suspend fun updateOpportunityStatus(id: String, userId: String, status: String)
 
-    @Query("UPDATE career_opportunities SET userNotes = :notes WHERE id = :id")
-    suspend fun updateOpportunityNotes(id: String, notes: String)
+    @Query("UPDATE career_opportunities SET userNotes = :notes WHERE id = :id AND userId = :userId")
+    suspend fun updateOpportunityNotes(id: String, userId: String, notes: String)
 
-    @Query("UPDATE career_opportunities SET reminderSet = :reminderSet WHERE id = :id")
-    suspend fun updateOpportunityReminder(id: String, reminderSet: Boolean)
+    @Query("UPDATE career_opportunities SET reminderSet = :reminderSet WHERE id = :id AND userId = :userId")
+    suspend fun updateOpportunityReminder(id: String, userId: String, reminderSet: Boolean)
 }

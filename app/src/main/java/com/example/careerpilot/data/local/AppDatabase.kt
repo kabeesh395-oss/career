@@ -63,6 +63,7 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
         db.execSQL("ALTER TABLE skill_sprints ADD COLUMN sourceGapId INTEGER")
         db.execSQL("ALTER TABLE coding_challenges ADD COLUMN userId TEXT NOT NULL DEFAULT 'legacy_user'")
         db.execSQL("ALTER TABLE learning_resources ADD COLUMN userId TEXT NOT NULL DEFAULT 'legacy_user'")
+        db.execSQL("ALTER TABLE career_opportunities ADD COLUMN userId TEXT NOT NULL DEFAULT 'legacy_user'")
     }
 }
 
