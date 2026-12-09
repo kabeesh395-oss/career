@@ -4,6 +4,7 @@ import com.example.careerpilot.data.model.SkillSprint
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,6 +19,14 @@ class SkillSprintCompletionRulesTest {
         badgeName = "API Builder",
         isClaimed = claimed
     )
+
+    @Test
+    fun sprintIdsAreStablePerUserAndIsolatedAcrossAccounts() {
+        val first = skillSprintIdForUser("user-a", "sprint_1")
+        val second = skillSprintIdForUser("user-b", "sprint_1")
+        assertEquals(first, skillSprintIdForUser("user-a", "sprint_1"))
+        assertNotEquals(first, second)
+    }
 
     @Test
     fun sprintCannotBeClaimedUntilEveryMilestoneIsComplete() {

@@ -181,3 +181,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Static Android sprint templates remain unpersonalized; no claim that dynamic sprint generation is complete.
 - Latest branch head at record time: `0c7cf1d1185f11d38b1e5b9770e0d051a3ff8610`. Quality Gate #179 (`48341938316`) is queued on this exact SHA; no passing result is claimed. Older queued runs #175–#178 target earlier SHAs and do not verify the latest commit.
 - PR #11 remains open and unmerged. `main` is unchanged. Physical device, live Gemini connectivity and production deployment remain unverified.
+
+## 2026-12-09 Android sprint account isolation
+- Found a local account-isolation defect: `skill_sprints` had no owner field and the Room DAO exposed every account's sprint progress to every signed-in user on the same device.
+- Added a Room 6→7 migration that preserves existing rows under the explicit `legacy_user` owner, added `userId` to `SkillSprint`, scoped DAO reads and mutations by the active account, and seed separate stable-ID starter templates for each authenticated user. A unit test checks stable IDs per user and distinct IDs across users.
+- Existing legacy rows are not deleted or assigned to an arbitrary account. Because their historical owner was never stored, they remain under `legacy_user`; no signed-in account can claim them automatically.
+- The sprint screen now states completion is self-reported and disables edits after claiming; it no longer implies GitHub proof or external verification.
+- Implementation and migration tests are pending CI; no Room migration/device run is claimed. Dynamic personalized sprint generation remains incomplete.

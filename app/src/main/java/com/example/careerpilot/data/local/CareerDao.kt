@@ -293,14 +293,14 @@ interface CareerDao {
     suspend fun clearDummyPeerMatches()
 
     // Skill Sprints
-    @Query("SELECT * FROM skill_sprints ORDER BY isClaimed ASC, currentDay DESC")
-    fun getSkillSprintsFlow(): Flow<List<SkillSprint>>
+    @Query("SELECT * FROM skill_sprints WHERE userId = :userId ORDER BY isClaimed ASC, currentDay DESC")
+    fun getSkillSprintsFlow(userId: String): Flow<List<SkillSprint>>
 
-    @Query("SELECT * FROM skill_sprints")
-    suspend fun getSkillSprints(): List<SkillSprint>
+    @Query("SELECT * FROM skill_sprints WHERE userId = :userId")
+    suspend fun getSkillSprints(userId: String): List<SkillSprint>
 
-    @Query("SELECT * FROM skill_sprints WHERE id = :id LIMIT 1")
-    suspend fun getSkillSprint(id: String): SkillSprint?
+    @Query("SELECT * FROM skill_sprints WHERE id = :id AND userId = :userId LIMIT 1")
+    suspend fun getSkillSprint(id: String, userId: String): SkillSprint?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSkillSprint(sprint: SkillSprint)

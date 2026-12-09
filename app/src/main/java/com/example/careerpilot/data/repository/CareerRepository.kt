@@ -24,6 +24,9 @@ internal fun nextSprintCompletedMilestones(currentCompleted: Int, totalMilestone
         else -> null
     }
 }
+internal fun skillSprintIdForUser(userId: String, templateId: String): String =
+    "sprint_${UUID.nameUUIDFromBytes((userId + ":" + templateId).toByteArray(Charsets.UTF_8))}"
+
 internal fun isSprintReadyToClaim(sprint: SkillSprint): Boolean =
     sprint.milestoneTasks.isNotEmpty() &&
         sprint.completedMilestones == sprint.milestoneTasks.size &&
@@ -113,7 +116,10 @@ class CareerRepository(
 
     val codingChallengesFlow: Flow<List<CodingChallenge>> = dao.getCodingChallengesFlow()
     val peerMatchesFlow: Flow<List<PeerMatch>> = dao.getPeerMatchesFlow()
-    val skillSprintsFlow: Flow<List<SkillSprint>> = dao.getSkillSprintsFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val skillSprintsFlow: Flow<List<SkillSprint>> = userIdFlow.flatMapLatest { uid ->
+        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getSkillSprintsFlow(uid)
+    }
     val opportunitiesFlow: Flow<List<CareerOpportunity>> = dao.getOpportunitiesFlow()
 
     suspend fun initializeDefaultDataIfEmpty(userId: String? = null) = withContext(Dispatchers.IO) {
@@ -242,12 +248,18 @@ class CareerRepository(
             dao.insertJobPostings(JobMatcherEngine.PRESET_JOB_POSTINGS)
         }
 
+        if (uid.isNotBlank() && uid != "legacy_user" && dao.getSkillSprints(uid).isEmpty()) {
+            val userSprints = BenchmarkCatalog.INITIAL_SKILL_SPRINTS.map { template ->
+                template.copy(id = skillSprintIdForUser(uid, template.id), userId = uid)
+            }
+            dao.insertSkillSprints(userSprints)
+        }
+
         val initialChallengeSeedId = BenchmarkCatalog.INITIAL_CODING_CHALLENGES.firstOrNull()?.id
         val existingChallenges = initialChallengeSeedId?.let { dao.getCodingChallenge(it) }
         if (shouldSeedInitialCodingChallenges(initialChallengeSeedId, existingChallenges)) {
             dao.insertCodingChallenges(BenchmarkCatalog.INITIAL_CODING_CHALLENGES)
             dao.insertPeerMatches(BenchmarkCatalog.INITIAL_PEER_MATCHES)
-            dao.insertSkillSprints(BenchmarkCatalog.INITIAL_SKILL_SPRINTS)
         }
 
         val existingOpps = dao.getAllOpportunities()
@@ -1443,7 +1455,7 @@ class CareerRepository(
 
     // === SKILL SPRINTS ACTIONS ===
     suspend fun toggleSprintMilestone(sprintId: String, milestoneIndex: Int) = withContext(Dispatchers.IO) {
-        val sprint = dao.getSkillSprint(sprintId)
+        val sprint = dao.getSkillSprint(sprintId, currentUid())
         if (sprint != null && !sprint.isClaimed) {
             val total = sprint.milestoneTasks.size
             val newCompleted = nextSprintCompletedMilestones(sprint.completedMilestones, total, milestoneIndex)
@@ -1464,7 +1476,7 @@ class CareerRepository(
     }
 
     suspend fun claimSprintReward(sprintId: String): Boolean = withContext(Dispatchers.IO) {
-        val sprint = dao.getSkillSprint(sprintId) ?: return@withContext false
+        val sprint = dao.getSkillSprint(sprintId, currentUid()) ?: return@withContext false
         if (!isSprintReadyToClaim(sprint)) return@withContext false
         dao.updateSkillSprint(sprint.copy(isClaimed = true))
         dao.insertAnalyticsEvent(

@@ -389,6 +389,7 @@ data class PeerMatch(
 @Entity(tableName = "skill_sprints")
 data class SkillSprint(
     @PrimaryKey val id: String,
+    val userId: String = "legacy_user",
     val sprintTitle: String,
     val targetSkill: String,
     val description: String,

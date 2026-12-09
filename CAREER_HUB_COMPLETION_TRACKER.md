@@ -84,3 +84,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Latest implementation commit: `0c7cf1d1185f11d38b1e5b9770e0d051a3ff8610`.
 - Quality Gate #179 (`48341938316`) is queued for that exact SHA. Earlier queued runs #175–#178 are on older commits and cannot be substituted for latest-head verification.
 - The PDF line-wrap tests and honest Android sprint disclosure changes are in the current head; neither is CI-verified yet.
+
+## 2026-12-09 sprint account-isolation hardening
+- Added Room migration 6→7 to add a `userId` owner to `skill_sprints`, retaining old rows under `legacy_user`.
+- DAO list/detail queries now filter by owner; repository streams, milestone updates and completion claims use the authenticated user ID. Each authenticated user receives separate stable-ID starter templates.
+- Added a deterministic user-scoped ID unit test. Existing legacy sprint progress remains intact but is not automatically reassigned because its historical owner cannot be established.
+- Dynamic personalized sprint generation remains incomplete; static templates are disclosed as practice templates. Migration and code changes await exact-head Android CI.

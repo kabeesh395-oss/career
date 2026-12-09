@@ -57,6 +57,12 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE skill_sprints ADD COLUMN userId TEXT NOT NULL DEFAULT 'legacy_user'")
+    }
+}
+
 @Database(
     entities = [
         UserProfile::class,
@@ -80,7 +86,7 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         SkillSprint::class,
         CareerOpportunity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -98,7 +104,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "careerpilot_database"
                 )
-                    .addMigrations(MIGRATION_5_6)
+                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
