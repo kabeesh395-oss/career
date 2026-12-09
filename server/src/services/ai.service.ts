@@ -542,7 +542,7 @@ export class AIService {
         { questionText: 'Explain one fundamental concept used in ' + targetRole + ' as if teaching a beginner.', category: 'Role Readiness', idealRubric: 'Expect a correct explanation, simple example, and awareness of limits.' },
         { questionText: 'When you encounter an unfamiliar tool or task in ' + targetRole + ', how do you learn it and verify your understanding?', category: 'Learning Agility', idealRubric: 'Expect documentation, small experiments, feedback, and evidence of learning.' },
         { questionText: 'Describe a simple problem you faced while working toward ' + targetRole + ' and the steps you took to solve it.', category: 'Problem Solving', idealRubric: 'Expect a structured process and concrete result.' },
-        { questionText: 'How do you respond when a teammate reviews your work and asks for changes?', category: 'Communication', idealRubric: 'Expect listening, clarifying, prioritizing feedback, and follow-through.' }
+        { questionText: 'How do you respond when a teammate reviews your work on a project related to ' + targetRole + ' and asks for changes?', category: 'Communication', idealRubric: 'Expect listening, clarifying, prioritizing feedback, and follow-through.' }
       ],
       intermediate: [
         { questionText: 'Walk through how you would plan and deliver a moderately complex assignment in ' + targetRole + '.', category: 'Role Readiness', idealRubric: 'Expect requirements, milestones, risks, testing, and communication.' },
