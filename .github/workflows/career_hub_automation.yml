@@ -297,7 +297,9 @@ jobs:
           cache-dependency-path: 'client/package-lock.json'
 
       - name: Install Client Dependencies
-        run: npm ci
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts || true
+          npm ci
 
       - name: Report Client Dependency Vulnerabilities
         shell: bash
