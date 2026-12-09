@@ -15,9 +15,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 | Authentication, password hashing, JWT, revocation, tenant isolation | Backend verified | Auth, JWT constraints, revocation, protected routes and cross-user isolation passed backend CI. |
 | Browser authentication and CSRF | Backend/client verified | HttpOnly session cookie; browser JWT omitted from JSON; CSRF required for cookie-authenticated mutations; native Capacitor bearer compatibility. Quality Gates #124 and #131 passed. Verify cross-origin HTTPS behavior on a live deployment. |
 | CSP and browser security headers | Config + regression verified | Vercel CSP blocks inline/eval scripts, frames and plugin objects; CSP configuration test passed in #127. Inline styles remain permitted. XSS risk is reduced, not eliminated. |
-| Onboarding and profile | Backend verified; UI journey pending | Zero-experience and skill provenance regressions pass. Complete frontend onboarding/profile edit and empty/error journeys. |
+| Onboarding and profile | Backend verified; ProfilePage UI regression added; #133 pending | Zero-experience and skill provenance regressions pass. Complete frontend onboarding/profile edit and empty/error journeys. |
 | Nine readiness pillars | Backend verified | User-scoped evidence coverage for all nine pillars. Full UI presentation and navigation audit pending. |
-| Aptitude, communication and job-alignment assessments | Backend verified; UI test pending #132 | Exact q1–q5 IDs enforced; invalid answers rejected with no evidence write. New AssessmentPage UI regression covers all three workflows. |
+| Aptitude, communication and job-alignment assessments | Backend verified; AssessmentPage UI test corrected for #133 | Exact q1–q5 IDs enforced; invalid answers rejected with no evidence write. New AssessmentPage UI regression covers all three workflows. |
 | Roadmap and Next Best Action | Implemented; UI journey partial | Regeneration preserves prior roadmaps/tasks. Complete navigation, empty/error and history journeys. |
 | Skill gap analysis | Backend verified; frontend audit pending | User-specific catalogue gaps and provenance. |
 | Learning progress | Backend + UI verified in #131 | Status invariants (0 / 1–99 / 100), timestamp semantics, persistence and LearningPage start/complete/filter test passed. Dedicated sprint planning still needs audit. |
@@ -41,7 +41,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Quality Gates #123, #124, #125, #126, #127 and #128: all six jobs passed on their respective commits. #124 included browser cookie/CSRF and native WebView bearer compatibility; #127 included dashboard, resume upload export and CSP tests.
 - Quality Gate #131: all six jobs passed on commit `189e24ad92e382cdcdbcebce3e09ae07485664e0`, including backend, client, Android Gradle, secret scanner, repository inspection and dependency remediation. It covers work-history CRUD, profile-driven resume exports, LearningPage and InterviewPage journeys.
 - Quality Gates #129 and #130 failed on stale test expectations after source-label/work-history changes. The assertions were corrected; #131 passed.
-- Quality Gate #132 is pending for the new AssessmentPage UI test covering aptitude, communication and JD alignment.
+- Quality Gate #132 failed only the client TypeScript build due to an unused test callback parameter; removed the unused parameter. Quality Gate #133 will rerun AssessmentPage coverage and add ProfilePage preset/persistence coverage.
 
 ## Current execution boundaries
 

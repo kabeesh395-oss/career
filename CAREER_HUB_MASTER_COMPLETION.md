@@ -9,7 +9,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## Mission state
 
 - PR #11 is open and unmerged; PR #12 is open and unmerged. `main` has not been modified.
-- Last verified full quality gate: #131, all six jobs passed. The latest branch commit after #131 adds AssessmentPage UI coverage; Quality Gate #132 is pending.
+- Last verified full quality gate: #131, all six jobs passed. The latest branch commit after #131 adds AssessmentPage UI coverage; Quality Gate #132 failed the client build because the new AssessmentPage test declared an unused callback parameter; the parameter was removed and #133 will rerun. A ProfilePage preset/persistence UI regression is also included in #133.
 - Vercel status checks return a build-rate-limit upgrade prompt. No production deployment or preview runtime verification is claimed; no paid plan change is authorized.
 - No live Gemini request or physical Android device verification is claimed.
 
@@ -53,7 +53,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Mock interview questions honor all four difficulty levels and target role. Evaluation is a deterministic rubric, not a live AI evaluator; InterviewPage UI test covers start, answer, feedback and completion. #131 passed.
 - Aptitude answer IDs are strictly q1–q5; invalid/missing/extra/arbitrary answers are rejected and do not write evidence.
 - Communication and job-description alignment APIs persist evidence. JD alignment is exact catalogue keyword overlap, not semantic matching or employer ATS ranking.
-- AssessmentPage UI test for aptitude, communication and JD alignment is in the current pending Quality Gate #132.
+- AssessmentPage UI test for aptitude, communication and JD alignment is in the current pending Quality Gate #133. ProfilePage preset/persistence UI test is also included in #133.
 
 ### Gemini reliability
 - Default model is `gemini-2.5-flash`; placeholder keys are treated as unconfigured.

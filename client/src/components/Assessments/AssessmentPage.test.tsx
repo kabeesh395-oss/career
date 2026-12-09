@@ -11,7 +11,7 @@ describe('Career evidence assessment journeys', () => {
       prompt: `Question ${index + 1}: choose the supported answer.`,
       options: [`Correct ${index + 1}`, `Incorrect ${index + 1}`]
     }));
-    vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string, options?: any) => {
+    vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string) => {
       if (endpoint === '/assessments/aptitude/questions') return { questions };
       if (endpoint === '/assessments/history') return { attempts: [] };
       if (endpoint === '/assessments/aptitude') return { score: 80, evidence: { correct: 4, total: 5 } };
