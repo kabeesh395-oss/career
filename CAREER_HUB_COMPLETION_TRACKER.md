@@ -117,3 +117,5 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Android learning resources/progress are now account-scoped: each authenticated user gets their own rows; list/detail reads and progress mutations filter by owner. New-account copies start with empty progress and notes. Legacy rows remain under `legacy_user`; unit test added, CI pending.
 
 - Android opportunities are now account-scoped for status, notes and reminders. Each account gets private copies of catalog entries; custom entries are owner-scoped. Static match scores reset to 0 and UI says “Match not assessed”; new-copy unit test added. CI pending.
+
+- CSP fix: allow only Google Fonts stylesheet/font hosts required by the current HTML; deny inline event-handler scripts and frames. Security-header tests assert these directives. `connect-src https:` remains broad pending confirmed production API origin.
