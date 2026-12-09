@@ -192,10 +192,10 @@ export default function AnalyticsPage() {
                 {analytics.interviews.averageScore}%
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1' }}>
-                Avg Score ({analytics.interviews.completed} completed)
+                Average practice indicator ({analytics.interviews.completed} completed)
               </div>
               <div style={{ fontSize: 11, color: '#64748b', marginTop: 8 }}>
-                Derived from STAR rubric evaluations.
+                Derived from a deterministic generic-keyword and answer-length indicator; not a quality grade.
               </div>
             </div>
           ) : (

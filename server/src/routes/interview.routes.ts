@@ -142,7 +142,7 @@ router.post('/:interviewId/answer', async (req: AuthenticatedRequest, res: Respo
       });
     }
 
-    // AI / Heuristic evaluation of answer
+    // Deterministic offline practice indicator; it is not a live AI evaluation or a quality grade.
     const evalResult = await AIService.evaluateInterviewAnswer(
       question.question_text,
       answerText,

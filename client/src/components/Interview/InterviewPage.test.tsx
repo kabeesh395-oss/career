@@ -50,18 +50,19 @@ describe('Mock interview journey', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start Interview' }));
 
     expect(await screen.findByText('Explain a data pipeline.')).toBeTruthy();
+    expect(screen.getByText(/does not evaluate correctness, clarity, or job readiness/)).toBeTruthy();
     expect(apiClient.api).toHaveBeenCalledWith('/interview/start', expect.objectContaining({
       method: 'POST',
       body: JSON.stringify({ difficulty: 'expert', targetRole: 'Data Scientist' })
     }));
 
     fireEvent.change(screen.getByPlaceholderText(/Write a structured response/), { target: { value: 'I would validate data quality and monitor latency.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit & Score Answer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }));
     expect(await screen.findByText('How do you monitor model drift?')).toBeTruthy();
-    expect(screen.getByText(/Previous Answer Evaluation — Score: 82\/100/)).toBeTruthy();
+    expect(screen.getByText(/Previous Answer Practice Indicator: 82\/100/)).toBeTruthy();
 
     fireEvent.change(screen.getByPlaceholderText(/Write a structured response/), { target: { value: 'I monitor drift using PSI and scheduled validation.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit & Score Answer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }));
 
     await waitFor(() => expect(screen.getByText('85%')).toBeTruthy());
     expect(screen.getByText(/Evidence-based feedback 1/)).toBeTruthy();

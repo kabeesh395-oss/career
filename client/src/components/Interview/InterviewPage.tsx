@@ -132,7 +132,7 @@ export default function InterviewPage() {
         {lastEval && (
           <div className="glass-card" style={{ padding: 18, borderLeft: '3px solid #10b981' }}>
             <div style={{ fontSize: 14, fontWeight: 600, color: '#34d399', marginBottom: 6 }}>
-              Previous Answer Evaluation — Score: {lastEval.score}/100
+              Previous Answer Practice Indicator: {lastEval.score}/100
             </div>
             <p style={{ color: '#cbd5e1', fontSize: 13, margin: '0 0 6px' }}>{lastEval.feedback}</p>
             <p style={{ color: '#94a3b8', fontSize: 12, margin: 0 }}>Suggestion: {lastEval.suggestedImprovement}</p>
@@ -162,7 +162,7 @@ export default function InterviewPage() {
                 disabled={submitting || !answerText.trim()}
                 id="submit-answer"
               >
-                {submitting ? 'Evaluating…' : 'Submit & Score Answer'}
+                {submitting ? 'Calculating indicator…' : 'Submit answer'}
               </button>
             </>
           )}
@@ -186,7 +186,7 @@ export default function InterviewPage() {
           <div style={{ fontSize: 44, fontWeight: 800, marginBottom: 6 }} className="gradient-text">
             {activeInterview.overall_score}%
           </div>
-          <p style={{ color: '#cbd5e1', fontSize: 14, margin: '0 0 4px' }}>Overall Score for {activeInterview.role_target}</p>
+          <p style={{ color: '#cbd5e1', fontSize: 14, margin: '0 0 4px' }}>Average practice indicator for {activeInterview.role_target}</p>
           <p style={{ color: '#94a3b8', fontSize: 12, margin: 0 }}>
             {activeInterview.completed_questions} / {activeInterview.total_questions} questions answered · {activeInterview.difficulty}
           </p>
@@ -196,7 +196,7 @@ export default function InterviewPage() {
           <div key={a.id || i} className="glass-card" style={{ padding: '16px 18px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: '#e2e8f0' }}>Question {i + 1}</span>
-              <span className="badge badge-success">Score: {a.score}/100</span>
+              <span className="badge badge-success">Indicator: {a.score}/100</span>
             </div>
             <p style={{ color: '#cbd5e1', fontSize: 13, margin: '0 0 6px' }}>{a.feedback}</p>
             {a.suggested_improvement && (
@@ -222,7 +222,7 @@ export default function InterviewPage() {
           <div>
             <h2 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 4px' }}>Mock Interview Simulator</h2>
             <p style={{ color: '#94a3b8', fontSize: 13, margin: 0 }}>
-              Target role: <strong style={{ color: '#e2e8f0' }}>{profile?.target_role || 'Full Stack Engineer (default)'}</strong> · Curated difficulty-specific questions; answers are scored with a deterministic rubric, not a live AI evaluator.
+              Target role: <strong style={{ color: '#e2e8f0' }}>{profile?.target_role || 'Full Stack Engineer (default)'}</strong> · Curated difficulty-specific questions. The offline indicator counts generic technical keywords and answer length; it does not evaluate correctness, clarity, or job readiness and is not a live AI evaluator.
             </p>
           </div>
 
@@ -285,7 +285,7 @@ export default function InterviewPage() {
               </div>
               <div style={{ textAlign: 'right' }}>
                 <span className={`badge ${iv.status === 'completed' ? 'badge-success' : 'badge-warning'}`}>{iv.status}</span>
-                {iv.overall_score > 0 && <div style={{ fontSize: 17, fontWeight: 700, color: '#60a5fa', marginTop: 4 }}>{iv.overall_score}%</div>}
+                {iv.overall_score > 0 && <div style={{ fontSize: 17, fontWeight: 700, color: '#60a5fa', marginTop: 4 }}>Practice indicator: {iv.overall_score}%</div>}
               </div>
             </div>
           ))}

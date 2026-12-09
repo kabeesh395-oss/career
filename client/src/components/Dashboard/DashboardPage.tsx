@@ -591,7 +591,7 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
         <MetricCard
           label="Mock Interviews"
           value={analytics?.interviews?.hasData ? `${analytics.interviews.completed}` : '—'}
-          detail={!analytics ? 'Analytics unavailable' : analytics.interviews?.hasData ? `Avg score: ${analytics.interviews.averageScore}%` : 'No interviews yet'}
+          detail={!analytics ? 'Analytics unavailable' : analytics.interviews?.hasData ? `Avg practice indicator: ${analytics.interviews.averageScore}%` : 'No interviews yet'}
           color="#06b6d4"
           icon={<ShieldCheck size={16} color="#06b6d4" />}
         />

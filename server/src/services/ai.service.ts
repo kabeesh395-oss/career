@@ -637,50 +637,35 @@ export class AIService {
     category: string,
     difficulty: string
   ): Promise<AnswerEvaluationOutput> {
-    const words = answerText.trim().split(/\s+/).filter(Boolean);
+    const words = answerText.trim().split(/\\s+/).filter(Boolean);
     const wordCount = words.length;
-
-    if (wordCount < 10) {
-      return {
-        score: 30,
-        clarityScore: 35,
-        technicalScore: 25,
-        feedback: 'The submitted answer is too brief. Elaborate with technical trade-offs, architecture decisions, and real implementation details.',
-        suggestedImprovement: 'Structure your response using the STAR (Situation, Task, Action, Result) format or explicitly address edge cases and system constraints.',
-        modelUsed: 'careerpilot-deterministic-nlp-v1'
-      };
-    }
-
-    // Heuristic keyword evaluation
     const technicalKeywords = [
-      'index', 'cache', 'latency', 'concurrency', 'idempotency', 'rollback', 'transaction', 
+      'index', 'cache', 'latency', 'concurrency', 'idempotency', 'rollback', 'transaction',
       'query', 'security', 'scalability', 'stateless', 'redis', 'postgres', 'docker', 'token', 'async'
     ];
+    const lowerAnswer = answerText.toLowerCase();
+    const matchedKeywords = technicalKeywords.filter(keyword => lowerAnswer.includes(keyword));
+    const keywordSignal = matchedKeywords.length / technicalKeywords.length;
+    const lengthSignal = Math.min(wordCount, 120) / 120;
+    const practiceIndicator = keywordSignal * 70 + lengthSignal * 30;
 
-    const matchedKeywords = technicalKeywords.filter(k => 
-      answerText.toLowerCase().includes(k)
-    );
+    const feedback = [
+      'Offline practice indicator only — this is not an AI evaluation, expert grade, or measure of technical correctness.',
+      `It found ${matchedKeywords.length} of ${technicalKeywords.length} generic technical terms in ${wordCount} words.`,
+      'Keyword presence and answer length do not establish clarity, completeness, or job readiness.'
+    ].join(' ');
 
-    let technicalScore = Math.min(95, 50 + (matchedKeywords.length * 8));
-    let clarityScore = wordCount >= 40 && wordCount <= 200 ? 88 : wordCount > 200 ? 80 : 65;
-
-    const overallScore = Math.round((technicalScore * 0.6) + (clarityScore * 0.4));
-
-    let feedback = `Clear technical articulation. Identified ${matchedKeywords.length} core architectural concepts (${matchedKeywords.slice(0, 3).join(', ')}).`;
-    let improvement = 'To achieve a top-tier rating, quantify real-world failure scenarios and provide specific metrics on latency/throughput trade-offs.';
-
-    if (matchedKeywords.length < 2) {
-      feedback = 'Good foundation, but lacks deeper technical depth and specific terminology.';
-      improvement = 'Incorporate concrete tools, algorithmic complexities (Big-O), and architectural patterns into your explanation.';
-    }
+    const suggestedImprovement = wordCount < 10
+      ? 'Add a structured explanation of your approach, the constraints, alternatives, and how you would verify the result.'
+      : `Use the question-specific criteria for this ${difficulty} ${category} prompt to self-review correctness, trade-offs and failure handling. Ask a qualified reviewer to validate the technical content.`;
 
     return {
-      score: overallScore,
-      clarityScore,
-      technicalScore,
+      score: Math.max(0, Math.min(100, Math.round(practiceIndicator))),
+      clarityScore: 0,
+      technicalScore: 0,
       feedback,
-      suggestedImprovement: improvement,
-      modelUsed: 'careerpilot-deterministic-engine-v1'
+      suggestedImprovement,
+      modelUsed: 'careerpilot-deterministic-practice-indicator-v1'
     };
   }
 }

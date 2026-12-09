@@ -486,7 +486,7 @@ fun InterviewScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Interview practice with adaptive prompts. Gemini assistance is attempted when a user key is configured; a deterministic fallback is used when unavailable.",
+                        text = "Interview practice with adaptive prompts. Gemini is attempted when a user key is configured; the offline fallback is a deterministic heuristic, not an expert grade.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -721,7 +721,7 @@ private fun InterviewHistoryCard(session: InterviewSession) {
                 score = session.overallScore,
                 size = 56.dp,
                 strokeWidth = 5.dp,
-                label = "SCORE"
+                label = "PRACTICE"
             )
         }
     }

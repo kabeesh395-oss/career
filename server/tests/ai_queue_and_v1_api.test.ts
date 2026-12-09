@@ -49,7 +49,21 @@ async function runPhase3BackendTests() {
   const testGeminiKey = 'configured-but-not-called-test-key';
   process.env.GEMINI_API_KEY = testGeminiKey;
   const shortAnswer = await AIService.evaluateInterviewAnswer('Explain database indexing', 'Too short', 'Databases', 'intermediate');
-  assert.equal(shortAnswer.modelUsed, 'careerpilot-deterministic-nlp-v1', 'a short-answer early return must not claim Gemini evaluated it');
+  assert.equal(shortAnswer.modelUsed, 'careerpilot-deterministic-practice-indicator-v1');
+  assert.equal(shortAnswer.clarityScore, 0, 'word count alone must not be presented as a clarity score');
+  assert.equal(shortAnswer.technicalScore, 0, 'keyword presence alone must not be presented as a technical score');
+  assert.match(shortAnswer.feedback, /Offline practice indicator only/);
+  assert.match(shortAnswer.feedback, /does not establish clarity, completeness, or job readiness/);
+  const longerPracticeAnswer = await AIService.evaluateInterviewAnswer(
+    'Explain database indexing',
+    'I would inspect the query plan, review indexes, and measure latency before changing the schema.',
+    'Databases',
+    'intermediate'
+  );
+  assert.equal(longerPracticeAnswer.modelUsed, 'careerpilot-deterministic-practice-indicator-v1');
+  assert.equal(longerPracticeAnswer.clarityScore, 0);
+  assert.equal(longerPracticeAnswer.technicalScore, 0);
+  assert.match(longerPracticeAnswer.feedback, /generic technical terms/);
 
   const originalFetch = globalThis.fetch;
   let geminiResponse: Record<string, unknown> = {

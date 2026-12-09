@@ -267,3 +267,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Found a session-recovery edge case: after an offline browser logout, `cp_logout_pending` intentionally remains so the server session can be revoked later. If the user logged in again before a reload, the stale intent could be replayed during the new session restoration and immediately revoke the newly created session.
 - Successful browser login/signup now clear the stale intent before session restoration; successful logout clears any stale intent, while failed logout preserves it for retry.
 - Added AuthContext regressions for successful re-login, successful revocation and offline intent preservation. Exact-head client CI pending.
+
+
+## 2026-12-09 web mock-interview scoring disclosure
+- Audited the web mock-interview evaluator. Its previous “clarity” and “technical” subscores were derived from answer length and generic keyword presence, not from separate measurements. The feedback text overstated technical quality.
+- Replaced those fabricated subscores with unavailable values and renamed the remaining number as a deterministic practice indicator. Feedback now states the exact inputs counted and explicitly says it does not assess correctness, clarity, completeness or job readiness. The frontend and analytics labels now say “practice indicator”, not “score” or “STAR rubric grade”.
+- Added backend assertions for the disclosure and zeroed subscores, and updated the web interview journey copy/tests. Exact-head CI is pending.
