@@ -65,7 +65,7 @@ interface CareerDao {
     @Query("SELECT * FROM roadmap_items WHERE userId = :userId AND roadmapId = (SELECT id FROM roadmaps WHERE userId = :userId ORDER BY rowid DESC LIMIT 1) ORDER BY phaseNumber ASC, orderIndex ASC")
     fun getRoadmapItemsFlow(userId: String): Flow<List<RoadmapItem>>
 
-    @Query("SELECT * FROM roadmap_items WHERE userId = :userId ORDER BY phaseNumber ASC, orderIndex ASC")
+    @Query("SELECT * FROM roadmap_items WHERE userId = :userId AND roadmapId = (SELECT id FROM roadmaps WHERE userId = :userId ORDER BY rowid DESC LIMIT 1) ORDER BY phaseNumber ASC, orderIndex ASC")
     suspend fun getRoadmapItems(userId: String): List<RoadmapItem>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
