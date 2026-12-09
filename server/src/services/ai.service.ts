@@ -3,7 +3,7 @@ import { getDatabase } from '../db/database.js';
 
 export interface CareerReadinessResult {
   readinessScore: number;
-  marketDemandRating: 'High' | 'Very High' | 'Moderate';
+  marketDemandRating: 'High' | 'Very High' | 'Moderate' | 'Not assessed';
   roleRequirementsSummary: string;
   skillGaps: Array<{
     skillName: string;
@@ -194,7 +194,7 @@ export class AIService {
           if (typeof parsed.readinessScore === 'number' && Array.isArray(parsed.skillGaps)) {
             return {
               readinessScore: Math.min(100, Math.max(0, parsed.readinessScore)),
-              marketDemandRating: parsed.marketDemandRating || 'Very High',
+              marketDemandRating: 'Not assessed',
               roleRequirementsSummary: parsed.roleRequirementsSummary || `AI assessment calibrated for ${targetRole}.`,
               skillGaps: parsed.skillGaps,
               modelUsed: this.getModelName()
@@ -242,7 +242,7 @@ export class AIService {
 
     return {
       readinessScore,
-      marketDemandRating: 'Very High',
+      marketDemandRating: 'Not assessed',
       roleRequirementsSummary: `Evaluation calibrated against production expectations for ${targetRole}. Identified ${skillGaps.length} target skill areas for elevation.`,
       skillGaps,
       modelUsed: 'careerpilot-deterministic-engine-v1'
@@ -529,7 +529,7 @@ export class AIService {
         technicalScore: 25,
         feedback: 'The submitted answer is too brief. Elaborate with technical trade-offs, architecture decisions, and real implementation details.',
         suggestedImprovement: 'Structure your response using the STAR (Situation, Task, Action, Result) format or explicitly address edge cases and system constraints.',
-        modelUsed: this.getApiKey() ? this.getModelName() : 'careerpilot-deterministic-nlp-v1'
+        modelUsed: 'careerpilot-deterministic-nlp-v1'
       };
     }
 

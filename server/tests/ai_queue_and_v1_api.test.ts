@@ -15,7 +15,17 @@ async function runPhase3BackendTests() {
   assert.equal(AIService.normalizeExperienceYears(2), 2);
   assert.equal(AIService.normalizeExperienceYears(undefined), 0);
   assert.equal(AIService.normalizeExperienceYears(-1), 0);
-  console.log('✅ [0/4] Zero-experience profiles are not assigned a false experience boost.');
+  const previousGeminiKey = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  const deterministicReadiness = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
+  assert.equal(deterministicReadiness.modelUsed, 'careerpilot-deterministic-engine-v1');
+  assert.equal(deterministicReadiness.marketDemandRating, 'Not assessed', 'market demand must not be fabricated without market data');
+  process.env.GEMINI_API_KEY = 'configured-but-not-called-test-key';
+  const shortAnswer = await AIService.evaluateInterviewAnswer('Explain database indexing', 'Too short', 'Databases', 'intermediate');
+  assert.equal(shortAnswer.modelUsed, 'careerpilot-deterministic-nlp-v1', 'a short-answer early return must not claim Gemini evaluated it');
+  if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+  else process.env.GEMINI_API_KEY = previousGeminiKey;
+  console.log('✅ [0/4] Zero-experience handling, honest market-data labeling, and AI model attribution verified.');
 
   // 1. Initialize DB
   initDatabase();
