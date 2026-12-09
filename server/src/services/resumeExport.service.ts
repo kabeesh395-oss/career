@@ -110,6 +110,6 @@ export function createResumeDocx(resumeText: string): Buffer {
     { name: 'word/document.xml', content: documentXml },
     { name: 'word/styles.xml', content: stylesXml },
     { name: 'word/_rels/document.xml.rels', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>` }
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` }
   ]);
 }

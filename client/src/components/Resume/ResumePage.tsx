@@ -148,13 +148,14 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
       const escaped = content.text.replace(/[&<>]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[character]!));
       const title = content.filename.replace(/[&<>"]/g, '');
       printWindow.document.open();
+      printWindow.onload = () => printWindow.print();
       printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>
         @page { size: A4; margin: 18mm; }
         body { font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 10.5pt; line-height: 1.45; }
         h1 { font-size: 17pt; margin: 0 0 14pt; overflow-wrap: anywhere; }
         pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
         @media screen { body { max-width: 780px; margin: 32px auto; padding: 24px; } }
-      </style></head><body><h1>${title}</h1><pre>${escaped}</pre><script>window.addEventListener('load', () => window.print());</script></body></html>`);
+      </style></head><body><h1>${title}</h1><pre>${escaped}</pre></body></html>`);
       printWindow.document.close();
     } catch (err: any) {
       printWindow.close();
