@@ -475,14 +475,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun addOrUpdateSkill(skillName: String, category: String, level: Int) {
         viewModelScope.launch {
-            repository.addOrUpdateUserSkill(
-                UserSkill(
-                    skillName = skillName,
-                    category = category,
-                    proficiencyLevel = level,
-                    verified = level >= 4
-                )
-            )
+            repository.addOrUpdateUserSkill(createSelfReportedSkill(skillName, category, level))
             refreshNextBestAction()
             _userMessage.value = "Skill '$skillName' updated (Level $level/5)."
         }

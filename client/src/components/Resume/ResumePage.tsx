@@ -552,9 +552,12 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
 
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: 28, fontWeight: 800, color: jdAnalysisResult.overallMatchPercent >= 70 ? '#10b981' : jdAnalysisResult.overallMatchPercent >= 45 ? '#f59e0b' : '#ef4444' }}>
-                    {jdAnalysisResult.overallMatchPercent}%
+                    {jdAnalysisResult.technicalSkillsRequired?.length ? `${jdAnalysisResult.overallMatchPercent}%` : 'Not assessed'}
                   </div>
-                  <div style={{ fontSize: 11, color: '#94a3b8' }}>Overall Skill Match</div>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>Overall Skill Match (heuristic)</div>
+                  <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 6 }}>
+                    Matches are text/catalog overlaps from the resume and/or profile; they do not verify proficiency or predict an employer ATS ranking.
+                  </div>
                 </div>
               </div>
 

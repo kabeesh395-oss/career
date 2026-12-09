@@ -951,8 +951,8 @@ class CareerRepository(
             dao.insertAnalyticsEvent(
                 AnalyticsEvent(
                     userId = currentUid(),
-                    eventName = "Learning Verified & Completed",
-                    detail = "Mastered '${resource.title}' (+${resource.estimatedMinutes}m competency credit)"
+                    eventName = "Learning Progress Updated",
+                    detail = "User marked '${resource.title}' complete (+${resource.estimatedMinutes}m self-reported learning credit)"
                 )
             )
             return@withContext true
@@ -1506,6 +1506,18 @@ class CareerRepository(
             )
         )
     }
+}
+
+internal fun createSelfReportedSkill(skillName: String, category: String, level: Int): UserSkill {
+    require(skillName.isNotBlank() && category.isNotBlank())
+    require(level in 1..5)
+    return UserSkill(
+        skillName = skillName.trim(),
+        category = category.trim(),
+        proficiencyLevel = level,
+        verified = false,
+        source = "self_reported"
+    )
 }
 
 internal fun applyCareerStarterRole(profile: UserProfile, userId: String, roleName: String): UserProfile {

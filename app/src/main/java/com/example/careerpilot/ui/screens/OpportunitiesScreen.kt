@@ -439,7 +439,7 @@ private fun OpportunityHeaderBanner(
                 HeaderStatPill(
                     icon = Icons.Default.Link,
                     label = "Direct Links",
-                    value = "100% Verified",
+                    value = "Links listed",
                     tint = AccentCyanLight,
                     bg = AccentCyan.copy(alpha = 0.12f),
                     modifier = Modifier.weight(1f)

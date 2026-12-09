@@ -4,7 +4,7 @@ import { generateToken } from '../src/middleware/auth.js';
 import { AIService } from '../src/services/ai.service.js';
 import { NextBestActionService } from '../src/services/nextBestAction.service.js';
 import { AnalyticsService } from '../src/services/analytics.service.js';
-import { parseResumeContent } from '../src/services/resume.service.js';
+import { analyzeJobDescription, parseResumeContent } from '../src/services/resume.service.js';
 
 async function runSecurityAndE2ETests() {
   console.log('\n======================================================');
@@ -106,6 +106,27 @@ async function runSecurityAndE2ETests() {
   const parsed = parseResumeContent(sampleResumeText);
   if (!parsed.extractedSkills.includes('TypeScript') || !parsed.extractedSkills.includes('PostgreSQL') || !parsed.hasMetrics) {
     throw new Error(`❌ RESUME PARSER FAILED: extractedSkills=${JSON.stringify(parsed.extractedSkills)}, hasMetrics=${parsed.hasMetrics}`);
+  }
+
+  const profileOnlyMatch = analyzeJobDescription(
+    'We require TypeScript and PostgreSQL experience for this role.',
+    '',
+    ['TypeScript']
+  );
+  if (!profileOnlyMatch.summary.includes('do not independently verify proficiency') ||
+      profileOnlyMatch.summary.includes('verified matches') ||
+      !profileOnlyMatch.matchedSkills.some(skill => skill.skill === 'TypeScript' && skill.evidenceInResume.includes('self-reported'))) {
+    throw new Error('JD matching must describe profile-only skills as self-reported, not verified.');
+  }
+
+  const noTechnicalRequirements = analyzeJobDescription(
+    'We value communication, collaboration, ownership, and a willingness to learn.',
+    '',
+    []
+  );
+  if (noTechnicalRequirements.overallMatchPercent !== 0 ||
+      !noTechnicalRequirements.summary.includes('score was not assessed')) {
+    throw new Error('JD matching must not invent a baseline score when no technical requirements are detected.');
   }
 
   const resumeScore = await AIService.analyzeResumeAgainstRole(

@@ -249,7 +249,7 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
         <div style={{ marginBottom: 14 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 4px' }}>Technical Skills Catalog</h3>
           <p style={{ color: '#94a3b8', fontSize: 12.5, margin: 0 }}>
-            Search verified technical competencies from the database and add them to your profile.
+            Search the canonical skill catalog and add skills to your profile. Proficiency you record remains self-reported until independently verified.
           </p>
         </div>
 

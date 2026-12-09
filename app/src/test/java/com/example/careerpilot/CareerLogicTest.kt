@@ -4,6 +4,7 @@ import com.example.careerpilot.data.model.*
 import com.example.careerpilot.data.repository.BenchmarkCatalog
 import com.example.careerpilot.data.repository.applyCareerStarterRole
 import com.example.careerpilot.data.repository.buildAtsResumeText
+import com.example.careerpilot.data.repository.createSelfReportedSkill
 import com.example.careerpilot.data.repository.shouldSeedInitialCodingChallenges
 import org.junit.Assert.*
 import org.junit.Test
@@ -35,6 +36,14 @@ class CareerLogicTest {
         val resources = BenchmarkCatalog.INITIAL_LEARNING_RESOURCES
         assertTrue("Curated learning resources should exist", resources.isNotEmpty())
         assertTrue(resources.any { it.second.contains("Martin Kleppmann") })
+    }
+
+    @Test
+    fun testHighSelfReportedSkillIsNotMarkedVerified() {
+        val skill = createSelfReportedSkill("Python", "Programming", 5)
+        assertEquals(5, skill.proficiencyLevel)
+        assertFalse(skill.verified)
+        assertEquals("self_reported", skill.source)
     }
 
     @Test

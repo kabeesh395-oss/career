@@ -230,7 +230,10 @@ export function analyzeJobDescription(
 
     if (isDirectMatch) {
       // Find real sentence evidence from resume
-      let evidence = `Demonstrated competency in ${required} detected in profile and resume analysis.`;
+      const profileSkillMatch = userSkills.some(skill => skill.toLowerCase() === reqLower);
+      let evidence = profileSkillMatch
+        ? 'Listed in Career Hub profile (self-reported unless separately verified).'
+        : 'Detected in extracted resume text.';
       if (resumeText) {
         const sentences = resumeText.split(/[.\n\r]+/);
         const matchSentence = sentences.find(s => s.toLowerCase().includes(reqLower));
@@ -250,7 +253,7 @@ export function analyzeJobDescription(
       partialSkills.push({
         skill: required,
         relatedSkillFound: foundRelated,
-        reason: `Candidate possesses foundational experience in ${foundRelated}, facilitating rapid transition to ${required}.`
+        reason: `The profile or resume lists related skill ${foundRelated}; verify whether this experience transfers to ${required}.`
       });
       continue;
     }
@@ -263,17 +266,19 @@ export function analyzeJobDescription(
     });
   }
 
-  // Calculate genuine match percentage based on real metrics
+  // Deterministic text/catalog overlap estimate; this is not an employer ATS result.
   const totalRequired = uniqueTechSkills.length;
   let overallMatchPercent = 0;
   if (totalRequired > 0) {
     const rawScore = (matchedSkills.length * 1.0) + (partialSkills.length * 0.5);
     overallMatchPercent = Math.min(100, Math.max(10, Math.round((rawScore / totalRequired) * 100)));
   } else {
-    overallMatchPercent = 65; // Baseline when JD has general descriptions
+    overallMatchPercent = 0; // No technical requirements means no match score is assessed.
   }
 
-  const summary = `Extracted ${uniqueTechSkills.length} required technical skills and ${softSkillsRequired.length} soft skills. Found ${matchedSkills.length} verified matches, ${partialSkills.length} transferable competencies, and ${missingSkills.length} skill gaps.`;
+  const summary = totalRequired === 0
+    ? 'No technical requirements could be extracted from this job description; the skill match score was not assessed.'
+    : `Extracted ${uniqueTechSkills.length} technical and ${softSkillsRequired.length} soft-skill requirements. Found ${matchedSkills.length} direct resume/profile text matches, ${partialSkills.length} related-skill overlaps, and ${missingSkills.length} skill gaps. Matches do not independently verify proficiency.`;
 
   return {
     jobRoleDetected,
