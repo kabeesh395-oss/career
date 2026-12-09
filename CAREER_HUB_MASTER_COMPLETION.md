@@ -213,3 +213,8 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Removed assumed USD offer values from the salary negotiation calculator. New sessions start blank/zero until the user enters base, equity, sign-on and bonus values; display currency follows the device locale.
 - Replaced unsupported Tier-1 band and market-percentile claims with an input-based-model disclosure. Negotiation templates now use currency placeholders and instruct users to provide their own comparable market evidence; the calculator does not supply salary benchmarks.
 - Added unit tests for zero defaults and absence of built-in USD/market-percentile claims. Android CI pending.
+
+
+## 2026-12-09 client test worker stability
+- The client test job on older Quality Gate #165 remained in progress at the Vitest test step while build, Android, backend and security jobs had completed. To reduce worker pressure and avoid uncontrolled parallel test processes, Vitest is now configured for a two-worker thread pool and CI passes explicit `--maxWorkers=2 --minWorkers=1` limits.
+- This is a resource-stability mitigation, not a claim that the hanging test job has passed. Exact-head CI remains required.

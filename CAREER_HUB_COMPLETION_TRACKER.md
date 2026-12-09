@@ -107,3 +107,5 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Peer matchmaking is explicitly marked unavailable: verified-peer/smart-pairing claims removed, scheduling disabled until a real directory/calendar integration exists, and the fake booking-success message removed. This feature remains incomplete.
 
 - Salary calculator no longer preloads assumed USD salary/equity/sign-on/bonus amounts or labels results as a Tier-1 market band. It starts blank, formats in device locale and labels scenario templates as input-based, not market data. Unit tests added; CI pending.
+
+- Client CI stability: Vitest worker concurrency capped at two in `vite.config.ts` and the workflow command. Quality Gate #165's client test step was still running at last check; the mitigation awaits a new exact-head run.

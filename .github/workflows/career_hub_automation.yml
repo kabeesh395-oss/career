@@ -328,4 +328,4 @@ jobs:
           retention-days: 1
 
       - name: Run Client Tests
-        run: npm test -- --run
+        run: npm test -- --maxWorkers=2 --minWorkers=1
