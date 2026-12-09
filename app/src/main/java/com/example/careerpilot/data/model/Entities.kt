@@ -196,10 +196,10 @@ data class AnalyticsEvent(
 )
 
 data class SalaryNegotiationState(
-    val baseSalary: Double = 165000.0,
-    val equityGrant: Double = 200000.0,
-    val signOn: Double = 20000.0,
-    val bonusPercent: Double = 15.0,
+    val baseSalary: Double = 0.0,
+    val equityGrant: Double = 0.0,
+    val signOn: Double = 0.0,
+    val bonusPercent: Double = 0.0,
     val selectedScenarioIndex: Int = 0
 )
 

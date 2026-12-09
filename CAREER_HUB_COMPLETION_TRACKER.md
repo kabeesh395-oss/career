@@ -105,3 +105,5 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Added stable-ID isolation test. Existing legacy rows remain under `legacy_user`; no arbitrary reassignment. CI pending.
 
 - Peer matchmaking is explicitly marked unavailable: verified-peer/smart-pairing claims removed, scheduling disabled until a real directory/calendar integration exists, and the fake booking-success message removed. This feature remains incomplete.
+
+- Salary calculator no longer preloads assumed USD salary/equity/sign-on/bonus amounts or labels results as a Tier-1 market band. It starts blank, formats in device locale and labels scenario templates as input-based, not market data. Unit tests added; CI pending.

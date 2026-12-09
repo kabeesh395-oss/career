@@ -207,3 +207,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## 2026-12-09 peer booking honesty correction
 - Peer matchmaking had advertised verified peers, smart pairing and calendar booking even though the Android ViewModel only displayed a hardcoded success message and created no session or invitation. The screen now discloses that the peer directory/scheduling integration is not connected, labels any listing/availability unverified, and disables booking. The ViewModel no longer claims that a session or calendar invite was created.
 - Peer matchmaking remains an unavailable integration, not a completed feature. CI pending.
+
+
+## 2026-12-09 salary calculator defaults and claims
+- Removed assumed USD offer values from the salary negotiation calculator. New sessions start blank/zero until the user enters base, equity, sign-on and bonus values; display currency follows the device locale.
+- Replaced unsupported Tier-1 band and market-percentile claims with an input-based-model disclosure. Negotiation templates now use currency placeholders and instruct users to provide their own comparable market evidence; the calculator does not supply salary benchmarks.
+- Added unit tests for zero defaults and absence of built-in USD/market-percentile claims. Android CI pending.

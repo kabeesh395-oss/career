@@ -267,10 +267,10 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                         val parts = prof.targetSalary.split(";")
                         if (parts.size >= 5) {
                             _salaryNegotiation.value = SalaryNegotiationState(
-                                baseSalary = parts[0].toDoubleOrNull() ?: 165000.0,
-                                equityGrant = parts[1].toDoubleOrNull() ?: 200000.0,
-                                signOn = parts[2].toDoubleOrNull() ?: 20000.0,
-                                bonusPercent = parts[3].toDoubleOrNull() ?: 15.0,
+                                baseSalary = parts[0].toDoubleOrNull() ?: 0.0,
+                                equityGrant = parts[1].toDoubleOrNull() ?: 0.0,
+                                signOn = parts[2].toDoubleOrNull() ?: 0.0,
+                                bonusPercent = parts[3].toDoubleOrNull() ?: 0.0,
                                 selectedScenarioIndex = parts[4].toIntOrNull() ?: 0
                             )
                         }
