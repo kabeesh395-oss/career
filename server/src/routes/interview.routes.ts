@@ -10,7 +10,7 @@ const router = Router();
 router.use(authenticate);
 
 const StartInterviewSchema = z.object({
-  targetRole: z.string().optional(),
+  targetRole: z.string().trim().min(2).max(120).optional(),
   difficulty: z.enum(['junior', 'intermediate', 'advanced', 'expert']).default('intermediate')
 });
 

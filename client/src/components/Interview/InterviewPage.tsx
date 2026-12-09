@@ -222,7 +222,7 @@ export default function InterviewPage() {
           <div>
             <h2 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 4px' }}>Mock Interview Simulator</h2>
             <p style={{ color: '#94a3b8', fontSize: 13, margin: 0 }}>
-              Target role: <strong style={{ color: '#e2e8f0' }}>{profile?.target_role || 'Full Stack Engineer (default)'}</strong> · Answer evaluation uses deterministic rubric scoring.
+              Target role: <strong style={{ color: '#e2e8f0' }}>{profile?.target_role || 'Full Stack Engineer (default)'}</strong> · Curated difficulty-specific questions; answers are scored with a deterministic rubric, not a live AI evaluator.
             </p>
           </div>
 

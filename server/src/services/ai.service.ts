@@ -501,48 +501,81 @@ export class AIService {
     targetRole: string,
     difficulty: string = 'intermediate'
   ): Promise<InterviewQuestionItem[]> {
-    const questionPool: Record<string, InterviewQuestionItem[]> = {
-      'Full Stack Engineer': [
-        {
-          questionNumber: 1,
-          questionText: 'How do you design a robust state synchronization layer between a React frontend and an Express/Node.js backend with optimistic UI updates?',
-          category: 'Architecture & Fullstack',
-          difficulty: 'intermediate',
-          idealRubric: 'Expect discussion on client-side cache mutation, rollback on server error, idempotency keys, and reconciliation.'
-        },
-        {
-          questionNumber: 2,
-          questionText: 'Explain the difference between SQL database indexing strategies (B-Tree vs Hash) and how you optimize slow join queries under high read concurrency.',
-          category: 'Databases & Performance',
-          difficulty: 'advanced',
-          idealRubric: 'Candidate should explain EXPLAIN ANALYZE, composite indexes, query plans, index selectivity, and connection pooling.'
-        },
-        {
-          questionNumber: 3,
-          questionText: 'How do you prevent security vulnerabilities like XSS, CSRF, and SQL Injection in a modern TypeScript web application?',
-          category: 'Security & Auth',
-          difficulty: 'intermediate',
-          idealRubric: 'Mentions parameterized SQL queries, CSP headers, HttpOnly SameSite cookies, input sanitization, and output encoding.'
-        },
-        {
-          questionNumber: 4,
-          questionText: 'Describe how you structure a CI/CD pipeline using Docker and GitHub Actions for zero-downtime deployment.',
-          category: 'DevOps & CI/CD',
-          difficulty: 'intermediate',
-          idealRubric: 'Mentions lint/test stages, multi-stage Docker builds, image tagging, blue-green or rolling deployments, and health check validation.'
-        },
-        {
-          questionNumber: 5,
-          questionText: 'How would you architect a real-time collaborative notification service handling 100,000 active concurrent WebSocket connections?',
-          category: 'Distributed Systems',
-          difficulty: 'advanced',
-          idealRubric: 'Mentions Redis Pub/Sub or Kafka broker, horizontal WebSocket server scaling, sticky sessions or stateless connection manager, and backpressure.'
-        }
+    type QuestionSeed = { questionText: string; category: string; idealRubric: string };
+    const levels = ['junior', 'intermediate', 'advanced', 'expert'];
+    const level = levels.includes(difficulty) ? difficulty : 'intermediate';
+
+    const fullStackBanks: Record<string, QuestionSeed[]> = {
+      junior: [
+        { questionText: 'In a small React application, how would you display data returned by a Node.js API and show loading or error states?', category: 'Frontend Fundamentals', idealRubric: 'Expect component state, request lifecycle, loading/error handling, and clear user feedback.' },
+        { questionText: 'Explain what an HTTP GET request does and how an Express route can return JSON to a browser.', category: 'Web Fundamentals', idealRubric: 'Expect request/response basics, route handlers, status codes, and JSON serialization.' },
+        { questionText: 'A React button appears not to update the screen after a click. How would you investigate?', category: 'Debugging', idealRubric: 'Expect event wiring, state updates, console errors, rendering, and a minimal reproduction.' },
+        { questionText: 'What is the difference between a SQL table, a row, and a primary key? Give a practical example.', category: 'Databases', idealRubric: 'Expect accurate relational concepts and a simple user/order example.' },
+        { questionText: 'How would you use Git branches and a pull request when making your first change to a shared application?', category: 'Team Practices', idealRubric: 'Expect an isolated branch, small commits, tests, review, and no direct default-branch edits.' }
+      ],
+      intermediate: [
+        { questionText: 'How do you design robust state synchronization between a React frontend and an Express backend with optimistic UI updates?', category: 'Architecture & Fullstack', idealRubric: 'Expect client cache mutation, rollback on server error, idempotency keys, and reconciliation.' },
+        { questionText: 'How do you prevent XSS, CSRF, and SQL injection in a TypeScript web application?', category: 'Security & Auth', idealRubric: 'Expect parameterized SQL, output encoding, CSP, secure session design, and validated inputs.' },
+        { questionText: 'Describe a CI pipeline for a React and Node.js application and which checks must pass before merge.', category: 'DevOps & CI/CD', idealRubric: 'Expect lint/type checks, unit/integration tests, production build, secret scanning, and review.' },
+        { questionText: 'A dashboard endpoint becomes slow after the user table grows. How would you investigate and improve it?', category: 'Databases & Performance', idealRubric: 'Expect query plans, indexes, pagination, N+1 detection, and measurement.' },
+        { questionText: 'How would you test a REST endpoint that creates a record and must not create duplicates when a client retries?', category: 'API Reliability', idealRubric: 'Expect schema validation, idempotency, transaction boundaries, unique constraints, and retry tests.' }
+      ],
+      advanced: [
+        { questionText: 'Explain SQL B-Tree versus Hash indexes and how you optimize slow joins under high read concurrency.', category: 'Databases & Performance', idealRubric: 'Expect EXPLAIN ANALYZE, composite indexes, query plans, selectivity, and connection pooling.' },
+        { questionText: 'How would you architect a real-time collaborative notification service handling 100,000 concurrent WebSocket connections?', category: 'Distributed Systems', idealRubric: 'Expect broker/pub-sub, horizontal scaling, backpressure, connection lifecycle, and observability.' },
+        { questionText: 'A write succeeds in the database but the API times out before the client receives the response. How do you prevent duplicates?', category: 'Distributed Systems', idealRubric: 'Expect idempotency keys, transaction semantics, retry-safe APIs, and reconciliation.' },
+        { questionText: 'How would you design authorization for multi-tenant data so one customer cannot access another customer records?', category: 'Security & Auth', idealRubric: 'Expect user-scoped queries, authorization middleware, tenant isolation tests, and least privilege.' },
+        { questionText: 'A background job queue experiences retries and partial failures. How do you make processing reliable?', category: 'Reliability Engineering', idealRubric: 'Expect idempotent workers, bounded retries, dead-letter handling, leases, and metrics.' }
+      ],
+      expert: [
+        { questionText: 'You own architecture for a multi-team SaaS platform. How would you set technical standards without blocking delivery?', category: 'Architecture Leadership', idealRubric: 'Expect architecture principles, decision records, paved roads, ownership boundaries, and feedback.' },
+        { questionText: 'How would you prioritize reliability, security, performance, and feature delivery when engineering capacity is constrained?', category: 'Technical Strategy', idealRubric: 'Expect risk-based prioritization, measurable SLOs, incident data, and transparent trade-offs.' },
+        { questionText: 'Describe how you would lead a response to a cross-region outage affecting authentication and customer data access.', category: 'Incident Leadership', idealRubric: 'Expect incident command, containment, communication, recovery, evidence preservation, and postmortem actions.' },
+        { questionText: 'How would you decide whether to split a monolith into services, and how would you reduce migration risk?', category: 'Platform Architecture', idealRubric: 'Expect domain boundaries, operational costs, incremental migration, and rollback strategy.' },
+        { questionText: 'How do you build an engineering review culture that catches security and reliability defects early?', category: 'Engineering Leadership', idealRubric: 'Expect threat modeling, automated checks, ownership, blameless review, and learning metrics.' }
       ]
     };
 
-    const questions = questionPool[targetRole] || questionPool['Full Stack Engineer'];
-    return questions;
+    const genericBanks: Record<string, QuestionSeed[]> = {
+      junior: [
+        { questionText: 'Describe a coursework, personal, or practice project related to ' + targetRole + '. What did you build and learn?', category: 'Role Readiness', idealRubric: 'Expect personal contribution, problem statement, learning, and honest scope.' },
+        { questionText: 'Explain one fundamental concept used in ' + targetRole + ' as if teaching a beginner.', category: 'Role Readiness', idealRubric: 'Expect a correct explanation, simple example, and awareness of limits.' },
+        { questionText: 'When you encounter an unfamiliar tool or task in ' + targetRole + ', how do you learn it and verify your understanding?', category: 'Learning Agility', idealRubric: 'Expect documentation, small experiments, feedback, and evidence of learning.' },
+        { questionText: 'Describe a simple problem you faced while working toward ' + targetRole + ' and the steps you took to solve it.', category: 'Problem Solving', idealRubric: 'Expect a structured process and concrete result.' },
+        { questionText: 'How do you respond when a teammate reviews your work and asks for changes?', category: 'Communication', idealRubric: 'Expect listening, clarifying, prioritizing feedback, and follow-through.' }
+      ],
+      intermediate: [
+        { questionText: 'Walk through how you would plan and deliver a moderately complex assignment in ' + targetRole + '.', category: 'Role Readiness', idealRubric: 'Expect requirements, milestones, risks, testing, and communication.' },
+        { questionText: 'A deliverable related to ' + targetRole + ' is failing unexpectedly. How would you isolate the cause and restore a reliable result?', category: 'Problem Solving', idealRubric: 'Expect reproduction, evidence, hypothesis testing, mitigation, and follow-up.' },
+        { questionText: 'Describe a trade-off you made while working toward ' + targetRole + '. What alternatives did you consider?', category: 'Decision Making', idealRubric: 'Expect options, constraints, measurable trade-offs, and reasoned decision.' },
+        { questionText: 'How do you verify the quality and completeness of work in ' + targetRole + ' before handoff?', category: 'Quality & Reliability', idealRubric: 'Expect acceptance criteria, checks, documentation, and clear handoff.' },
+        { questionText: 'Describe a disagreement with a teammate about an approach relevant to ' + targetRole + '. How did you resolve it?', category: 'Communication', idealRubric: 'Expect respectful discussion, evidence, alignment, and outcome.' }
+      ],
+      advanced: [
+        { questionText: 'Design an approach for a complex, high-impact problem in ' + targetRole + '. Explain the architecture or operating model and trade-offs.', category: 'Systems Thinking', idealRubric: 'Expect constraints, alternatives, failure modes, scalability, and measurable outcomes.' },
+        { questionText: 'A critical ' + targetRole + ' workflow has repeated incidents. How would you lead diagnosis, mitigation, and prevention?', category: 'Reliability Engineering', idealRubric: 'Expect incident response, root-cause analysis, observability, corrective actions, and ownership.' },
+        { questionText: 'What security, privacy, or compliance risks would you examine in a high-impact ' + targetRole + ' project?', category: 'Risk & Security', idealRubric: 'Expect threat identification, data minimization, controls, verification, and residual risk.' },
+        { questionText: 'How would you scale a ' + targetRole + ' process or system while maintaining quality under growing demand?', category: 'Scalability', idealRubric: 'Expect bottleneck measurement, capacity planning, automation, and quality safeguards.' },
+        { questionText: 'How do you decide whether to pay down technical or process debt versus delivering a new requirement in ' + targetRole + '?', category: 'Prioritization', idealRubric: 'Expect impact/risk, opportunity cost, staged remediation, and transparent decisions.' }
+      ],
+      expert: [
+        { questionText: 'Set a multi-year technical or operational strategy for a ' + targetRole + ' function. How would you translate it into measurable execution?', category: 'Strategic Leadership', idealRubric: 'Expect strategy, outcomes, capability roadmap, governance, and feedback loops.' },
+        { questionText: 'How would you align multiple teams around a major ' + targetRole + ' change when they have competing priorities?', category: 'Organizational Leadership', idealRubric: 'Expect stakeholder mapping, decision rights, sequencing, communication, and accountability.' },
+        { questionText: 'Describe how you would allocate limited investment across reliability, innovation, talent development, and operational risk in ' + targetRole + '.', category: 'Investment Prioritization', idealRubric: 'Expect evidence-based portfolio decisions, risk weighting, and measurable outcomes.' },
+        { questionText: 'A major ' + targetRole + ' decision has long-term consequences but incomplete information. How do you decide and preserve optionality?', category: 'Executive Judgment', idealRubric: 'Expect assumptions, reversible decisions, scenarios, guardrails, and review points.' },
+        { questionText: 'How do you develop senior capability and succession in a ' + targetRole + ' team without creating single points of failure?', category: 'People Leadership', idealRubric: 'Expect coaching, documentation, delegation, cross-training, and measurable growth.' }
+      ]
+    };
+
+    const isFullStack = /full[\s-]?stack/i.test(targetRole);
+    const bank = (isFullStack ? fullStackBanks : genericBanks)[level];
+    return bank.map((seed, index) => ({
+      questionNumber: index + 1,
+      questionText: seed.questionText,
+      category: seed.category,
+      difficulty: level,
+      idealRubric: seed.idealRubric
+    }));
   }
 
   public static async evaluateInterviewAnswer(

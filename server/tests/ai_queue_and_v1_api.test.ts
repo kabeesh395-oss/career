@@ -15,6 +15,17 @@ async function runPhase3BackendTests() {
   assert.equal(AIService.normalizeExperienceYears(2), 2);
   assert.equal(AIService.normalizeExperienceYears(undefined), 0);
   assert.equal(AIService.normalizeExperienceYears(-1), 0);
+  for (const difficulty of ['junior', 'intermediate', 'advanced', 'expert']) {
+    const fullStackQuestions = await AIService.generateInterviewQuestions('Full Stack Engineer', difficulty);
+    assert.equal(fullStackQuestions.length, 5);
+    assert.ok(fullStackQuestions.every(question => question.difficulty === difficulty), 'Full Stack question bank must match ' + difficulty);
+    assert.deepEqual(fullStackQuestions.map(question => question.questionNumber), [1, 2, 3, 4, 5]);
+
+    const roleQuestions = await AIService.generateInterviewQuestions('AI / Machine Learning Engineer', difficulty);
+    assert.equal(roleQuestions.length, 5);
+    assert.ok(roleQuestions.every(question => question.difficulty === difficulty && question.category === 'Role Readiness'));
+    assert.ok(roleQuestions.every(question => question.questionText.includes('AI / Machine Learning Engineer')));
+  }
   const previousGeminiKey = process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_API_KEY;
   const deterministicReadiness = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
