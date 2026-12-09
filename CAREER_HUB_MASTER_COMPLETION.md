@@ -145,3 +145,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - The Android search service previously marked any successful Gemini text response as `isLiveSearch=true`, even when Google Search grounding metadata and cited source URLs were absent. It also substituted the generic label `Google Search Grounding` as a claimed query.
 - Live status now requires at least one actual provider-reported search query and one HTTPS grounding source. Responses without both are discarded and returned as explicitly unverified; HTTP-only links are rejected. Added contract tests for missing metadata, missing sources, HTTP-only sources and valid grounded evidence.
 - Commit: `31f8b70b78f9a66888bb34459aa43cc3d64ab479`. Exact-head CI pending.
+
+
+## 2026-12-09 signup profile integrity correction
+- New server accounts were previously seeded with `Software Engineer`, one year of experience and `Full Stack Engineer` despite no user-provided career information. The profile update creation path also defaulted target role/industry to Full Stack Engineer/Tech.
+- Signup now stores an empty headline, zero experience and a null target role. Profile creation without user-supplied role/industry keeps them unset. This aligns with the new readiness/roadmap 422 behavior until the user chooses a supported role.
+- Added HTTP regression assertions for blank headline, zero experience, null target role and incomplete onboarding.
+- Commit: `25a15f5494ab397a680f8c2726af24964f54d2cb`. Exact-head CI pending.
