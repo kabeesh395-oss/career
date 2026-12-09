@@ -172,3 +172,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Incomplete users are shown the setup on sign-in. They can defer without falsely completing onboarding; the dashboard then exposes a resume-setup action. The dismissed state resets when the authenticated user changes.
 - Role presets now use aspiring/target-role language and no longer inject US salary ranges into a user's profile; existing salary expectations are preserved. Added frontend and backend regressions for the onboarding journey, deferred/reopened flow, supported roles, required role, zero experience and completion persistence.
 - Implementation and tests are committed; exact-head CI is pending.
+
+
+## 2026-12-09 onboarding role allowlist
+- The onboarding API now rejects roles outside the server's supported readiness benchmark catalog instead of persisting a role that cannot be assessed. Added a backend regression for unsupported-role rejection.

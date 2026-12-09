@@ -298,6 +298,11 @@ router.post('/onboarding', (req: AuthenticatedRequest, res: Response, next) => {
   try {
     const userId = req.user!.id;
     const { targetRole, experienceYears, selectedSkillIds } = OnboardingSchema.parse(req.body);
+    if (!AIService.getSupportedRoles().includes(targetRole)) {
+      return res.status(422).json({
+        error: { code: 'UNSUPPORTED_TARGET_ROLE', message: 'Choose a target role from the supported role catalog.' }
+      });
+    }
     const db = getDatabase();
     const resolvedRole = targetRole;
 

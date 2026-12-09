@@ -165,6 +165,13 @@ try {
   assert.equal(onboardingSkill?.verified, 0);
   assert.equal(onboardingSkill?.source, 'onboarding');
 
+  const unsupportedRoleOnboarding = await request('/api/profile/onboarding', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ targetRole: 'Unmapped Specialist Role', experienceYears: 0, selectedSkillIds: [] })
+  });
+  assert.equal(unsupportedRoleOnboarding.status, 422, 'onboarding must reject roles without a supported readiness benchmark');
+
   const invalidOnboarding = await request('/api/profile/onboarding', {
     method: 'POST',
     headers: authHeaders,
