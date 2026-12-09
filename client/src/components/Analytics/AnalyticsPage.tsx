@@ -29,6 +29,16 @@ export default function AnalyticsPage() {
 
   const hasAnyData = analytics?.hasSufficientData;
 
+  if (error && !analytics) {
+    return (
+      <div role="alert" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 320, gap: 12, padding: 24, textAlign: 'center' }}>
+        <h2 style={{ color: '#f8fafc', fontSize: 18, margin: 0 }}>Analytics unavailable</h2>
+        <p style={{ color: '#94a3b8', fontSize: 14, maxWidth: 420, margin: 0 }}>{error}</p>
+        <button type="button" onClick={loadAnalytics} style={{ marginTop: 8, padding: '8px 14px', borderRadius: 8, border: '1px solid currentColor', background: 'transparent', color: '#cbd5e1', cursor: 'pointer' }}>Retry analytics</button>
+      </div>
+    );
+  }
+
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       {/* Page Header */}
@@ -57,16 +67,16 @@ export default function AnalyticsPage() {
             </div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
               <span style={{ fontSize: 32, fontWeight: 800, color: hasAnyData ? '#34d399' : '#94a3b8' }}>
-                {hasAnyData ? 'Activity Recorded' : 'Awaiting Activity'}
+                {hasAnyData ? 'Career Records Available' : 'No Career Records Yet'}
               </span>
               <span className={`badge ${hasAnyData ? 'badge-success' : 'badge-neutral'}`}>
-                {`${analytics?.activityEventCount || 0} Events Recorded`}
+                {`${analytics?.activityEventCount || 0} Telemetry Events`}
               </span>
             </div>
             <p style={{ color: '#94a3b8', fontSize: 12.5, marginTop: 6, maxWidth: 650 }}>
               {hasAnyData
                 ? `Saved career records are available for progress summaries. The event feed below shows recent application activity; it is not a security audit log.`
-                : 'No historical telemetry recorded yet. Perform actions across the platform (upload a resume, assess skills, complete milestones, or try a mock interview) to log telemetry.'}
+                : 'No saved career records were found. Add a skill, resume analysis, project, roadmap task, learning record, or completed interview to populate progress summaries.'}
             </p>
           </div>
 
@@ -232,12 +242,12 @@ export default function AnalyticsPage() {
           Recent Career Activity
         </h3>
         <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>
-          Recent application events. This feed is informational and is not a security audit log.
+          Recent career events recorded by the application. This feed is informational and is not a security audit log.
         </p>
 
         {(!analytics?.recentActivity || analytics.recentActivity.length === 0) ? (
           <div style={{ padding: '24px 0', textAlign: 'center', color: '#64748b', fontSize: 13 }}>
-            No activity events recorded yet. New application actions will appear here when event tracking is enabled.
+            No events recorded yet. Tracked career actions will appear here when they are saved.
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

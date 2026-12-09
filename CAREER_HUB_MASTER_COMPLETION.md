@@ -255,3 +255,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - The offline fallback now labels its result as a deterministic practice heuristic, discloses that it is not an AI or expert assessment, reports the observable term/word counts, and avoids claiming technical correctness. Follow-up prompt selection is deterministic for a given answer instead of random.
 - Conversational answer records no longer fabricate separate technical-depth or communication-clarity subscores; both are stored as unavailable (0) and the UI displays “Not measured”. The overall value is labeled as a practice estimate.
 - Added unit tests for offline disclosure, bounded scoring and deterministic prompt selection. Exact-head Android CI is required before marking this verified.
+
+
+## 2026-12-09 dashboard analytics failure-state correction
+- The Analytics page previously rendered empty-state metric cards after the dashboard analytics API failed, which could make an outage look like a user with no data. It now presents a dedicated unavailable state with a working retry action until a successful response arrives.
+- Updated telemetry copy to distinguish saved career records from raw telemetry-event counts and removed stale text claiming event tracking was not enabled.
+- Added client regression tests for API failure, retry, and successful recovery. Exact-head CI pending.
