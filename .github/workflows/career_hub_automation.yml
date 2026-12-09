@@ -113,6 +113,12 @@ jobs:
       - name: "Install Server Dependencies (TASK-002: Bypasses client/)"
         run: npm ci
 
+      - name: Report Server Dependency Vulnerabilities
+        shell: bash
+        run: |
+          npm audit --json > /tmp/server-npm-audit.json || true
+          node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/server-npm-audit.json','utf8')); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, findings:Object.entries(r.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))},null,2))"
+
       - name: Compile Backend TypeScript
         run: |
           npm run build
@@ -223,6 +229,12 @@ jobs:
 
       - name: Install Client Dependencies
         run: npm ci
+
+      - name: Report Client Dependency Vulnerabilities
+        shell: bash
+        run: |
+          npm audit --json > /tmp/client-npm-audit.json || true
+          node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/client-npm-audit.json','utf8')); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, findings:Object.entries(r.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))},null,2))"
 
       - name: Build Client
         run: npm run build
