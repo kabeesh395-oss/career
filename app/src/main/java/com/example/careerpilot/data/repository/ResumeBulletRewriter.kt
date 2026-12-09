@@ -5,6 +5,7 @@ import com.example.careerpilot.data.model.BulletRewriteOption
 import com.example.careerpilot.data.remote.gemini.GeminiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 

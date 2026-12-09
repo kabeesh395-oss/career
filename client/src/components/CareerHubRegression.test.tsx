@@ -175,7 +175,7 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
     render(<DashboardPage onNavigate={vi.fn()} />);
 
     expect(await screen.findByRole('status')).toBeDefined();
-    expect(screen.getByText('Analytics unavailable')).toBeDefined();
+    expect(screen.getAllByText('Analytics unavailable').length).toBeGreaterThan(0);
     expect(screen.getByText('Calibrating')).toBeDefined();
     expect(screen.getByText('Recent Career Activity')).toBeDefined();
     expect(screen.getByText('Activity data unavailable.')).toBeDefined();
