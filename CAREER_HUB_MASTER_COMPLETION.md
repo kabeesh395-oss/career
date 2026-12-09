@@ -139,3 +139,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Readiness now scores an empty skill profile at 0, derives gaps from the configured role matrix, and allows Gemini only to provide a constrained explanation. Numeric score and gaps remain deterministic. Unsupported roles return `assessmentAvailable=false`; `/career/analyze` and `/roadmap/generate` return 422 instead of persisting a generic Full Stack result. Added a Cloud Infrastructure Engineer matrix.
 - Added tests for empty-profile zero score, unsupported-role no-assessment, Gemini unable to inflate score/suppress gaps, and HTTP 422/no-write behavior for unsupported or missing roles.
 - Commit: `4ee8edd8cb8d87ffbe774bc3c6ee9a4567d687e4`. Exact-head CI pending.
+
+
+## 2026-12-09 grounded-search evidence validation
+- The Android search service previously marked any successful Gemini text response as `isLiveSearch=true`, even when Google Search grounding metadata and cited source URLs were absent. It also substituted the generic label `Google Search Grounding` as a claimed query.
+- Live status now requires at least one actual provider-reported search query and one HTTPS grounding source. Responses without both are discarded and returned as explicitly unverified; HTTP-only links are rejected. Added contract tests for missing metadata, missing sources, HTTP-only sources and valid grounded evidence.
+- Commit: `31f8b70b78f9a66888bb34459aa43cc3d64ab479`. Exact-head CI pending.
