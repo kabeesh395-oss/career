@@ -894,7 +894,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     // === PEER MATCHING ACTIONS ===
     fun bookPeerSession(peer: PeerMatch) {
         viewModelScope.launch {
-            _userMessage.value = "Peer mock session booked with ${peer.peerName}! Calendar invite generated."
+            _userMessage.value = "Peer scheduling is not connected. No session or calendar invitation was created."
         }
     }
 

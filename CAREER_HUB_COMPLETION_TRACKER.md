@@ -103,3 +103,5 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-09 coding sandbox account isolation
 - Coding challenge completion is now stored on per-account challenge rows. Room 6→7 adds `userId`; DAO reads and updates are owner-filtered and each authenticated user gets stable-ID copies of the starter challenges.
 - Added stable-ID isolation test. Existing legacy rows remain under `legacy_user`; no arbitrary reassignment. CI pending.
+
+- Peer matchmaking is explicitly marked unavailable: verified-peer/smart-pairing claims removed, scheduling disabled until a real directory/calendar integration exists, and the fake booking-success message removed. This feature remains incomplete.

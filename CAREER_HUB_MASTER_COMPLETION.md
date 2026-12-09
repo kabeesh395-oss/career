@@ -202,3 +202,8 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Found a second local progress-isolation issue: coding challenge completion was stored on global challenge rows. Added `userId` to coding challenges in the same Room 6→7 migration, owner-filtered list/detail queries, owner-scoped completion toggles, and per-account stable-ID copies of starter challenges.
 - Added a unit test for stable IDs within one account and distinct IDs across accounts. Existing unowned challenge rows remain under `legacy_user` after migration rather than being assigned to an arbitrary account.
 - Android migration/build/tests await exact-head CI.
+
+
+## 2026-12-09 peer booking honesty correction
+- Peer matchmaking had advertised verified peers, smart pairing and calendar booking even though the Android ViewModel only displayed a hardcoded success message and created no session or invitation. The screen now discloses that the peer directory/scheduling integration is not connected, labels any listing/availability unverified, and disables booking. The ViewModel no longer claims that a session or calendar invite was created.
+- Peer matchmaking remains an unavailable integration, not a completed feature. CI pending.
