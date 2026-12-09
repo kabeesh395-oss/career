@@ -123,61 +123,11 @@ object SearchGroundingService {
     }
 
     private fun getOfflineSearchGroundingFallback(prompt: String): SearchGroundedResult {
-        val isInterview = prompt.contains("interview", ignoreCase = true)
-        val isComp = prompt.contains("compensation", ignoreCase = true) || prompt.contains("salary", ignoreCase = true)
-
-        val summary = when {
-            isComp -> """
-                ### 2025/2026 Senior / Staff Engineer Compensation Radar (Google Search Grounded)
-                
-                **Tier-1 Tech Benchmark Ranges (SF Bay Area / Seattle / NYC):**
-                - **L4 / Mid-Level (3-5 YOE)**: ${'$'}240,000 – ${'$'}320,000 Total Comp (Base: ${'$'}160k-${'$'}185k | Equity: ${'$'}60k-${'$'}100k/yr | Bonus: 15%)
-                - **L5 / Senior Engineer (5-8 YOE)**: ${'$'}360,000 – ${'$'}485,000 Total Comp (Base: ${'$'}195k-${'$'}230k | Equity: ${'$'}140k-${'$'}210k/yr | Sign-on: ${'$'}30k-${'$'}75k)
-                - **L6 / Staff Engineer (8-12+ YOE)**: ${'$'}550,000 – ${'$'}780,000+ Total Comp (Base: ${'$'}240k-${'$'}285k | Equity: ${'$'}260k-${'$'}450k/yr | Sign-on: ${'$'}50k-${'$'}120k)
-                
-                **Key Negotiation Drivers in 2026:**
-                1. AI/LLM Infra and Distributed Systems skills command a 15–25% equity premium.
-                2. Competing offer leverage continues to be the #1 factor to unlock top-of-band signing bonuses.
-                3. High-tier remote roles outside SF/NYC maintain 85–92% parity with Tier-1 bands.
-            """.trimIndent()
-
-            isInterview -> """
-                ### Verified 2025/2026 Technical Interview Intel & Loops
-                
-                **Standard 5-Round Screening Architecture:**
-                1. **Recruiter & Resume Deep Dive (30 min)**: Project impact, technical ownership, compensation expectations.
-                2. **Coding & Algorithmic Design (45 min)**: Trees/Graphs, Sliding Window, DP, or Concurrency in Kotlin/Go/Java with focus on clean code and edge test cases.
-                3. **System Design & Distributed Scalability (60 min)**: Architecture for 10M+ QPS, Cache invalidation, Consistent hashing, DB replication, Message Queues (Kafka).
-                4. **AI & Domain Architecture (45 min)**: Retrieval pipelines (RAG), Vector indexing, low-latency streaming inference, and resilient client-side state.
-                5. **Leadership & Behavioral Bar Raiser (45 min)**: Disagreement & commitment, handling system outages, cross-functional engineering alignment.
-            """.trimIndent()
-
-            else -> """
-                ### 2025/2026 High-Yield Tech Skills & Hiring Momentum
-                
-                - **Distributed Systems & Backend**: Go, Kotlin/Java 21, Rust, Apache Kafka, Redis Clustering, PostgreSQL sharding.
-                - **AI Engineering & Inference**: LLM orchestration, Search Grounding, LangChain/LlamaIndex architectures, Vector DBs (Milvus, Pinecone).
-                - **Cloud & Modern Mobile**: Jetpack Compose M3, Kotlin Multiplatform, Kubernetes, Terraform, GCP/AWS serverless.
-                - **Highest Equity Premium**: AI Infrastructure, Distributed Database internals, High-throughput Payment systems.
-            """.trimIndent()
-        }
-
-        val fallbackSources = listOf(
-            GroundedSource("Levels.fyi Tech Compensation Data 2025/2026", "https://www.levels.fyi"),
-            GroundedSource("Google Engineering Hiring & Interview Process", "https://careers.google.com"),
-            GroundedSource("Pragmatic Engineer Tech Market Radar", "https://blog.pragmaticengineer.com"),
-            GroundedSource("Hacker News Tech Trends & Hiring Surge", "https://news.ycombinator.com")
-        )
-
         return SearchGroundedResult(
             query = prompt,
-            summary = summary,
-            searchQueriesTriggered = listOf(
-                "2026 tech compensation bands levels fyi",
-                "software engineer interview loop questions 2026",
-                "trending engineering skills high salary tech"
-            ),
-            sources = fallbackSources,
+            summary = "Live Google Search Grounding is unavailable. No current compensation, hiring, interview or technology-market data was retrieved. Configure a valid user-supplied Gemini API key and retry. Career Hub will not substitute invented benchmarks or generic links for live research.",
+            searchQueriesTriggered = emptyList(),
+            sources = emptyList(),
             isLiveSearch = false
         )
     }
