@@ -74,13 +74,13 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## Remaining work
 
-1. Verify exact-head Quality Gate #150 and subsequent runs; fix any failures.
-2. Complete remaining frontend critical journeys for onboarding/profile, JD matching, navigation, dynamic personalized sprint planning, and responsive/accessibility behavior.
+1. Verify the current exact-head GitHub Actions quality gate and fix every failure. Do not infer success from queued runs or Vercel preview checks.
+2. Complete the remaining dynamic personalized sprint-planning journey and finish route-by-route responsive/accessibility/broken-link audits. Onboarding, profile presets, JD matching and primary navigation now have explicit frontend/backend regressions; their latest code is awaiting CI.
 3. Complete route-by-route mobile/tablet/desktop, keyboard, screen-reader and broken-link audit.
 4. Verify native PDF/DOCX file-save behavior on a physical Android device; unit/CI coverage alone is not device verification.
-5. Use the authenticated `/edge-ai/verify` action against a live deployment when available; it reports reachability without exposing the credential. Real connectivity is currently unverified.
+5. Use the authenticated `/edge-ai/verify` action against a live deployment when available; real Gemini connectivity is currently unverified.
 6. Verify cross-origin HTTPS cookie/CORS behavior on an actual deployment when Vercel build quota permits.
-7. Verify production deployment and physical Android behavior only when access is available.
+7. Verify production deployment only when deployment access and build quota are available.
 8. Obtain explicit merge approval for PR #11 and PR #12. Neither is merged.
 
 ## Recovery procedure

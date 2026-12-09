@@ -299,8 +299,7 @@ router.post('/onboarding', (req: AuthenticatedRequest, res: Response, next) => {
     const userId = req.user!.id;
     const { targetRole, experienceYears, selectedSkillIds } = OnboardingSchema.parse(req.body);
     const db = getDatabase();
-    const existingProfile = db.prepare('SELECT target_role FROM profiles WHERE user_id = ?').get(userId) as { target_role?: string } | undefined;
-    const resolvedRole = targetRole ?? existingProfile?.target_role ?? 'Full Stack Engineer';
+    const resolvedRole = targetRole;
 
     for (const skillId of selectedSkillIds) {
       const skillExists = db.prepare('SELECT id FROM skills WHERE id = ?').get(skillId);
