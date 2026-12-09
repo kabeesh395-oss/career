@@ -61,7 +61,7 @@ Do not describe the product as zero-cloud, zero-data-leakage, or GDPR-certified.
 ### Interview evaluation
 
 - The web mock-interview flow currently uses a deterministic practice indicator based on generic technical-keyword presence and answer length. It is not a live AI evaluation, expert grade, or assessment of correctness/clarity. The UI and analytics label it as a practice indicator.
-- The Android conversational interview attempts Gemini when a user key is configured. If Gemini is unavailable, it uses a deterministic offline heuristic and discloses that limitation. The numeric result is a practice estimate, not a verified qualification.
+- The Android structured interview path uses a deterministic indicator based on question-keyword coverage and answer length; it does not generate separate technical-depth or communication-clarity subscores. The Android conversational path attempts Gemini when a user key is configured and uses a disclosed deterministic fallback otherwise. Both are practice aids, not verified qualifications.
 
 ## 5. Resume and career workflows
 

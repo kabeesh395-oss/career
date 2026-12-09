@@ -243,7 +243,7 @@ fun InterviewScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
-                                    text = if (eval.category == "Conversational Probing") "Conversational Practice Evaluation" else "Round Evaluation Feedback",
+                                    text = "Practice Evaluation",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
@@ -253,7 +253,7 @@ fun InterviewScreen(
                                 score = eval.score,
                                 size = 52.dp,
                                 strokeWidth = 5.dp,
-                                label = if (eval.category == "Conversational Probing") "PRACTICE" else "SCORE"
+                                label = "PRACTICE"
                             )
                         }
 
@@ -272,7 +272,7 @@ fun InterviewScreen(
                                     .padding(8.dp)
                             ) {
                                 Text("Technical Depth", fontSize = 11.sp, color = TextSecondary)
-                                Text(if (eval.category == "Conversational Probing" || eval.technicalScore <= 0) "Not measured" else "${eval.technicalScore}/100", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
+                                Text("Not measured", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
                             }
                             Column(
                                 modifier = Modifier
@@ -282,14 +282,14 @@ fun InterviewScreen(
                                     .padding(8.dp)
                             ) {
                                 Text("Communication Clarity", fontSize = 11.sp, color = TextSecondary)
-                                Text(if (eval.category == "Conversational Probing" || eval.clarityScore <= 0) "Not measured" else "${eval.clarityScore}/100", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = PrimaryBlueLighter)
+                                Text("Not measured", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = PrimaryBlueLighter)
                             }
                         }
 
                         if (eval.feedback.isNotBlank()) {
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = if (eval.category == "Conversational Probing") "Evaluation method & feedback:" else "Analysis & Trade-off Observations:",
+                                text = "Practice method & feedback:",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextSecondary

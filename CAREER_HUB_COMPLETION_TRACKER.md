@@ -187,3 +187,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 ## 2026-12-09 personalized sprint status correction
 - Confirmed the Android repository already generates a distinct 7-day practice sprint from the user's saved current-role skill gap, using its skill name, role, current self-reported level, required level and priority. Account-scoped persistence and milestone sequencing have unit coverage. This is deterministic gap-driven personalization, not Gemini-generated content; no AI-generation claim is made.
+
+
+## 2026-12-09 Android structured interview honesty
+- The second Android structured-interview path also used keyword/answer-length calculations to emit optimistic technical and clarity subscores. Replaced those with a transparent question-keyword/length practice indicator, zeroed the unsupported subscores, disclosed the method in feedback, and updated the screen to label all results as practice estimates with subscores “Not measured”.
+- Added pure unit tests for keyword coverage, bounded indicators, whitespace handling and empty keyword catalogs. Architecture documentation now distinguishes the structured offline path from the optional Gemini conversational path. Exact-head Android CI pending.

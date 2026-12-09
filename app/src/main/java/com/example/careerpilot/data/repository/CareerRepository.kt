@@ -91,6 +91,17 @@ internal fun buildSkillSprintFromGap(userId: String, gap: SkillGap): SkillSprint
     )
 }
 
+internal fun calculateInterviewPracticeIndicator(answerText: String, keywords: List<String>): Pair<Int, Int> {
+    val normalizedAnswer = answerText.lowercase()
+    val distinctKeywords = keywords.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
+    val matchedKeywords = distinctKeywords.count { normalizedAnswer.contains(it) }
+    val wordCount = answerText.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+    val keywordSignal = if (distinctKeywords.isEmpty()) 0f else matchedKeywords.toFloat() / distinctKeywords.size
+    val lengthSignal = min(wordCount, 120).toFloat() / 120f
+    val indicator = (keywordSignal * 70f + lengthSignal * 30f).roundToInt().coerceIn(0, 100)
+    return indicator to matchedKeywords
+}
+
 internal fun isSprintReadyToClaim(sprint: SkillSprint): Boolean =
     sprint.milestoneTasks.isNotEmpty() &&
         sprint.completedMilestones == sprint.milestoneTasks.size &&
@@ -788,29 +799,13 @@ class CareerRepository(
     ): InterviewAnswer = withContext(Dispatchers.IO) {
         val uid = currentUid()
         val question = BenchmarkCatalog.INTERVIEW_QUESTIONS[questionIndex]
-        val lowerAnswer = answerText.lowercase()
+        val (practiceIndicator, matchedKeywords) = calculateInterviewPracticeIndicator(answerText, question.keywords)
+        val wordCount = answerText.trim().split(Regex("\\s+")).count { it.isNotBlank() }
 
-        val keywordMatches = question.keywords.count { lowerAnswer.contains(it.lowercase()) }
-        val keywordRatio = keywordMatches.toFloat() / max(1, question.keywords.size).toFloat()
-
-        val wordCount = answerText.split(Regex("\\s+")).count { it.isNotBlank() }
-
-        val clarityScore = when {
-            wordCount in 35..180 -> 90
-            wordCount in 20..300 -> 78
-            else -> 60
-        }
-
-        val technicalScore = min(98, (keywordRatio * 75f + min(25f, (wordCount / 5f))).roundToInt())
-        val score = ((clarityScore * 0.4f) + (technicalScore * 0.6f)).roundToInt()
-
-        val feedback = when {
-            score >= 85 -> "Outstanding answer! Articulated the core architectural trade-offs, addressed latency bottlenecks, and demonstrated staff-level clarity."
-            score >= 70 -> "Solid technical foundation. Touched upon the essential components, but could be elevated by providing specific production metrics and edge case mitigations."
-            else -> "Good preliminary attempt. Expand your response with concrete system components like distributed caches, query plans, or idempotency keys."
-        }
-
-        val improvement = "Recommendation: Frame your answers using the STAR method (Situation, Task, Action, Result) and explicitly mention performance trade-offs."
+        val feedback = "Offline practice indicator only — not an AI evaluation or expert grade. " +
+            "It detected $matchedKeywords of " + question.keywords.distinct().size + " question keywords across $wordCount words. " +
+            "Keyword presence and answer length do not establish technical correctness, clarity, or job readiness."
+        val improvement = "Use the question rubric to review missing concepts, trade-offs and failure cases. Ask a qualified reviewer to validate technical correctness."
 
         val answer = InterviewAnswer(
             userId = uid,
@@ -821,9 +816,9 @@ class CareerRepository(
             difficulty = question.difficulty,
             rubric = question.rubric,
             answerText = answerText,
-            score = score,
-            clarityScore = clarityScore,
-            technicalScore = technicalScore,
+            score = practiceIndicator,
+            clarityScore = 0,
+            technicalScore = 0,
             feedback = feedback,
             suggestedImprovement = improvement
         )
@@ -831,7 +826,7 @@ class CareerRepository(
         dao.insertInterviewAnswer(answer)
 
         val answers = dao.getInterviewAnswers(sessionId, uid)
-        val avgScore = if (answers.isNotEmpty()) answers.map { it.score }.average().roundToInt() else score
+        val avgScore = if (answers.isNotEmpty()) answers.map { it.score }.average().roundToInt() else practiceIndicator
         val session = dao.getInterviewSession(sessionId, uid)
         if (session != null) {
             val isCompleted = answers.size >= session.totalQuestions
@@ -840,21 +835,10 @@ class CareerRepository(
                     completedQuestions = answers.size,
                     overallScore = avgScore,
                     status = if (isCompleted) "completed" else "in_progress",
-                    feedbackSummary = if (isCompleted) "Interview completed with overall score $avgScore%." else session.feedbackSummary
+                    updatedAt = System.currentTimeMillis()
                 )
             )
         }
-
-        recalibrateAudit(uid)
-
-        dao.insertAnalyticsEvent(
-            AnalyticsEvent(
-                userId = uid,
-                eventName = "Interview Answer Submitted",
-                detail = "Question ${questionIndex + 1} scored $score/100"
-            )
-        )
-
         answer
     }
 
