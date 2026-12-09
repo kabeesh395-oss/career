@@ -222,6 +222,58 @@ jobs:
           path: app/build/reports/tests/testDebugUnitTest
           retention-days: 14
 
+  # Apply only npm's compatible security fixes after the normal test jobs pass.
+  dependency-lock-remediation:
+    name: "Compatible Dependency Lockfile Remediation"
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [backend-verification, client-verification]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Apply and verify compatible server dependency fixes
+        working-directory: server
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts || true
+          npm ci
+          npm run build
+          npm run test:auth-http
+          npm run test:phase3
+          npm run test:assessment-validation
+
+      - name: Apply and verify compatible client dependency fixes
+        working-directory: client
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts || true
+          npm ci
+          npm run build
+          npm test -- --run
+
+      - name: Commit verified dependency lockfile updates
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add server/package-lock.json client/package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "security(deps): apply compatible npm audit fixes"
+            git push origin "HEAD:${{ github.head_ref }}"
+          else
+            echo "No additional compatible lockfile updates."
+          fi
+
   # Client verification for the Vite/TypeScript web application
   client-verification:
     name: "Client Build & Tests"
