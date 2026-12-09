@@ -248,15 +248,21 @@ class ComprehensiveAppTestSuite {
     // =========================================================================
     @Test
     fun test5_FunctionalityTest_EnginesAndFeatures() {
-        // Feature A: Resume Bullet Rewriter (Google X-Y-Z Formula)
+        // Feature A: Fact-preserving resume bullet review.
+        // Missing metrics or achievements must never be fabricated to fill an X-Y-Z template.
         val rawBullet = "Worked on backend APIs to improve system speed and helped with SQL database queries."
         val analysis = ResumeBulletRewriter.analyzeAndRewriteBullet(rawBullet, "Senior Backend Engineer")
         assertTrue("Should detect weak action verbs like 'worked on' or 'helped with'", analysis.passiveVoiceDetected)
         assertTrue("Should detect missing metrics", analysis.missingMetrics)
-        assertEquals("Should produce 3 calibrated X-Y-Z variants", 3, analysis.options.size)
-        assertTrue(analysis.options.any { it.style == "METRIC_MAX" })
-        assertTrue(analysis.options.any { it.style == "ARCHITECTURE_FOCUSED" })
-        assertTrue(analysis.options.any { it.style == "SCALE_AND_QUALITY" })
+        assertEquals("Should produce one fact-preserving rewrite", 1, analysis.options.size)
+        val safeOption = analysis.options.single()
+        assertEquals("FACT_PRESERVING", safeOption.style)
+        assertTrue(safeOption.rewrittenText.contains("backend APIs"))
+        assertTrue(safeOption.rewrittenText.contains("SQL database queries"))
+        assertFalse(safeOption.rewrittenText.contains("42%"))
+        assertFalse(safeOption.rewrittenText.contains("99.9%"))
+        assertEquals(0, safeOption.impactScore)
+        assertTrue(safeOption.measuredByY.contains("No verified metric"))
 
         // Feature B: Target Job Matcher ATS Evaluator
         val targetPosting = JobMatcherEngine.PRESET_JOB_POSTINGS.first { it.id == "preset_google_l4" }
