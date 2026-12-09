@@ -152,3 +152,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Signup now stores an empty headline, zero experience and a null target role. Profile creation without user-supplied role/industry keeps them unset. This aligns with the new readiness/roadmap 422 behavior until the user chooses a supported role.
 - Added HTTP regression assertions for blank headline, zero experience, null target role and incomplete onboarding.
 - Commit: `25a15f5494ab397a680f8c2726af24964f54d2cb`. Exact-head CI pending.
+
+
+## 2026-12-09 nine-pillar scoring integrity correction
+- `ReadinessService` previously assigned a default technical-skills score of 70 when any skill was saved but no target-role calibration existed. When gaps existed, it derived a score from average gap size rather than the persisted role-analysis score. The projects/GitHub pillar awarded completion-ratio scores even when projects had no repository/deployment URL, and confidence was not used to scale pillar contribution in the overall score.
+- Technical readiness now uses only a `career_analysis_generated` event matching the active target role; saved skills/gaps without a matching analysis are visible as evidence but contribute no score. The project pillar requires an HTTPS repository/deployment link to score, caps confidence at 0.4 because ownership/content are not verified, and clearly records that limitation. Overall readiness now weights both pillar score and observed coverage by the pillar's evidence confidence.
+- Tests now cover uncalibrated skills (score/confidence 0), role-matched analysis score, project records without links (score/confidence 0), and low-confidence user-provided links.
+- Commit: `e952f866082990eb8b7a7d7517540f7e104518bf`. Exact-head CI pending.
