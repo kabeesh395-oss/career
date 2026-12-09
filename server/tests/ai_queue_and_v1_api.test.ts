@@ -53,6 +53,7 @@ async function runPhase3BackendTests() {
   assert.equal(shortAnswer.clarityScore, 0, 'word count alone must not be presented as a clarity score');
   assert.equal(shortAnswer.technicalScore, 0, 'keyword presence alone must not be presented as a technical score');
   assert.match(shortAnswer.feedback, /Offline practice indicator only/);
+  assert.match(shortAnswer.feedback, /in 2 words/, 'word count must split on actual whitespace');
   assert.match(shortAnswer.feedback, /does not establish clarity, completeness, or job readiness/);
   const longerPracticeAnswer = await AIService.evaluateInterviewAnswer(
     'Explain database indexing',

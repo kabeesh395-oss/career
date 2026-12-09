@@ -279,3 +279,8 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Replaced stale architecture claims that described the app as zero-cloud/GDPR-certified, implied active Qualcomm NPU inference, and described client-side real-time rubric evaluation/WebSockets that are not implemented.
 - The architecture document now describes the actual React/Compose/Express/SQLite stack, cookie+CSRF browser auth, native bearer auth, Gemini data flows and key handling, deterministic interview practice indicators, resume export paths, disabled peer scheduling, CSP residual scope and deployment/device verification limits.
 - Documentation-only change; source behavior unchanged. Exact-head CI still required for the combined branch changes.
+
+
+## 2026-12-09 practice-indicator word-count regression
+- During source review, caught an escaping error in the new whitespace-splitting expression that would have counted the literal sequence rather than normal word boundaries. Corrected the regex and added an assertion that the two-word sample is reported as two words.
+- This fix is included before the next exact-head CI run; no test is marked passed until Actions reports a completed successful job.

@@ -637,7 +637,7 @@ export class AIService {
     category: string,
     difficulty: string
   ): Promise<AnswerEvaluationOutput> {
-    const words = answerText.trim().split(/\\s+/).filter(Boolean);
+    const words = answerText.trim().split(/\s+/).filter(Boolean);
     const wordCount = words.length;
     const technicalKeywords = [
       'index', 'cache', 'latency', 'concurrency', 'idempotency', 'rollback', 'transaction',
