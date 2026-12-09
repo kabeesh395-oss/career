@@ -156,8 +156,8 @@ interface CareerDao {
     @Update
     suspend fun updateLearningResource(resource: LearningResource)
 
-    @Query("DELETE FROM learning_resources")
-    suspend fun clearLearningResources()
+    @Query("DELETE FROM learning_resources WHERE userId = :userId")
+    suspend fun clearLearningResources(userId: String)
 
     // Integrations
     @Query("SELECT * FROM integrations WHERE userId = :userId")

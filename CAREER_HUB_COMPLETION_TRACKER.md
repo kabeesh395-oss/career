@@ -113,3 +113,5 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Client verification job now has a 30-minute timeout in addition to the two-worker Vitest cap; this prevents a stalled test process from holding the workflow indefinitely. Awaiting exact-head CI.
 
 - Coding sandbox: static structural checks no longer auto-mark challenges complete or claim complexity verification. Users can separately record practice as self-reported; UI says code was not executed or externally graded. CI pending.
+
+- Android learning resources/progress are now account-scoped: each authenticated user gets their own rows; list/detail reads and progress mutations filter by owner. New-account copies start with empty progress and notes. Legacy rows remain under `legacy_user`; unit test added, CI pending.

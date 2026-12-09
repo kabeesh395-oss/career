@@ -30,6 +30,22 @@ internal fun skillSprintIdForUser(userId: String, templateId: String): String =
 internal fun codingChallengeIdForUser(userId: String, templateId: String): String =
     "challenge_${UUID.nameUUIDFromBytes((userId + ":" + templateId).toByteArray(Charsets.UTF_8))}"
 
+internal fun assignLearningResourcesToUser(userId: String, templates: List<LearningResource>): List<LearningResource> =
+    templates.map { template ->
+        template.copy(
+            id = 0,
+            userId = userId,
+            status = "NOT_STARTED",
+            progressPercent = 0,
+            startedAt = null,
+            completedAt = null,
+            lastStudiedAt = null,
+            studyMinutesSpent = 0,
+            notes = "",
+            isCompleted = false
+        )
+    }
+
 internal fun isSkillGapForActiveRole(gap: SkillGap, activeRole: String): Boolean =
     activeRole.isNotBlank() && gap.targetRole.trim().equals(activeRole.trim(), ignoreCase = true)
 
@@ -118,7 +134,10 @@ class CareerRepository(
         if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getInterviewsFlow(uid)
     }
 
-    val learningResourcesFlow: Flow<List<LearningResource>> = dao.getLearningResourcesFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val learningResourcesFlow: Flow<List<LearningResource>> = userIdFlow.flatMapLatest { uid ->
+        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getLearningResourcesFlow(uid)
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val integrationsFlow: Flow<List<IntegrationAccount>> = userIdFlow.flatMapLatest { uid ->
@@ -186,9 +205,9 @@ class CareerRepository(
             )
         }
 
-        // Global Presets Initialization (catalog items shared across users)
-        val existingResources = dao.getLearningResources()
-        if (existingResources.isEmpty()) {
+        // Each account gets its own progress rows for the shared curated learning catalog.
+        val existingResources = dao.getLearningResources(uid)
+        if (uid.isNotBlank() && uid != "legacy_user" && existingResources.isEmpty()) {
             val learningList = listOf(
                 LearningResource(
                     title = "Mastering Distributed Systems & Consistency Patterns",
@@ -276,7 +295,7 @@ class CareerRepository(
                     isCompleted = false
                 )
             )
-            dao.insertLearningResources(learningList)
+            dao.insertLearningResources(assignLearningResourcesToUser(uid, learningList))
         }
 
         val existingPostings = dao.getJobPostings()
@@ -945,7 +964,7 @@ class CareerRepository(
     // REAL LEARNING RESOURCE WORKFLOW
     // ==========================================
     suspend fun startLearningResource(resourceId: Long) = withContext(Dispatchers.IO) {
-        val resource = dao.getLearningResource(resourceId) ?: return@withContext
+        val resource = dao.getLearningResource(resourceId, currentUid()) ?: return@withContext
         val now = System.currentTimeMillis()
         val updated = resource.copy(
             status = "IN_PROGRESS",
@@ -970,7 +989,7 @@ class CareerRepository(
         newProgressPercent: Int,
         userNotes: String
     ) = withContext(Dispatchers.IO) {
-        val resource = dao.getLearningResource(resourceId) ?: return@withContext
+        val resource = dao.getLearningResource(resourceId, currentUid()) ?: return@withContext
         val now = System.currentTimeMillis()
         val totalMinutes = resource.studyMinutesSpent + max(0, additionalMinutes)
         val cappedPercent = if (resource.status == "COMPLETED") 100 else newProgressPercent.coerceIn(0, 95)
@@ -997,7 +1016,7 @@ class CareerRepository(
         selectedQuizIndex: Int,
         userNotes: String
     ): Boolean = withContext(Dispatchers.IO) {
-        val resource = dao.getLearningResource(resourceId) ?: return@withContext false
+        val resource = dao.getLearningResource(resourceId, currentUid()) ?: return@withContext false
         val isQuizCorrect = selectedQuizIndex == resource.quizCorrectIndex
 
         if (isQuizCorrect) {
@@ -1035,7 +1054,7 @@ class CareerRepository(
     }
 
     suspend fun resetLearningResource(resourceId: Long) = withContext(Dispatchers.IO) {
-        val resource = dao.getLearningResource(resourceId) ?: return@withContext
+        val resource = dao.getLearningResource(resourceId, currentUid()) ?: return@withContext
         val updated = resource.copy(
             status = "NOT_STARTED",
             progressPercent = 0,

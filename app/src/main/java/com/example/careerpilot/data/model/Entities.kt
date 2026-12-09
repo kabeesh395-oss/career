@@ -142,6 +142,7 @@ data class InterviewAnswer(
 @Entity(tableName = "learning_resources")
 data class LearningResource(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val userId: String = "legacy_user",
     val title: String,
     val provider: String,
     val url: String,
