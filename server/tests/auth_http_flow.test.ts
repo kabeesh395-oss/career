@@ -98,6 +98,17 @@ try {
     body: JSON.stringify({ targetRole: 'AI / Machine Learning Engineer', experienceYears: -1, selectedSkillIds: ['unknown-skill'] })
   });
   assert.equal(invalidOnboarding.status, 422);
+  const unknownSkillOnboarding = await request('/api/profile/onboarding', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ targetRole: 'AI / Machine Learning Engineer', experienceYears: 0, selectedSkillIds: ['unknown-skill'] })
+  });
+  assert.equal(unknownSkillOnboarding.status, 422);
+  assert.equal(
+    (database.prepare('SELECT COUNT(*) as count FROM user_skills WHERE user_id = ? AND skill_id = ?').get(signupBody.user.id, 'unknown-skill') as { count: number }).count,
+    0,
+    'unknown skills must not be silently accepted'
+  );
 
   // Assessment endpoints must validate exact server-issued IDs and persist only valid attempts.
   const assessmentQuestionsResponse = await request('/api/assessments/aptitude/questions', { headers: authHeaders });
