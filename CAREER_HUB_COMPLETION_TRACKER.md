@@ -15,7 +15,7 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 | Aptitude answer-ID validation | P0 | Verified | Exactly q1–q5 required; missing, extra, arbitrary and non-string answers rejected; schema and authenticated API regressions passed in Quality Gate #86 |
 | Assessment API and persistence | P0 | Verified | Authenticated questions endpoint hides answer key; invalid attempt returns 422 and writes no evidence; valid attempt writes one evidence row and updates aptitude readiness |
 | Nine readiness pillars | P1 | Verified (backend) | Regression seeds user-scoped evidence for all nine pillars and verifies evidence coverage. Frontend presentation and full user journey still require audit |
-| Roadmap regeneration data preservation | P0 | Verified | Two authenticated roadmap generations preserve the first roadmap and its tasks; regression passed in Quality Gate #86 |
+| Roadmap regeneration data preservation | P0 | Verified | Web API and Android repository no longer delete prior roadmap/task rows; Android active-roadmap and task queries select the newest roadmap; backend and Android CI passed through Quality Gate #94 |
 | Zero-experience handling | P1 | Verified | Roadmap analysis passes zero years through without replacing it with one |
 | Registration, login, profile retrieval and logout | P0 | Verified (API) | Signup/login/profile/protected-route/logout/session-revocation HTTP suite passed; onboarding/profile-edit UI still requires journey testing |
 | Account deletion retryability | P0 | Implemented; PR open | PR #12 includes filesystem-failure/retry regression; historical Quality Gate #65 passed. Not merged; production account-erasure test not run |
@@ -32,10 +32,11 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 | Server dependency security | P0 | Verified | Latest npm audit: zero vulnerabilities after compatible lockfile fixes and Zod 4.6.7 migration; clean install/build/tests passed |
 | Client dependency security | P0 | Verified | Latest npm audit: zero vulnerabilities after patched glob 14.0.9, minimatch 11.0.12 and tar 8.1.5 overrides; clean install/build/tests passed |
 | Multer security | P0 | Verified | Upgraded to 2.5.0; upload validation and backend suites pass |
+| Android career starter preset data integrity | P0 | Verified | Preset now changes only target role; existing profile fields, skills and projects are preserved; removes fictitious GitHub projects and fixed readiness score; profile-preservation unit test passed in Quality Gate #94 |
 | CORS, rate limits and error handling | P0 | Verified (backend suites) | Existing CORS, security, error-handler and tenant-isolation tests pass; review production policy/configuration remains |
 | Browser token storage / CSP | P0 | Pending security design | Bearer token remains in localStorage; API CSP is disabled. Requires threat-modelled migration/mitigation, not a blind cookie/CSP change |
-| Responsive UI, accessibility and navigation | P2 | Pending | Route-by-route mobile/tablet/desktop and keyboard/screen-reader audit not yet performed |
-| CI and builds | P0 | Verified | Quality Gate #86 all six jobs passed: secret scanner, backend build/tests, client build/tests, Android Gradle unit tests, repository inspection and compatible lockfile remediation |
+| Opportunity catalog provenance | P1 | Verified (disclosure) | Static match scores are no longer displayed; ROI claims are hidden; list and detail screens disclose that fees, dates, prizes, eligibility and outcomes are not live-verified |\n| Responsive UI, accessibility and navigation | P2 | Pending | Route-by-route mobile/tablet/desktop and keyboard/screen-reader audit not yet performed |
+| CI and builds | P0 | Verified | Quality Gate #94 all six jobs passed: secret scanner, backend build/tests, client build/tests, Android Gradle unit tests, repository inspection and compatible lockfile remediation |
 | Production deployment and device verification | P0 | Blocked / not run | No production deployment or physical Android device test claimed. Requires deployment and device access/verification |
 
 ## Verified implementation record
@@ -92,3 +93,11 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 - Implemented is not Verified.
 - A successful npm audit is not a substitute for GitHub Dependabot alert visibility; that endpoint was unavailable through the connected integration.
 - No production release, deployment, physical-device test, or live Gemini call is claimed.
+
+### Android data-integrity and catalog provenance
+- Status: Verified in Quality Gate #94.
+- Files changed: `app/src/main/java/com/example/careerpilot/data/repository/CareerRepository.kt`, `app/src/main/java/com/example/careerpilot/data/local/CareerDao.kt`, `app/src/main/java/com/example/careerpilot/ui/viewmodel/CareerViewModel.kt`, `app/src/main/java/com/example/careerpilot/ui/screens/OpportunitiesScreen.kt`, `app/src/test/java/com/example/careerpilot/CareerLogicTest.kt`.
+- Career starter presets update only the target role, preserve existing profile fields, skills and projects, and no longer insert fake projects or a fixed readiness score.
+- Roadmap generation no longer deletes old roadmaps/tasks; active roadmap and task queries are scoped to the newest inserted roadmap.
+- Opportunity cards no longer show static match percentages; ROI claims are hidden; catalog and detail screens disclose that provider details are not live-verified.
+- The unit test verifies starter-role updates preserve profile data, including zero years of experience and readiness score.
