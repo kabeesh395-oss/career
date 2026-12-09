@@ -126,3 +126,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Replaced that dataset with an explicit unavailable state: no market claims, no triggered-query claims, no source links; asks the user to configure Gemini and retry. Live provider failure paths now preserve the real HTTP/network error context around the same empty fallback.
 - Added `SearchGroundingServiceContractTest` to assert that a missing key returns no fabricated compensation/interview data or generic sources. Exact-head Android CI pending.
 - Commit: `d197f20dbcfd998937de74feb1dcdb9604ef62bc`.
+
+
+## 2026-12-09 resume import data-integrity correction
+- The Android raw-text resume importer previously initialized its editable field with `ResumeParser.SAMPLE_IMPORT_RESUMES.first()`. A user who selected the import tab and pressed “Parse & Sync to User Profile” without replacing that sample could write a demo candidate's data into their real profile.
+- Changed the import field to start empty and removed the sample parser dependency from this screen. User-entered resume text or a selected document is now required before import.
+- Commit: `cab46e274d3aa0a0f5a5a89a5a97da39f7ff50d8`. Exact-head Android CI pending.

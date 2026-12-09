@@ -24,7 +24,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 | Skill sprints | Milestone tracking hardened; current CI pending | Sequential milestone progression prevents skipping; claimed sprints cannot be edited; completion requires all milestones and is explicitly self-reported. Removed false GitHub credential and XP claims. Tests cover claim eligibility and sequential progress. Templates are static; personalized sprint generation remains incomplete. |
 | Mock interviews | Backend + UI verified in #131; Android copy corrected | Role/difficulty question selection and deterministic evaluation disclosed; Android UI no longer claims every session is live AI. Gemini assistance is attempted when configured; deterministic fallback is used when unavailable. |
 | Dashboard analytics | Project-only data-presence edge case fixed; regression added; exact-head CI pending | Readiness derives only from persisted nine-pillar snapshot; no synthetic baseline/activity score. Dashboard null state and task-source regression passed. |
-| Resume upload and analysis | Backend verified | Owner scoping, validation and heuristic limitations. ATS estimate is not an employer ATS ranking or technical competency verification. |
+| Resume upload and analysis | Backend verified; Android raw-import sample contamination fixed; CI pending | Owner scoping, validation and heuristic limitations. ATS estimate is not an employer ATS ranking or technical competency verification. Android raw-text import now starts empty instead of preloading a sample candidate resume that could be accidentally synced into a real profile. |
 | Resume bullet rewriting | Fact-preserving fallback hardened; stale Android assertion corrected; exact-head CI pending | Offline rewrite no longer fabricates metrics, tools, uptime, scale or impact scores. Gemini output is rejected for new numeric claims, common unsupported tools and ungrounded achievement verbs. UI labels missing impact as not assigned. Unit tests added for offline no-metric, preserved-metric and blank-input cases. The comprehensive app suite's former 3-fabricated-variants expectation was replaced with assertions for one fact-preserving variant and no invented metrics. |
 | Job description matching | Heuristic matching with explicit sample disclosure; CI pending | Preset company descriptions are labeled SAMPLE JD, not live vacancies. Custom JD input is supported. Fit estimate is keyword/profile alignment, not employer ATS scoring. Custom JD input is supported. |
 | Profile-driven resume builder | Backend + UI verified in #131 | Uses saved profile, education, skills with provenance, user-owned projects and user-entered work history. Default unselected role and legacy starter projects excluded. |
@@ -40,7 +40,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 ## Latest CI evidence
 
-- Current PR #11 head after search-grounding fallback correction: `d197f20dbcfd998937de74feb1dcdb9604ef62bc`. Exact-head CI is pending; no passing result is claimed yet.
+- Current PR #11 head after resume-import sample contamination fix: `cab46e274d3aa0a0f5a5a89a5a97da39f7ff50d8`. Exact-head CI is pending; no passing result is claimed yet.
 - Quality Gate #155 (`48337418587`) ran on prior head `ab4801fbb0a3899b0cf0fd0fde03665ae2a4b459`; secret scanning passed while Android, client, backend and repository jobs were still running at last check. The earlier gate #153 Android compile issue was resolved by adding the missing import; a later Android test run then exposed the stale comprehensive-suite assertion described below.
 - CI recovery code commit `db4fdbf78c2199dfbd12870d37c8ff76d0eae1ed` adds the missing `JSONArray` import and fixes the duplicate dashboard-label assertion. A follow-up analytics fix `f1463584939430b091ab92a5ed715db577d3d44b` includes project-only data presence and a regression test. Exact-head GitHub Actions remains unverified; the previous exact run #153 is still running its client job. Do not report the full gate as passing.
 - Email-notified Quality Gate #152 (`48308672069`) ran on older commit `82c1e31883a92224701f92257953ed98a9dd5a4c`: secret scan, backend and repository inspection passed; Android and client tests failed.
@@ -63,7 +63,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 1. Re-fetch PR #11/#12, current branch head, `main` head and CI runs.
 2. Read this file and `CAREER_HUB_MASTER_COMPLETION.md`.
-3. Run the complete gate on the latest branch head; verify Android import, dashboard assertion, project-only analytics, fact-preserving rewrite expectations, Gemini probe contract tests and the honest search-grounding empty state. Inspect whether the Vitest worker SIGABRT recurs; do not hide it.
+3. Run the complete gate on the latest branch head; verify Android import, dashboard assertion, project-only analytics, fact-preserving rewrite expectations, Gemini probe contract tests, honest search-grounding empty state and blank-by-default resume import. Inspect whether the Vitest worker SIGABRT recurs; do not hide it.
 4. Continue from the remaining critical UI/security/deployment items; do not repeat passed work.
 5. Update this tracker and master record after each meaningful implementation.
 6. Do not merge without explicit approval.
