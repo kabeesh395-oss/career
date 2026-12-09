@@ -303,8 +303,8 @@ try {
 
   const docxExport = await request('/api/resume/resume_privacy_test/export?format=docx', { headers: authHeaders });
   assert.equal(docxExport.status, 200);
-  assert.match(docxExport.headers.get('content-type') || '', /application\\/vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document/);
-  assert.match(docxExport.headers.get('content-disposition') || '', /candidate-resume\\.docx/);
+  assert.match(docxExport.headers.get('content-type') || '', /application\/vnd\.openxmlformats-officedocument\\.wordprocessingml\\.document/);
+  assert.match(docxExport.headers.get('content-disposition') || '', /candidate-resume\.docx/);
   const docxBuffer = Buffer.from(await docxExport.arrayBuffer());
   const docxText = await mammoth.extractRawText({ buffer: docxBuffer });
   assert.equal(docxText.value.trim(), 'Private extracted resume text', 'DOCX export must contain only the stored owner resume text');
