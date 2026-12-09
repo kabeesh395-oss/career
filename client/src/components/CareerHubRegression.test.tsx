@@ -167,12 +167,12 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Calibrating')).toBeDefined();
-    expect(screen.getByText('0/9')).toBeDefined();
-    expect(screen.getByTestId('readiness-index-value').textContent).toBe('Calibrating');
-    expect(screen.getByRole('button', { name: 'Complete profile setup' })).toBeDefined();
+      expect(screen.getByText('0/9')).toBeDefined();
+      expect(screen.getByTestId('readiness-index-value').textContent).toBe('Calibrating');
+      expect(screen.getByRole('button', { name: 'Complete profile setup' })).toBeDefined();
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Complete profile setup' }));
     expect(navigate).toHaveBeenCalledWith('profile');
-    });
 
     expect(screen.getAllByText('Not set').length).toBeGreaterThan(0);
     expect(screen.getByText('No resume analyzed')).toBeDefined();

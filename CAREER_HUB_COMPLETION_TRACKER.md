@@ -200,3 +200,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 ## 2026-12-09 browser signup logout-intent parity
 - A follow-up source review found that login cleared stale offline logout intent but signup did not. Signup now clears the same stale intent before restoring the newly issued browser session; the signup regression seeds the stale flag and asserts it is cleared.
+
+
+## 2026-12-09 onboarding route integration correction
+- A post-commit diff audit found the first-run onboarding component and tests had been added but the AppContent gate had not actually landed in `client/src/main.tsx`. Wired the gate into the authenticated app shell, pass the current profile state, reset dismissal when the account changes, and connect the dashboard action to reopen onboarding.
+- Corrected the dashboard test so the navigation click occurs after the asynchronous assertions rather than inside `waitFor`. This integration fix is now included in the branch; CI is pending.

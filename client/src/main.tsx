@@ -11,11 +11,14 @@ import ResumePage from './components/Resume/ResumePage';
 import PracticePage from './components/Practice/PracticePage';
 import SkillsHubPage, { type SkillsSubTab } from './components/Skills/SkillsHubPage';
 import ProfilePage, { type ProfileSubTab } from './components/Profile/ProfilePage';
+import OnboardingPage from './components/Onboarding/OnboardingPage';
 import { resolveRoute, type ResolvedRoute } from './navigation';
 import './index.css';
 
 export function AppContent() {
-  const { user, loading } = useAuth();
+  const { user, profile, loading } = useAuth();
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  useEffect(() => { setOnboardingDismissed(false); }, [user?.id]);
   const [route, setRoute] = useState<ResolvedRoute>(() =>
     resolveRoute(typeof window !== 'undefined' ? window.location.hash : '')
   );
@@ -82,12 +85,22 @@ export function AppContent() {
     return <AuthPage />;
   }
 
+  if (profile && Number(profile.onboarding_completed) !== 1 && !onboardingDismissed) {
+    return (
+      <OnboardingPage
+        onComplete={() => setOnboardingDismissed(false)}
+        onSkip={() => setOnboardingDismissed(true)}
+      />
+    );
+  }
+
   const renderPage = () => {
     switch (route.section) {
       case 'home':
         return (
           <DashboardPage
             onNavigate={navigateTo}
+            onStartOnboarding={() => setOnboardingDismissed(false)}
             initialTab={route.subTab === 'analytics' ? 'analytics' : 'overview'}
           />
         );
