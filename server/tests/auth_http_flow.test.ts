@@ -69,6 +69,13 @@ try {
     "INSERT INTO user_skills (id, user_id, skill_id, proficiency_level, verified, source) VALUES (?, ?, ?, ?, 1, 'self_reported')"
   ).run('legacy_unverified_skill', signupBody.user.id, 'skill_ts', 2);
 
+  const unknownSkillAdd = await request('/api/profile/skills', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ skillId: 'unknown-skill', proficiencyLevel: 3 })
+  });
+  assert.equal(unknownSkillAdd.status, 404);
+
   const addSkill = await request('/api/profile/skills', {
     method: 'POST',
     headers: authHeaders,
