@@ -94,8 +94,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 
 ## 2026-12-09 email-driven CI recovery
+- Current PR #11 head after CI recovery: `db4fdbf78c2199dfbd12870d37c8ff76d0eae1ed`. Vercel `career` and `career0978` checks are green; exact-head GitHub Actions run has not appeared yet.
 - Gmail notification identified failed Career Hub workflow run #152 (48308672069), commit 82c1e31883a92224701f92257953ed98a9dd5a4c. Backend verification, secret scanning and repository inspection passed; Android compile and client regression tests failed.
 - Exact Android root cause: missing `org.json.JSONArray` import in `ResumeBulletRewriter.kt`; reproduced on the newer PR head run #153 (48308964599).
-- Exact client assertion root cause: dashboard correctly renders multiple independent “Analytics unavailable” labels; regression test used singular `getByText`. Changed assertion to count all matching labels.
-- Run #153 Android failure was due to the same missing import. Client suite was still running at inspection; the preceding run showed 45 passing tests, one failed assertion, and a Vitest worker SIGABRT while loading ProfilePage.test.tsx. The worker failure remains to be independently confirmed after the assertion fix.
+- Exact client assertion root cause: dashboard correctly renders multiple independent “Analytics unavailable” labels; regression test used singular `getByText`. Commit `db4fdbf` changes the assertion to count all matching labels.
+- Run #153 Android failure was due to the same missing import; commit `db4fdbf` adds `org.json.JSONArray`. Client suite was still running at inspection; the preceding run showed 45 passing tests, one failed assertion, and a Vitest worker SIGABRT while loading ProfilePage.test.tsx. The worker failure remains to be independently confirmed after the assertion fix.
 - Vercel email confirms the PR #11 previews for `career` and `career0978` were Ready on Dec 8. This is preview status only, not production deployment verification.
