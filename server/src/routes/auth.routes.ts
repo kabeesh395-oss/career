@@ -132,7 +132,7 @@ router.post('/login', async (req, res, next) => {
         role: user.role,
         avatarUrl: user.avatar_url
       },
-      ...(req.headers.origin ? {} : { token })
+      ...((req.headers.origin && req.headers['x-client-platform'] !== 'native') ? {} : { token })
     });
   } catch (err: any) {
     if (err.name === 'ZodError') {

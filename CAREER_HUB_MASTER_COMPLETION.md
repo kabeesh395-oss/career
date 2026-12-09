@@ -32,11 +32,11 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Quality Gates #114 and #127 passed analytics provenance and dashboard UI regression tests.
 
 ### Browser authentication and CSP
-- Browser signup/login issue HttpOnly `cp_session` and CSRF cookies. Browser-origin responses omit the bearer JWT from JSON.
+- Browser signup/login issue HttpOnly `cp_session` and CSRF cookies. Browser-origin responses omit the bearer JWT from JSON. Native WebView login now mirrors native signup: requests with Origin and `X-Client-Platform: native` receive a bearer token; regression test covers successful `/auth/me` session restoration.
 - Cookie-authenticated state-changing requests require constant-time CSRF validation. CSRF response header is exposed for cross-origin clients and cached in sessionStorage by the web client.
 - Native Capacitor clients send `X-Client-Platform: native` and retain bearer token responses/storage even when a WebView sends Origin.
 - Logout revokes token version and clears cookies; offline browser logout intent is retried on session restoration.
-- Auth HTTP tests cover browser cookie auth, JWT non-disclosure, CSRF rejection/acceptance, logout revocation, native bearer compatibility and cross-user isolation. Quality Gates #124 and #131 passed.
+- Auth HTTP tests cover browser cookie auth, JWT non-disclosure, CSRF rejection/acceptance, logout revocation, native bearer compatibility and cross-user isolation. Quality Gates #124 and #131 passed; native login regression fix is in the current unverified commit.
 - Vercel CSP blocks inline/eval scripts, frames and plugin objects; additional security headers are configured. Inline styles remain allowed. This reduces risk but does not eliminate XSS.
 - Production cross-origin HTTPS cookie behavior remains unverified because Vercel preview checks are blocked by build-rate-limit.
 

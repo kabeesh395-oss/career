@@ -38,14 +38,28 @@ try {
   assert.equal(signupBody.user.email, email);
   assert.ok(signupBody.token);
 
+  const nativeEmail = `native_cookie_${Date.now()}@example.test`;
   const nativeSignup = await request('/api/auth/signup', {
     method: 'POST',
     headers: { Origin: 'capacitor://localhost', 'X-Client-Platform': 'native' },
-    body: JSON.stringify({ email: `native_cookie_${Date.now()}@example.test`, password, fullName: 'Native Test User' })
+    body: JSON.stringify({ email: nativeEmail, password, fullName: 'Native Test User' })
   });
   assert.equal(nativeSignup.status, 201);
   const nativeSignupBody = await nativeSignup.json() as { token?: string };
   assert.ok(nativeSignupBody.token, 'native clients must retain bearer token responses even when a WebView sends Origin');
+
+  const nativeLogin = await request('/api/auth/login', {
+    method: 'POST',
+    headers: { Origin: 'capacitor://localhost', 'X-Client-Platform': 'native' },
+    body: JSON.stringify({ email: nativeEmail, password })
+  });
+  assert.equal(nativeLogin.status, 200);
+  const nativeLoginBody = await nativeLogin.json() as { token?: string };
+  assert.ok(nativeLoginBody.token, 'native login must return a bearer token even when WebView sends Origin');
+  const nativeMe = await request('/api/auth/me', {
+    headers: { Authorization: `Bearer ${nativeLoginBody.token}`, Origin: 'capacitor://localhost', 'X-Client-Platform': 'native' }
+  });
+  assert.equal(nativeMe.status, 200, 'native login token must restore the authenticated session');
 
   const browserSignup = await request('/api/auth/signup', {
     method: 'POST',

@@ -13,7 +13,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 | Area | Status | Evidence / remaining work |
 |---|---|---|
 | Authentication, password hashing, JWT, revocation, tenant isolation | Backend verified | Auth, JWT constraints, revocation, protected routes and cross-user isolation passed backend CI. |
-| Browser authentication and CSRF | Backend/client verified | HttpOnly session cookie; browser JWT omitted from JSON; CSRF required for cookie-authenticated mutations; native Capacitor bearer compatibility. Quality Gates #124 and #131 passed. Verify cross-origin HTTPS behavior on a live deployment. |
+| Browser authentication and CSRF | Backend/client verified; native WebView login regression fixed, CI pending | HttpOnly session cookie; browser JWT omitted from JSON; CSRF required for cookie-authenticated mutations; native Capacitor bearer compatibility. Quality Gates #124 and #131 passed. Verify cross-origin HTTPS behavior on a live deployment. |
 | CSP and browser security headers | Config + regression verified | Vercel CSP blocks inline/eval scripts, frames and plugin objects; CSP configuration test passed in #127. Inline styles remain permitted. XSS risk is reduced, not eliminated. |
 | Onboarding and profile | Backend verified; ProfilePage UI regression added; #133 pending | Zero-experience and skill provenance regressions pass. Complete frontend onboarding/profile edit and empty/error journeys. |
 | Nine readiness pillars | Backend verified | User-scoped evidence coverage for all nine pillars. Full UI presentation and navigation audit pending. |
