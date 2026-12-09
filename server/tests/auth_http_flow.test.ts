@@ -53,6 +53,39 @@ try {
   const protectedProfile = await request('/api/profile', { headers: authHeaders });
   assert.equal(protectedProfile.status, 200);
 
+  // Assessment endpoints must validate exact server-issued IDs and persist only valid attempts.
+  const assessmentQuestionsResponse = await request('/api/assessments/aptitude/questions', { headers: authHeaders });
+  assert.equal(assessmentQuestionsResponse.status, 200);
+  const assessmentQuestionsBody = await assessmentQuestionsResponse.json() as { questions: Array<Record<string, unknown>> };
+  assert.deepEqual(assessmentQuestionsBody.questions.map(question => question.id), ['q1', 'q2', 'q3', 'q4', 'q5']);
+  assert.equal(assessmentQuestionsBody.questions.some(question => 'answer' in question), false, 'answer keys must not be exposed');
+
+  const evidenceCountBeforeInvalid = (database.prepare('SELECT COUNT(*) as count FROM career_evidence WHERE user_id = ?').get(signupBody.user.id) as { count: number }).count;
+  const invalidAssessment = await request('/api/assessments/aptitude', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ answers: { a: '1', b: '2', c: '3', d: '4', e: '5' } })
+  });
+  assert.equal(invalidAssessment.status, 422);
+  const evidenceCountAfterInvalid = (database.prepare('SELECT COUNT(*) as count FROM career_evidence WHERE user_id = ?').get(signupBody.user.id) as { count: number }).count;
+  assert.equal(evidenceCountAfterInvalid, evidenceCountBeforeInvalid, 'invalid assessment must not persist evidence');
+
+  const validAssessment = await request('/api/assessments/aptitude', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ answers: { q1: '₹100', q2: '48', q3: 'All analysts are graduates', q4: '50 km/h', q5: 'BJ' } })
+  });
+  assert.equal(validAssessment.status, 201);
+  const validAssessmentBody = await validAssessment.json() as { score: number; evidence: { correct: number; total: number }; readiness: { pillars: { aptitude: { score: number; evidence: string[] } } } };
+  assert.equal(validAssessmentBody.score, 100);
+  assert.equal(validAssessmentBody.evidence.correct, 5);
+  assert.equal(validAssessmentBody.evidence.total, 5);
+  assert.equal(validAssessmentBody.readiness.pillars.aptitude.score, 100);
+  assert.equal(validAssessmentBody.readiness.pillars.aptitude.evidence.length, 1);
+
+  const evidenceCountAfterValid = (database.prepare('SELECT COUNT(*) as count FROM career_evidence WHERE user_id = ?').get(signupBody.user.id) as { count: number }).count;
+  assert.equal(evidenceCountAfterValid, evidenceCountBeforeInvalid + 1, 'valid assessment should persist exactly one evidence record');
+
   const database = getDatabase();
   database.prepare(`
     INSERT INTO resumes (
