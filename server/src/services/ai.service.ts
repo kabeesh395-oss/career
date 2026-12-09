@@ -209,7 +209,8 @@ export class AIService {
           return null;
         }
 
-        const retryAfter = Number(response.headers.get('retry-after'));
+        const retryAfterHeader = response.headers.get('retry-after');
+        const retryAfter = retryAfterHeader === null ? Number.NaN : Number(retryAfterHeader);
         const delayMs = Number.isFinite(retryAfter) && retryAfter >= 0
           ? Math.min(1000, retryAfter * 1000)
           : 200 * (attempt + 1);

@@ -51,7 +51,8 @@ export class GeminiCloudProvider implements AIProvider {
   }
 
   isAvailable(): boolean {
-    return Boolean(process.env.GEMINI_API_KEY?.trim()) && !/^your[_ -]?gemini[_ -]?api[_ -]?key/i.test(process.env.GEMINI_API_KEY.trim());
+    const key = process.env.GEMINI_API_KEY?.trim() || '';
+    return key.length > 0 && !/^your[_ -]?gemini[_ -]?api[_ -]?key/i.test(key);
   }
 
   async evaluateReadiness(skills: Array<{ name: string; proficiency_level: number }>, targetRole: string, expYears: number): Promise<CareerReadinessResult> {
