@@ -20,11 +20,28 @@ async function runPhase3BackendTests() {
   const deterministicReadiness = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
   assert.equal(deterministicReadiness.modelUsed, 'careerpilot-deterministic-engine-v1');
   assert.equal(deterministicReadiness.marketDemandRating, 'Not assessed', 'market demand must not be fabricated without market data');
-  process.env.GEMINI_API_KEY = 'configured-but-not-called-test-key';
+  const testGeminiKey = 'configured-but-not-called-test-key';
+  process.env.GEMINI_API_KEY = testGeminiKey;
   const shortAnswer = await AIService.evaluateInterviewAnswer('Explain database indexing', 'Too short', 'Databases', 'intermediate');
   assert.equal(shortAnswer.modelUsed, 'careerpilot-deterministic-nlp-v1', 'a short-answer early return must not claim Gemini evaluated it');
-  if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
-  else process.env.GEMINI_API_KEY = previousGeminiKey;
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const requestUrl = String(input);
+    assert.equal(requestUrl.includes(testGeminiKey), false, 'Gemini key must not be placed in the request URL');
+    assert.equal(new Headers(init?.headers).get('x-goog-api-key'), testGeminiKey, 'Gemini key must be sent in the API-key header');
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({ readinessScore: 50, skillGaps: [] }) }] } }]
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }) as typeof fetch;
+  try {
+    const geminiResult = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
+    assert.equal(geminiResult.modelUsed, AIService.getModelName(), 'configured Gemini response should be attributed to the configured model');
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previousGeminiKey;
+  }
   console.log('✅ [0/4] Zero-experience handling, honest market-data labeling, and AI model attribution verified.');
 
   // 1. Initialize DB
