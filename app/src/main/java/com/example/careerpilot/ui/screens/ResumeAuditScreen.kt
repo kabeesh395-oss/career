@@ -148,7 +148,7 @@ fun ResumeAuditScreen(
                 )
                 Spacer(modifier = Modifier.height(DesignSystem.Spacing.xs))
                 Text(
-                    text = "ATS scoring, Target Job Matcher, and Google X-Y-Z bullet optimization",
+                    text = "Heuristic resume keyword analysis, custom job-description matching, and fact-preserving bullet editing",
                     style = DesignSystem.TypographyTokens.bodyMedium,
                     color = DesignSystem.Colors.TextSecondary
                 )
@@ -525,6 +525,15 @@ fun ResumeAuditScreen(
                 )
             }
 
+            item {
+                Text(
+                    text = "Preset company examples are sample job descriptions, not live vacancies or verified openings. For a real match, paste the current job description. Scores are heuristic keyword/profile alignment, not an employer ATS result.",
+                    style = DesignSystem.TypographyTokens.bodySmall,
+                    color = DesignSystem.Colors.TextMuted,
+                    lineHeight = 16.sp
+                )
+            }
+
             // Presets Horizontal Row
             item {
                 LazyRow(
@@ -769,7 +778,7 @@ fun ResumeAuditScreen(
                             modifier = Modifier.size(DesignSystem.Components.iconLg)
                         )
                         Text(
-                            text = "Google X-Y-Z Formula Bullet Rewriter",
+                            text = "Fact-Preserving Resume Bullet Rewriter",
                             style = DesignSystem.TypographyTokens.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = DesignSystem.Colors.TextPrimary
@@ -850,7 +859,7 @@ fun ResumeAuditScreen(
                     ) {
                         Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(DesignSystem.Components.iconMd))
                         Spacer(modifier = Modifier.width(DesignSystem.Spacing.xs))
-                        Text("Analyze & Generate X-Y-Z Rewrites")
+                        Text("Analyze & Create Safe Rewrite")
                     }
                 }
             }
@@ -908,6 +917,14 @@ fun ResumeAuditScreen(
                         style = DesignSystem.TypographyTokens.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = DesignSystem.Colors.TextPrimary
+                    )
+                }
+
+                item {
+                    Text(
+                        text = "Rewrites preserve only the facts in your source bullet. No achievements or metrics are invented; verify every statement before using it.",
+                        style = DesignSystem.TypographyTokens.bodySmall,
+                        color = DesignSystem.Colors.TextMuted
                     )
                 }
 
