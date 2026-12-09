@@ -7,6 +7,8 @@ export default function AnalyticsPage() {
   const [error, setError] = useState('');
 
   const loadAnalytics = async () => {
+    setLoading(true);
+    setError('');
     try {
       const data = await api('/analytics/dashboard');
       setAnalytics(data.analytics || null);
@@ -40,8 +42,9 @@ export default function AnalyticsPage() {
       </div>
 
       {error && (
-        <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 10, padding: '12px 16px', color: '#f87171', fontSize: 13 }}>
-          {error}
+        <div role="alert" style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 10, padding: '12px 16px', color: '#f87171', fontSize: 13 }}>
+          <p style={{ margin: 0 }}>{error}</p>
+          <button type="button" onClick={loadAnalytics} style={{ marginTop: 10, padding: '6px 10px', borderRadius: 6, border: '1px solid currentColor', background: 'transparent', color: 'inherit', cursor: 'pointer' }}>Retry analytics</button>
         </div>
       )}
 
@@ -70,7 +73,7 @@ export default function AnalyticsPage() {
           <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
             <div style={{ textAlign: 'center', background: 'rgba(15, 23, 42, 0.6)', padding: '10px 16px', borderRadius: 8, border: '1px solid rgba(51, 65, 85, 0.5)' }}>
               <div style={{ fontSize: 20, fontWeight: 700, color: '#38bdf8' }}>{analytics?.recentActivity?.length || 0}</div>
-              <div style={{ fontSize: 11, color: '#94a3b8' }}>Audit Events</div>
+              <div style={{ fontSize: 11, color: '#94a3b8' }}>Recent events</div>
             </div>
             <div style={{ textAlign: 'center', background: 'rgba(15, 23, 42, 0.6)', padding: '10px 16px', borderRadius: 8, border: '1px solid rgba(51, 65, 85, 0.5)' }}>
               <div style={{ fontSize: 20, fontWeight: 700, color: '#10b981' }}>{hasAnyData ? 'Available' : 'No records'}</div>
@@ -209,7 +212,7 @@ export default function AnalyticsPage() {
                 Modules completed · {analytics.learning.inProgressCount} in progress
               </div>
               <div style={{ fontSize: 11, color: '#64748b', marginTop: 8 }}>
-                Verified technical curriculum progress.
+                Saved learning progress.
               </div>
             </div>
           ) : (

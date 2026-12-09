@@ -22,7 +22,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 | Skill gap analysis | Backend verified; frontend audit pending | User-specific catalogue gaps and provenance. |
 | Learning progress | Backend + UI verified in #131 | Status invariants (0 / 1–99 / 100), timestamp semantics, persistence and LearningPage start/complete/filter test passed. Dedicated sprint planning still needs audit. |
 | Mock interviews | Backend + UI verified in #131 | Role/difficulty question selection and deterministic evaluation disclosed; InterviewPage test covers start, answers, feedback and completion. |
-| Dashboard analytics | Backend + UI verified in #127/#131 | Readiness derives only from persisted nine-pillar snapshot; no synthetic baseline/activity score. Dashboard null state and task-source regression passed. |
+| Dashboard analytics | Backend + Dashboard UI verified in #127/#131; AnalyticsPage retry regression added | Readiness derives only from persisted nine-pillar snapshot; no synthetic baseline/activity score. Dashboard null state and task-source regression passed. |
 | Resume upload and analysis | Backend verified | Owner scoping, validation and honest heuristic limitations. Not employer ATS ranking. |
 | Profile-driven resume builder | Backend + UI verified in #131 | Uses saved profile, education, skills with provenance, user-owned projects and user-entered work history. Default unselected role and legacy starter projects excluded. |
 | Work-history CRUD | Backend + UI verified in #131 | Migration 005, owner-scoped add/edit/delete, YYYY-MM validation, current-role/end-date rules, profile/builder persistence and UI add journey passed. Entries are user-reported, not independently verified. |
@@ -49,7 +49,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Browser cookie/CSRF behavior is backend-tested but still needs live cross-origin HTTPS validation.
 - Gemini retry plumbing is mocked-tested; live provider connectivity and credential presence are unverified. Do not retrieve or expose secrets.
 - Vercel preview checks currently fail due to build-rate-limit. Do not upgrade or spend money.
-- No production deployment, physical-device test or production-readiness claim.
+- AnalyticsPage now has a retryable API error state and labels recent activity as events rather than audit events; regression test added. Edge AI status no longer asserts zero data leakage or GDPR certification without an audit. No production deployment, physical-device test or production-readiness claim.
 
 ## Resume procedure
 

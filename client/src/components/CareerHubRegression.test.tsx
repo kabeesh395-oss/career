@@ -4,6 +4,7 @@ import { navItems } from './Layout/Sidebar';
 import { PRIMARY_NAV_ITEMS } from './Layout/BottomNav';
 import { normalizeSkillGap } from './Career/CareerPage';
 import DashboardPage from './Dashboard/DashboardPage';
+import AnalyticsPage from './Analytics/AnalyticsPage';
 import AppHeader from './Layout/AppHeader';
 import AssessmentPage from './Assessments/AssessmentPage';
 import { resolveRoute } from '../navigation';
@@ -175,6 +176,31 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
     expect(screen.getByText('Dashboard unavailable')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Reload dashboard' })).toBeDefined();
     expect(screen.queryByText('Readiness Index')).toBeNull();
+  });
+
+  it('allows analytics retry after an API error and avoids security-audit wording for activity events', async () => {
+    const apiSpy = vi.spyOn(apiModule, 'api')
+      .mockRejectedValueOnce(new Error('Network unavailable'))
+      .mockResolvedValueOnce({
+        analytics: {
+          hasSufficientData: false,
+          activityEventCount: 0,
+          recentActivity: [],
+          resume: { hasData: false },
+          skills: { hasData: false },
+          tasks: { hasData: false },
+          interviews: { hasData: false },
+          learning: { hasData: false },
+        },
+      });
+
+    render(<AnalyticsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry analytics' }));
+
+    await waitFor(() => expect(apiSpy).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('Recent events')).toBeDefined();
+    expect(screen.queryByText('Audit Events')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows error indicator rather than fake success when AppHeader refresh fails', async () => {

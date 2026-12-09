@@ -24,6 +24,8 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## Implemented and verified
 
 ### Analytics and dashboard
+- AnalyticsPage now has a retry control after API failure, and its activity count is labeled as recent events rather than audit events. Learning progress is described as saved progress rather than verified curriculum content. Regression test added; CI pending.
+- Edge AI status endpoint no longer asserts zero data leakage or GDPR compliance as facts; it explicitly reports that privacy/legal claims are not independently audited.
 - Readiness analytics use only the latest persisted nine-pillar snapshot. No synthetic baseline or activity-derived readiness score is generated; no snapshot returns null.
 - Dashboard task counts use active-roadmap items only when an active roadmap exists; otherwise saved analytics totals are used.
 - Activity feed is informational application activity, not a security audit log.

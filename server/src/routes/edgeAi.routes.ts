@@ -53,10 +53,8 @@ router.get('/status', (req: Request, res: Response) => {
       ]
     },
     privacy: {
-      zeroDataLeakage: true,
-      onDeviceStorage: 'SQLite WAL mode with client isolation',
-      gdprCompliant: true,
-      accountDataPermanentErasureSupported: true
+      status: 'not_independently_audited',
+      note: 'This status endpoint does not certify zero data leakage, GDPR compliance, or on-device-only processing. Review the deployed data flows and applicable legal obligations separately.'
     },
     timestamp: new Date().toISOString()
   });
