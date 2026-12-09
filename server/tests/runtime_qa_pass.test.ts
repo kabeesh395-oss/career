@@ -254,11 +254,14 @@ async function runRuntimeQaPass() {
     // Simulate AI Career Analysis
     const analysis = await AIService.analyzeCareerReadinessAndGaps([], testRole, 3);
     
-    if (hasNoFabricatedSkills && analysis.skillGaps.length > 0) {
+    const unsupportedRole = await AIService.analyzeCareerReadinessAndGaps([], 'Unmapped Specialist Role', 5);
+    if (hasNoFabricatedSkills && analysis.assessmentAvailable && analysis.readinessScore === 0 &&
+        analysis.skillGaps.length > 0 && !unsupportedRole.assessmentAvailable &&
+        unsupportedRole.skillGaps.length === 0) {
       results.push({
         area: 'Career',
         result: 'PASS',
-        evidence: `Initial state has 0 fabricated skills; on demand calibration calculates ${analysis.skillGaps.length} genuine skill gaps calibrated against "${testRole}".`
+        evidence: `Initial state has 0 fabricated skills; ${testRole} maps to ${analysis.skillGaps.length} configured gaps with a 0 score until skill evidence is saved. Unsupported roles return no score/gaps.`
       });
     } else {
       results.push({
@@ -537,6 +540,31 @@ async function runRuntimeQaPass() {
       const invalid = await AIService.verifyGeminiConnectivity();
       if (!invalid.configured || invalid.reachable) {
         throw new Error('Malformed Gemini probe output must not be reported as reachable.');
+      }
+
+      // A model response must not invent a high score or suppress role gaps.
+      globalThis.fetch = (async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  roleRequirementsSummary: 'This summary describes only the configured role competencies and recorded profile evidence.',
+                  readinessScore: 99,
+                  skillGaps: []
+                })
+              }]
+            }
+          }]
+        })
+      } as Response)) as typeof fetch;
+
+      const groundedReadiness = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 10);
+      if (!groundedReadiness.assessmentAvailable || groundedReadiness.readinessScore !== 0 ||
+          groundedReadiness.skillGaps.length !== 7) {
+        throw new Error('Gemini must not inflate readiness or suppress deterministic skill gaps when the profile has no skill evidence.');
       }
 
       results.push({

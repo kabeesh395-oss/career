@@ -169,6 +169,46 @@ try {
     'unknown skills must not be silently accepted'
   );
 
+  // Unsupported roles and missing role selections must never silently fall back
+  // to a Full Stack score or roadmap.
+  const readinessBeforeUnsupported = (database.prepare(
+    'SELECT current_readiness_score FROM profiles WHERE user_id = ?'
+  ).get(signupBody.user.id) as { current_readiness_score: number }).current_readiness_score;
+  const unsupportedCareer = await request('/api/career/analyze', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ targetRole: 'Unmapped Specialist Role' })
+  });
+  assert.equal(unsupportedCareer.status, 422);
+  const unsupportedCareerBody = await unsupportedCareer.json() as { error: { code: string }; supportedRoles: string[] };
+  assert.equal(unsupportedCareerBody.error.code, 'ROLE_BENCHMARK_UNAVAILABLE');
+  assert.ok(unsupportedCareerBody.supportedRoles.includes('Full Stack Engineer'));
+  assert.equal(
+    (database.prepare('SELECT current_readiness_score FROM profiles WHERE user_id = ?').get(signupBody.user.id) as { current_readiness_score: number }).current_readiness_score,
+    readinessBeforeUnsupported,
+    'unsupported role analysis must not persist a fabricated score'
+  );
+
+  const roadmapCountBeforeUnsupported = (database.prepare(
+    'SELECT COUNT(*) as count FROM roadmaps WHERE user_id = ?'
+  ).get(signupBody.user.id) as { count: number }).count;
+  const unsupportedRoadmap = await request('/api/roadmap/generate', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ targetRole: 'Unmapped Specialist Role' })
+  });
+  assert.equal(unsupportedRoadmap.status, 422);
+  assert.equal(
+    (database.prepare('SELECT COUNT(*) as count FROM roadmaps WHERE user_id = ?').get(signupBody.user.id) as { count: number }).count,
+    roadmapCountBeforeUnsupported,
+    'unsupported role must not create a generic roadmap'
+  );
+
+  database.prepare('UPDATE profiles SET target_role = ? WHERE user_id = ?').run('', signupBody.user.id);
+  const missingRole = await request('/api/career/analyze', { method: 'POST', headers: authHeaders, body: JSON.stringify({}) });
+  assert.equal(missingRole.status, 422, 'career analysis must require an explicit saved or requested target role');
+  database.prepare('UPDATE profiles SET target_role = ? WHERE user_id = ?').run('AI / Machine Learning Engineer', signupBody.user.id);
+
   // Assessment endpoints must validate exact server-issued IDs and persist only valid attempts.
   const assessmentQuestionsResponse = await request('/api/assessments/aptitude/questions', { headers: authHeaders });
   assert.equal(assessmentQuestionsResponse.status, 200);

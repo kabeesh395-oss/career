@@ -34,7 +34,14 @@ async function runPhase3BackendTests() {
   assert.equal(unconfiguredGeminiProbe.reachable, false);
   assert.equal(unconfiguredGeminiProbe.latencyMs, null);
   const deterministicReadiness = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
+  assert.equal(deterministicReadiness.assessmentAvailable, true);
+  assert.equal(deterministicReadiness.readinessScore, 0, 'an empty skills profile must not receive an artificial readiness baseline');
+  assert.equal(deterministicReadiness.skillGaps.length, 7);
   assert.equal(deterministicReadiness.modelUsed, 'careerpilot-deterministic-engine-v1');
+  const unsupportedReadiness = await AIService.analyzeCareerReadinessAndGaps([], 'Unmapped Specialist Role', 5);
+  assert.equal(unsupportedReadiness.assessmentAvailable, false, 'unsupported roles must not silently use the Full Stack benchmark');
+  assert.equal(unsupportedReadiness.readinessScore, 0);
+  assert.equal(unsupportedReadiness.skillGaps.length, 0);
   assert.equal(deterministicReadiness.marketDemandRating, 'Not assessed', 'market demand must not be fabricated without market data');
   const previousGeminiModel = process.env.GEMINI_MODEL;
   delete process.env.GEMINI_MODEL;
@@ -45,7 +52,11 @@ async function runPhase3BackendTests() {
   assert.equal(shortAnswer.modelUsed, 'careerpilot-deterministic-nlp-v1', 'a short-answer early return must not claim Gemini evaluated it');
 
   const originalFetch = globalThis.fetch;
-  let geminiResponse = { readinessScore: 50, skillGaps: [] as Array<Record<string, unknown>> };
+  let geminiResponse: Record<string, unknown> = {
+    roleRequirementsSummary: 'This summary describes only the configured role competencies and recorded profile evidence.',
+    readinessScore: 50,
+    skillGaps: []
+  };
   let geminiAttempts = 0;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const requestUrl = String(input);
@@ -59,7 +70,9 @@ async function runPhase3BackendTests() {
   }) as typeof fetch;
   try {
     const geminiResult = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
-    assert.equal(geminiResult.modelUsed, AIService.getModelName(), 'configured Gemini response should be attributed to the configured model');
+    assert.equal(geminiResult.modelUsed, `${AIService.getModelName()} (deterministic score and skill gaps)`, 'Gemini may explain but cannot replace deterministic evidence scoring');
+    assert.equal(geminiResult.readinessScore, 0, 'Gemini-provided score must not inflate an empty profile');
+    assert.equal(geminiResult.skillGaps.length, 7, 'Gemini must not suppress gaps supported by the configured role matrix');
     assert.equal(geminiAttempts, 2, 'transient rate limits should retry and recover');
     geminiResponse = { readinessScore: 90, skillGaps: [{ skillName: 'Python' }] };
     const malformedGeminiResult = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);

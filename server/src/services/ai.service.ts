@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { getDatabase } from '../db/database.js';
 
 export interface CareerReadinessResult {
+  assessmentAvailable: boolean;
   readinessScore: number;
   marketDemandRating: 'High' | 'Very High' | 'Moderate' | 'Not assessed';
   roleRequirementsSummary: string;
@@ -116,38 +117,19 @@ const ROLE_SKILL_REQUIREMENTS: Record<string, Array<{ skill: string; category: s
     { skill: 'CI/CD Pipelines (GitHub Actions)', category: 'DevOps & Cloud', requiredLevel: 4, weight: 1.5 },
     { skill: 'Terraform (IaC)', category: 'DevOps & Cloud', requiredLevel: 4, weight: 1.5 },
     { skill: 'OAuth2 / JWT & Identity Security', category: 'Security & Architecture', requiredLevel: 4, weight: 1.4 }
+  ],
+  'Cloud Infrastructure Engineer': [
+    { skill: 'AWS Cloud Architecture', category: 'DevOps & Cloud', requiredLevel: 4, weight: 1.6 },
+    { skill: 'Linux Administration', category: 'Infrastructure', requiredLevel: 4, weight: 1.4 },
+    { skill: 'Networking & DNS', category: 'Infrastructure', requiredLevel: 4, weight: 1.4 },
+    { skill: 'Terraform (IaC)', category: 'DevOps & Cloud', requiredLevel: 4, weight: 1.6 },
+    { skill: 'Kubernetes', category: 'DevOps & Cloud', requiredLevel: 3, weight: 1.3 },
+    { skill: 'Docker & Containerization', category: 'DevOps & Cloud', requiredLevel: 3, weight: 1.2 },
+    { skill: 'CI/CD Pipelines (GitHub Actions)', category: 'DevOps & Cloud', requiredLevel: 3, weight: 1.2 },
+    { skill: 'Observability & Monitoring', category: 'Infrastructure', requiredLevel: 3, weight: 1.1 },
+    { skill: 'Cloud IAM & Security', category: 'Security & Architecture', requiredLevel: 4, weight: 1.4 }
   ]
 };
-
-function isValidGeminiReadinessResult(value: unknown): value is {
-  readinessScore: number;
-  roleRequirementsSummary?: string;
-  skillGaps: Array<{
-    skillName: string;
-    category: string;
-    requiredLevel: number;
-    currentLevel: number;
-    gapScore: number;
-    priority: 'high' | 'medium' | 'low';
-    recommendation: string;
-  }>;
-} {
-  if (!value || typeof value !== 'object') return false;
-  const candidate = value as Record<string, unknown>;
-  if (typeof candidate.readinessScore !== 'number' || !Number.isFinite(candidate.readinessScore)) return false;
-  if (!Array.isArray(candidate.skillGaps) || candidate.skillGaps.length > 50) return false;
-  return candidate.skillGaps.every((gap: unknown) => {
-    if (!gap || typeof gap !== 'object') return false;
-    const item = gap as Record<string, unknown>;
-    return typeof item.skillName === 'string' && item.skillName.trim().length > 0
-      && typeof item.category === 'string' && item.category.trim().length > 0
-      && typeof item.requiredLevel === 'number' && Number.isFinite(item.requiredLevel) && item.requiredLevel >= 0 && item.requiredLevel <= 5
-      && typeof item.currentLevel === 'number' && Number.isFinite(item.currentLevel) && item.currentLevel >= 0 && item.currentLevel <= 5
-      && typeof item.gapScore === 'number' && Number.isFinite(item.gapScore) && item.gapScore >= 0 && item.gapScore <= 5
-      && (item.priority === 'high' || item.priority === 'medium' || item.priority === 'low')
-      && typeof item.recommendation === 'string' && item.recommendation.trim().length > 0;
-  });
-}
 
 export class AIService {
   public static normalizeExperienceYears(value: unknown): number {
@@ -253,73 +235,100 @@ export class AIService {
       message: reachable ? 'Gemini returned a valid connectivity response.' : 'Gemini is configured but did not return a valid connectivity response.'
     };
   }
+  public static getSupportedRoles(): string[] {
+    return Object.keys(ROLE_SKILL_REQUIREMENTS);
+  }
+
   public static async analyzeCareerReadinessAndGaps(
     userSkills: Array<{ name: string; proficiency_level: number }>,
     targetRole: string,
     experienceYears: number = 0
   ): Promise<CareerReadinessResult> {
-    // Attempt real Gemini API if configured
-    if (this.getApiKey()) {
-      try {
-        const prompt = `Analyze career readiness for role "${targetRole}" with ${experienceYears} years experience. User skills: ${JSON.stringify(userSkills)}. Return JSON matching: {"readinessScore": number, "marketDemandRating": "High"|"Very High"|"Moderate", "roleRequirementsSummary": string, "skillGaps": [{"skillName": string, "category": string, "requiredLevel": number, "currentLevel": number, "gapScore": number, "priority": "high"|"medium"|"low", "recommendation": string}]}`;
-        const rawJson = await this.callGemini(prompt, "You are an expert tech career advisor. Provide strict JSON analysis.");
-        if (rawJson) {
-          const parsed = JSON.parse(rawJson);
-          if (isValidGeminiReadinessResult(parsed)) {
-            return {
-              readinessScore: Math.min(100, Math.max(0, parsed.readinessScore)),
-              marketDemandRating: 'Not assessed',
-              roleRequirementsSummary: typeof parsed.roleRequirementsSummary === 'string' && parsed.roleRequirementsSummary.trim()
-                ? parsed.roleRequirementsSummary
-                : `AI assessment calibrated for ${targetRole}.`,
-              skillGaps: parsed.skillGaps,
-              modelUsed: this.getModelName()
-            };
-          }
-        }
-      } catch (err) {
-        console.warn('[AIService] Failed to parse Gemini response for readiness, falling back to deterministic engine.');
-      }
+    const normalizedRole = targetRole.trim();
+    const roleReqs = ROLE_SKILL_REQUIREMENTS[normalizedRole];
+    if (!roleReqs) {
+      return {
+        assessmentAvailable: false,
+        readinessScore: 0,
+        marketDemandRating: 'Not assessed',
+        roleRequirementsSummary: normalizedRole
+          ? `No configured Career Hub benchmark exists for "${normalizedRole}". No readiness score or skill gaps were generated. Choose a supported role benchmark to continue.`
+          : 'Choose a target role before generating a readiness assessment.',
+        skillGaps: [],
+        modelUsed: 'unassessed-no-role-benchmark'
+      };
     }
 
-    // Honest deterministic calculation
-    const roleReqs = ROLE_SKILL_REQUIREMENTS[targetRole] || ROLE_SKILL_REQUIREMENTS['Full Stack Engineer'];
-    
     let totalScoreWeight = 0;
     let earnedScoreWeight = 0;
     const skillGaps: CareerReadinessResult['skillGaps'] = [];
+    let hasRoleSkillEvidence = false;
 
-    for (const req of roleReqs) {
-      const userSkill = userSkills.find(s => s.name.toLowerCase() === req.skill.toLowerCase());
-      const currentLevel = userSkill ? userSkill.proficiency_level : 0;
-      const gap = Math.max(0, req.requiredLevel - currentLevel);
+    for (const requirement of roleReqs) {
+      const userSkill = userSkills.find(skill => skill.name.trim().toLowerCase() === requirement.skill.toLowerCase());
+      const rawLevel = Number(userSkill?.proficiency_level ?? 0);
+      const currentLevel = Number.isFinite(rawLevel) ? Math.max(0, Math.min(5, Math.round(rawLevel))) : 0;
+      const gap = Math.max(0, requirement.requiredLevel - currentLevel);
 
-      totalScoreWeight += req.requiredLevel * req.weight;
-      earnedScoreWeight += currentLevel * req.weight;
+      totalScoreWeight += requirement.requiredLevel * requirement.weight;
+      earnedScoreWeight += Math.min(requirement.requiredLevel, currentLevel) * requirement.weight;
+      if (currentLevel > 0) hasRoleSkillEvidence = true;
 
       if (gap > 0) {
         const priority = gap >= 3 ? 'high' : gap === 2 ? 'medium' : 'low';
         skillGaps.push({
-          skillName: req.skill,
-          category: req.category,
-          requiredLevel: req.requiredLevel,
+          skillName: requirement.skill,
+          category: requirement.category,
+          requiredLevel: requirement.requiredLevel,
           currentLevel,
           gapScore: gap,
           priority,
-          recommendation: `Target Level ${req.requiredLevel}: Complete project-based implementations emphasizing ${req.skill} architecture and best practices.`
+          recommendation: `Target Level ${requirement.requiredLevel}: Add a real project or assessment demonstrating ${requirement.skill}; update proficiency only when supported by evidence.`
         });
       }
     }
 
-    // Base readiness calculation with experience modifier
-    const rawRatio = totalScoreWeight > 0 ? (earnedScoreWeight / totalScoreWeight) : 0.5;
-    const expBoost = Math.min(15, experienceYears * 3);
-    const readinessScore = Math.min(100, Math.max(10, Math.round(rawRatio * 85 + expBoost)));
+    // An empty skills profile is not assigned an artificial 50% baseline.
+    // Self-reported experience contributes only after at least one role skill is recorded.
+    const rawRatio = totalScoreWeight > 0 ? earnedScoreWeight / totalScoreWeight : 0;
+    const normalizedExperience = this.normalizeExperienceYears(experienceYears);
+    const experienceBoost = hasRoleSkillEvidence ? Math.min(15, normalizedExperience * 3) : 0;
+    const readinessScore = Math.min(100, Math.max(0, Math.round(rawRatio * 85 + experienceBoost)));
+    const deterministicSummary = hasRoleSkillEvidence
+      ? `Deterministic comparison against Career Hub's configured ${normalizedRole} skill matrix. ${roleReqs.length - skillGaps.length} of ${roleReqs.length} role competencies meet their configured proficiency level. Market demand is not assessed.`
+      : `No role-relevant skills are saved yet. Readiness is 0 until you add skill evidence; ${skillGaps.length} gaps are measured against Career Hub's configured ${normalizedRole} matrix. Market demand is not assessed.`;
+
+    // Gemini may explain the configured matrix, but never supplies the numeric
+    // score or skill-gap facts. Those remain grounded in persisted user skills.
+    if (this.getApiKey()) {
+      try {
+        const prompt = `Summarize this deterministic career skill comparison in 1-2 concise sentences. Role: ${normalizedRole}. Configured requirements: ${JSON.stringify(roleReqs.map(({ skill, requiredLevel, category }) => ({ skill, requiredLevel, category })))}. Recorded user skill levels: ${JSON.stringify(userSkills)}. Deterministic gaps: ${JSON.stringify(skillGaps)}. Do not invent skills, proficiency levels, achievements, market demand, salary data, hiring claims or percentages. Return JSON with one string property: roleRequirementsSummary.`;
+        const raw = await this.callGemini(prompt, 'You explain only the supplied role matrix and recorded evidence. Do not add external market facts or unsupported claims.');
+        if (raw) {
+          const parsed = JSON.parse(raw) as { roleRequirementsSummary?: unknown };
+          const summary = typeof parsed.roleRequirementsSummary === 'string' ? parsed.roleRequirementsSummary.trim() : '';
+          const unsupportedClaim = /[0-9$%]|\b(market demand|salary|compensation|hiring rate|employment rate|guaranteed)\b/i.test(summary);
+          if (summary.length >= 30 && summary.length <= 500 && !unsupportedClaim) {
+            return {
+              assessmentAvailable: true,
+              readinessScore,
+              marketDemandRating: 'Not assessed',
+              roleRequirementsSummary: summary,
+              skillGaps,
+              modelUsed: `${this.getModelName()} (deterministic score and skill gaps)`
+            };
+          }
+        }
+      } catch {
+        console.warn('[AIService] Gemini explanation unavailable; retaining deterministic readiness evidence.');
+      }
+    }
 
     return {
+      assessmentAvailable: true,
       readinessScore,
       marketDemandRating: 'Not assessed',
-      roleRequirementsSummary: `Evaluation calibrated against production expectations for ${targetRole}. Identified ${skillGaps.length} target skill areas for elevation.`,
+      roleRequirementsSummary: deterministicSummary,
       skillGaps,
       modelUsed: 'careerpilot-deterministic-engine-v1'
     };
