@@ -70,6 +70,47 @@ async function runPhase3BackendTests() {
     assert.equal(snapshot.pillars.job_alignment.confidence, 0);
     assert.equal(snapshot.evidenceCoverage.aptitude.count, 1);
     assert.equal((db.prepare('SELECT COUNT(*) as count FROM career_evidence WHERE user_id = ?').get(evidenceUserId) as { count: number }).count, 1);
+
+    // Seed one real evidence source for every readiness pillar and verify the complete snapshot.
+    db.prepare('INSERT INTO profiles (id, user_id, target_role, education, experience_years, headline, onboarding_completed) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run('profile_readiness_test', evidenceUserId, 'Full Stack Engineer', 'B.Tech', 0, 'Student Developer', 1);
+    db.prepare('INSERT INTO career_evidence (id, user_id, evidence_type, score, evidence_json) VALUES (?, ?, ?, ?, ?)')
+      .run('cev_communication_test', evidenceUserId, 'communication', 75, JSON.stringify({ rubric: 'test' }));
+    db.prepare('INSERT INTO career_evidence (id, user_id, evidence_type, score, evidence_json) VALUES (?, ?, ?, ?, ?)')
+      .run('cev_job_alignment_test', evidenceUserId, 'job_alignment', 65, JSON.stringify({ method: 'test' }));
+
+    db.prepare('INSERT INTO skills (id, name, category) VALUES (?, ?, ?)')
+      .run('skill_readiness_test', 'Readiness Test Skill', 'Testing');
+    db.prepare('INSERT INTO user_skills (id, user_id, skill_id, proficiency_level) VALUES (?, ?, ?, ?)')
+      .run('us_readiness_test', evidenceUserId, 'skill_readiness_test', 3);
+    db.prepare('INSERT INTO skill_gaps (id, user_id, target_role, skill_name, category, required_level, current_level, gap_score, priority) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run('gap_readiness_test', evidenceUserId, 'Full Stack Engineer', 'Readiness Test Skill', 'Testing', 5, 3, 2, 'medium');
+
+    db.prepare('INSERT INTO resumes (id, user_id, original_filename, stored_filename, file_size, mime_type, file_path, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run('resume_readiness_test', evidenceUserId, 'test.pdf', 'stored-test.pdf', 100, 'application/pdf', '/tmp/test.pdf', 'analyzed');
+    db.prepare('INSERT INTO resume_analysis (id, resume_id, user_id, target_role, overall_score, impact_score, brevity_score, style_score, skills_detected_json, strengths_json, weaknesses_json, recommendations_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run('analysis_readiness_test', 'resume_readiness_test', evidenceUserId, 'Full Stack Engineer', 82, 80, 85, 80, '[]', '[]', '[]', '[]');
+
+    db.prepare('INSERT INTO projects (id, user_id, title, status) VALUES (?, ?, ?, ?)')
+      .run('project_readiness_test', evidenceUserId, 'Readiness Test Project', 'completed');
+    db.prepare('INSERT INTO interviews (id, user_id, role_target, status, total_questions, completed_questions, overall_score) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run('interview_readiness_test', evidenceUserId, 'Full Stack Engineer', 'completed', 5, 5, 78);
+    db.prepare('INSERT INTO learning_resources (id, title, provider, url, category, skill_tags) VALUES (?, ?, ?, ?, ?, ?)')
+      .run('resource_readiness_test', 'Readiness Test Resource', 'Test Provider', 'https://example.invalid/resource', 'Testing', '[]');
+    db.prepare('INSERT INTO learning_progress (id, user_id, resource_id, status, progress_percent) VALUES (?, ?, ?, ?, ?)')
+      .run('progress_readiness_test', evidenceUserId, 'resource_readiness_test', 'completed', 100);
+
+    const completeSnapshot = ReadinessService.calculateAndPersist(evidenceUserId, 'all_nine_pillars_test');
+    const expectedPillars = [
+      'technical_skills', 'resume_ats', 'projects_github', 'aptitude', 'communication',
+      'interview', 'profile', 'job_alignment', 'learning_consistency'
+    ] as const;
+    for (const pillar of expectedPillars) {
+      assert.ok(completeSnapshot.pillars[pillar].evidence.length > 0, `${pillar} must contain evidence`);
+      assert.equal(completeSnapshot.evidenceCoverage[pillar].hasEvidence, true, `${pillar} coverage must be true`);
+    }
+    console.log('✅ [1b] All nine readiness pillars derive from persisted, user-scoped evidence.');
+
     console.log('✅ [1a] Career evidence persists and updates only the corresponding readiness pillar.');
   } finally {
     db.prepare('DELETE FROM users WHERE id = ?').run(evidenceUserId);
