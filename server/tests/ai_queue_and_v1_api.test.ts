@@ -133,6 +133,17 @@ async function runPhase3BackendTests() {
     db.prepare('INSERT INTO skill_gaps (id, user_id, target_role, skill_name, category, required_level, current_level, gap_score, priority) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run('gap_readiness_test', evidenceUserId, 'Full Stack Engineer', 'Readiness Test Skill', 'Testing', 5, 3, 2, 'medium');
 
+    const uncalibratedSkillsSnapshot = ReadinessService.calculateAndPersist(evidenceUserId, 'uncalibrated_skills_test');
+    assert.equal(uncalibratedSkillsSnapshot.pillars.technical_skills.score, 0);
+    assert.equal(uncalibratedSkillsSnapshot.pillars.technical_skills.confidence, 0,
+      'saved skills/gaps without a role-matched analysis must not be assigned a readiness score');
+
+    db.prepare('UPDATE profiles SET current_readiness_score = ? WHERE user_id = ?').run(62, evidenceUserId);
+    db.prepare('INSERT INTO analytics_events (id, user_id, event_name, event_data_json, timestamp, idempotency_key) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, ?)')
+      .run('career_analysis_readiness_test', evidenceUserId, 'career_analysis_generated',
+        JSON.stringify({ targetRole: 'Full Stack Engineer', readinessScore: 62, skillGapsCount: 1 }),
+        'career_analysis_readiness_test');
+
     db.prepare('INSERT INTO resumes (id, user_id, original_filename, stored_filename, file_size, mime_type, file_path, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run('resume_readiness_test', evidenceUserId, 'test.pdf', 'stored-test.pdf', 100, 'application/pdf', '/tmp/test.pdf', 'analyzed');
     db.prepare('INSERT INTO resume_analysis (id, resume_id, user_id, target_role, overall_score, impact_score, brevity_score, style_score, skills_detected_json, strengths_json, weaknesses_json, recommendations_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -140,6 +151,12 @@ async function runPhase3BackendTests() {
 
     db.prepare('INSERT INTO projects (id, user_id, title, status) VALUES (?, ?, ?, ?)')
       .run('project_readiness_test', evidenceUserId, 'Readiness Test Project', 'completed');
+    const projectWithoutLink = ReadinessService.calculateAndPersist(evidenceUserId, 'project_without_link_test');
+    assert.equal(projectWithoutLink.pillars.projects_github.score, 0);
+    assert.equal(projectWithoutLink.pillars.projects_github.confidence, 0,
+      'a project status without a repository/deployment URL must not score as GitHub evidence');
+    db.prepare('UPDATE projects SET repository_url = ? WHERE id = ?')
+      .run('https://github.com/example/readiness-test', 'project_readiness_test');
     db.prepare('INSERT INTO interviews (id, user_id, role_target, status, total_questions, completed_questions, overall_score) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run('interview_readiness_test', evidenceUserId, 'Full Stack Engineer', 'completed', 5, 5, 78);
     db.prepare('INSERT INTO learning_resources (id, title, provider, url, category, skill_tags) VALUES (?, ?, ?, ?, ?, ?)')
@@ -156,6 +173,12 @@ async function runPhase3BackendTests() {
       assert.ok(completeSnapshot.pillars[pillar].evidence.length > 0, `${pillar} must contain evidence`);
       assert.equal(completeSnapshot.evidenceCoverage[pillar].hasEvidence, true, `${pillar} coverage must be true`);
     }
+    assert.equal(completeSnapshot.pillars.technical_skills.score, 62,
+      'technical readiness must use the latest analysis for the active target role');
+    assert.ok(completeSnapshot.pillars.technical_skills.confidence > 0);
+    assert.ok(completeSnapshot.pillars.projects_github.confidence <= 0.4,
+      'user-provided project links must have capped confidence until repository ownership/content is verified');
+    assert.ok(completeSnapshot.pillars.projects_github.gaps.some(gap => gap.includes('not verified')));
     console.log('✅ [1b] All nine readiness pillars derive from persisted, user-scoped evidence.');
 
     console.log('✅ [1a] Career evidence persists and updates only the corresponding readiness pillar.');

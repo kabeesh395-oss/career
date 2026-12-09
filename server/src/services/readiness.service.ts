@@ -136,27 +136,75 @@ export class ReadinessService {
       ? db.prepare('SELECT id, skill_name, gap_score FROM skill_gaps WHERE user_id = ? AND target_role = ? ORDER BY gap_score DESC').all(userId, targetRole) as Array<{ id: string; skill_name: string; gap_score: number }>
       : [];
     const latestResume = db.prepare('SELECT id, overall_score FROM resume_analysis WHERE user_id = ? ORDER BY created_at DESC LIMIT 1').get(userId) as any;
-    const projects = db.prepare('SELECT id, status FROM projects WHERE user_id = ?').all(userId) as Array<{ id: string; status: string }>;
+    const projects = db.prepare('SELECT id, status, repository_url, live_url FROM projects WHERE user_id = ?').all(userId) as Array<{ id: string; status: string; repository_url?: string | null; live_url?: string | null }>;
+    const careerAnalysisRows = db.prepare(`SELECT event_data_json, timestamp FROM analytics_events WHERE user_id = ? AND event_name = 'career_analysis_generated' ORDER BY timestamp DESC LIMIT 20`).all(userId) as Array<{ event_data_json: string; timestamp: string }>;
+    const currentRoleAnalysis = targetRole ? careerAnalysisRows.find(row => {
+      try { return JSON.parse(row.event_data_json || '{}').targetRole === targetRole; }
+      catch { return false; }
+    }) : undefined;
+    let currentRoleAnalysisData: Record<string, unknown> | null = null;
+    if (currentRoleAnalysis) {
+      try { currentRoleAnalysisData = JSON.parse(currentRoleAnalysis.event_data_json || '{}') as Record<string, unknown>; }
+      catch { currentRoleAnalysisData = null; }
+    }
     const interviews = db.prepare("SELECT id, overall_score FROM interviews WHERE user_id = ? AND status = 'completed'").all(userId) as Array<{ id: string; overall_score: number }>;
     const learning = db.prepare('SELECT id, status FROM learning_progress WHERE user_id = ?').all(userId) as Array<{ id: string; status: string }>;
 
     const pillars: Record<ReadinessPillar, PillarResult> = {
-      technical_skills: gaps.length > 0
+      technical_skills: (skills.length > 0 || gaps.length > 0)
         ? {
-            score: clamp(100 - gaps.reduce((sum, gap) => sum + asNumber(gap.gap_score), 0) / gaps.length),
-            confidence: Math.min(1, gaps.length / 5),
-            evidence: gaps.map(gap => `skill_gap:${gap.id}`),
-            gaps: gaps.slice(0, 3).map(gap => gap.skill_name),
-            nextActions: gaps.slice(0, 2).map(gap => `Improve ${gap.skill_name}`)
+            score: currentRoleAnalysisData
+              ? clamp(asNumber(currentRoleAnalysisData.readinessScore))
+              : 0,
+            confidence: currentRoleAnalysisData
+              ? Math.min(1, Math.max(0.2, (skills.length + gaps.length) / 5))
+              : 0,
+            evidence: [
+              ...skills.map(skill => `user_skill:${skill.id}`),
+              ...gaps.map(gap => `skill_gap:${gap.id}`),
+              ...(currentRoleAnalysis ? [`career_analysis:${currentRoleAnalysis.timestamp}`] : [])
+            ],
+            gaps: gaps.length > 0
+              ? gaps.slice(0, 3).map(gap => gap.skill_name)
+              : currentRoleAnalysisData
+                ? []
+                : ['Run a target-role skill-gap calibration.'],
+            nextActions: gaps.length > 0
+              ? gaps.slice(0, 2).map(gap => `Improve ${gap.skill_name}`)
+              : currentRoleAnalysisData
+                ? ['Keep skill evidence current and repeat calibration after meaningful changes.']
+                : ['Run career analysis against the target role.']
           }
-        : skills.length > 0
-          ? { score: 70, confidence: 0.6, evidence: skills.map(skill => `user_skill:${skill.id}`), gaps: ['Run a target-role skill-gap calibration.'], nextActions: ['Run career analysis against the target role.'] }
-          : emptyPillar('Add skills and run a target-role skill-gap calibration.'),
+        : emptyPillar('Add skills and run a target-role skill-gap calibration.'),
       resume_ats: latestResume
         ? { score: clamp(latestResume.overall_score), confidence: 0.85, evidence: [`resume_analysis:${latestResume.id}`], gaps: latestResume.overall_score < 80 ? ['Resume ATS score is below the 80-point target.'] : [], nextActions: latestResume.overall_score < 80 ? ['Upload an improved resume version.'] : ['Match the resume against a target job.'] }
         : emptyPillar('Upload a resume for ATS analysis.'),
       projects_github: projects.length > 0
-        ? { score: clamp((projects.filter(project => project.status === 'completed').length / projects.length) * 100), confidence: Math.min(1, projects.length / 3), evidence: projects.map(project => `project:${project.id}`), gaps: projects.some(project => project.status === 'completed') ? [] : ['No completed project evidence yet.'], nextActions: ['Complete and document one portfolio project.'] }
+        ? (() => {
+            const linkedProjects = projects.filter(project =>
+              [project.repository_url, project.live_url].some(url => typeof url === 'string' && url.trim().startsWith('https://'))
+            );
+            if (linkedProjects.length === 0) {
+              return {
+                score: 0,
+                confidence: 0,
+                evidence: projects.map(project => `project_record:${project.id}`),
+                gaps: ['Add a public HTTPS repository or deployment URL.'],
+                nextActions: ['Add a repository or deployment link, then verify ownership and project contents.']
+              };
+            }
+            const completed = linkedProjects.filter(project => project.status === 'completed').length;
+            return {
+              score: clamp((completed / linkedProjects.length) * 100),
+              confidence: Math.min(0.4, linkedProjects.length / 3 * 0.4),
+              evidence: linkedProjects.map(project => `project_link:${project.id}`),
+              gaps: [
+                ...(completed === 0 ? ['No linked project is marked complete.'] : []),
+                'Repository and deployment links are user-provided; ownership and contents are not verified.'
+              ],
+              nextActions: ['Connect GitHub and verify repository ownership and project contents.']
+            };
+          })()
         : emptyPillar('Add a project with repository or deployment evidence.'),
       aptitude: this.evidencePillar(db, userId, 'aptitude', 'Complete a quantitative and logical aptitude assessment.'),
       communication: this.evidencePillar(db, userId, 'communication', 'Complete a structured communication practice exercise.'),
@@ -172,13 +220,15 @@ export class ReadinessService {
         : emptyPillar('Start a learning roadmap milestone.')
     };
 
+    // Confidence scales each pillar's contribution; a weakly supported score
+    // must not carry the same weight as a fully evidenced assessment.
     const weightedObserved = Object.entries(PILLAR_WEIGHTS).reduce((sum, [pillar, weight]) => {
       const result = pillars[pillar as ReadinessPillar];
-      return sum + (result.confidence > 0 ? weight : 0);
+      return sum + weight * result.confidence;
     }, 0);
     const weightedScore = Object.entries(PILLAR_WEIGHTS).reduce((sum, [pillar, weight]) => {
       const result = pillars[pillar as ReadinessPillar];
-      return sum + (result.confidence > 0 ? result.score * weight : 0);
+      return sum + result.score * weight * result.confidence;
     }, 0);
     const weightedConfidence = Object.entries(PILLAR_WEIGHTS).reduce((sum, [pillar, weight]) => {
       return sum + pillars[pillar as ReadinessPillar].confidence * weight;
