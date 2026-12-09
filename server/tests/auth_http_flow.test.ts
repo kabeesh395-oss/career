@@ -322,7 +322,7 @@ try {
   const profileResume = await request('/api/resume/builder', { headers: authHeaders });
   assert.equal(profileResume.status, 200);
   const profileResumeBody = await profileResume.json() as { resumeText: string; source: string };
-  assert.equal(profileResumeBody.source, 'saved_profile_skills_projects');
+  assert.equal(profileResumeBody.source, 'saved_profile_skills_projects_work_experience');
   assert.ok(profileResumeBody.resumeText.includes(signupBody.user.email));
   assert.ok(profileResumeBody.resumeText.includes('Owned Test Project'));
   assert.ok(!profileResumeBody.resumeText.includes('TARGET ROLE: Full Stack Engineer'), 'default target-role placeholders must not be presented as user-selected resume content');
