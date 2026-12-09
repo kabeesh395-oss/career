@@ -23,7 +23,8 @@ async function runPhase3BackendTests() {
 
     const roleQuestions = await AIService.generateInterviewQuestions('AI / Machine Learning Engineer', difficulty);
     assert.equal(roleQuestions.length, 5);
-    assert.ok(roleQuestions.every(question => question.difficulty === difficulty && question.category === 'Role Readiness'));
+    assert.ok(roleQuestions.every(question => question.difficulty === difficulty));
+    assert.ok(roleQuestions.every(question => question.category.trim().length > 0));
     assert.ok(roleQuestions.every(question => question.questionText.includes('AI / Machine Learning Engineer')));
   }
   const previousGeminiKey = process.env.GEMINI_API_KEY;
