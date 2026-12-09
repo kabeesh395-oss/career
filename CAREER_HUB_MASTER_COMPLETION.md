@@ -107,3 +107,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Updated the data-presence predicate to include user-owned project and skill-gap counts. Removed an unused legacy computed-readiness block that used an artificial 25-point baseline; readiness continues to come only from the persisted nine-pillar snapshot.
 - Added a project-only user regression to `server/tests/security_and_e2e.test.ts`. CI execution is pending; do not mark this test verified until the backend quality gate runs on the exact branch head.
 - Implementation commit: `f1463584939430b091ab92a5ed715db577d3d44b`.
+
+
+## 2026-12-09 Android regression expectation correction
+- Quality Gate #154 (`48336799507`) compiled Android successfully after the missing `JSONArray` import was added, then failed one test: `ComprehensiveAppTestSuite.test5_FunctionalityTest_EnginesAndFeatures` still expected three invented X-Y-Z variants (METRIC_MAX, ARCHITECTURE_FOCUSED, SCALE_AND_QUALITY).
+- Updated that legacy test to assert one `FACT_PRESERVING` rewrite, source facts retained, zero impact score and no fabricated metrics. Dedicated `ResumeBulletRewriterTest` already covers no-metric, preserved-metric and blank-input cases.
+- Commit: `485de4dc0ea789b5b4de2c25246440bcfd788f2a`. Exact-head CI is pending; the changed test is not yet verified.

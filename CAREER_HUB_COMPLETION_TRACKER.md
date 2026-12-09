@@ -25,7 +25,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 | Mock interviews | Backend + UI verified in #131; Android copy corrected | Role/difficulty question selection and deterministic evaluation disclosed; Android UI no longer claims every session is live AI. Gemini assistance is attempted when configured; deterministic fallback is used when unavailable. |
 | Dashboard analytics | Project-only data-presence edge case fixed; regression added; exact-head CI pending | Readiness derives only from persisted nine-pillar snapshot; no synthetic baseline/activity score. Dashboard null state and task-source regression passed. |
 | Resume upload and analysis | Backend verified | Owner scoping, validation and heuristic limitations. ATS estimate is not an employer ATS ranking or technical competency verification. |
-| Resume bullet rewriting | Fact-preserving fallback hardened; CI pending | Offline rewrite no longer fabricates metrics, tools, uptime, scale or impact scores. Gemini output is rejected for new numeric claims, common unsupported tools and ungrounded achievement verbs. UI labels missing impact as not assigned. Unit tests added for offline no-metric, preserved-metric and blank-input cases. |
+| Resume bullet rewriting | Fact-preserving fallback hardened; stale Android assertion corrected; exact-head CI pending | Offline rewrite no longer fabricates metrics, tools, uptime, scale or impact scores. Gemini output is rejected for new numeric claims, common unsupported tools and ungrounded achievement verbs. UI labels missing impact as not assigned. Unit tests added for offline no-metric, preserved-metric and blank-input cases. The comprehensive app suite's former 3-fabricated-variants expectation was replaced with assertions for one fact-preserving variant and no invented metrics. |
 | Job description matching | Heuristic matching with explicit sample disclosure; CI pending | Preset company descriptions are labeled SAMPLE JD, not live vacancies. Custom JD input is supported. Fit estimate is keyword/profile alignment, not employer ATS scoring. Custom JD input is supported. |
 | Profile-driven resume builder | Backend + UI verified in #131 | Uses saved profile, education, skills with provenance, user-owned projects and user-entered work history. Default unselected role and legacy starter projects excluded. |
 | Work-history CRUD | Backend + UI verified in #131 | Migration 005, owner-scoped add/edit/delete, YYYY-MM validation, current-role/end-date rules, profile/builder persistence and UI add journey passed. Entries are user-reported, not independently verified. |
@@ -40,6 +40,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 ## Latest CI evidence
 
+- Current PR #11 head: `485de4dc0ea789b5b4de2c25246440bcfd788f2a`. A new exact-head gate is expected after the Android test expectation correction; no passing result is claimed yet.
+- Quality Gate #155 (`48337418587`) ran on prior head `ab4801fbb0a3899b0cf0fd0fde03665ae2a4b459`; secret scanning passed while Android, client, backend and repository jobs were still running at last check. The earlier gate #153 Android compile issue was resolved by adding the missing import; a later Android test run then exposed the stale comprehensive-suite assertion described below.
 - CI recovery code commit `db4fdbf78c2199dfbd12870d37c8ff76d0eae1ed` adds the missing `JSONArray` import and fixes the duplicate dashboard-label assertion. A follow-up analytics fix `f1463584939430b091ab92a5ed715db577d3d44b` includes project-only data presence and a regression test. Exact-head GitHub Actions remains unverified; the previous exact run #153 is still running its client job. Do not report the full gate as passing.
 - Email-notified Quality Gate #152 (`48308672069`) ran on older commit `82c1e31883a92224701f92257953ed98a9dd5a4c`: secret scan, backend and repository inspection passed; Android and client tests failed.
 - Quality Gate #153 (`48308964599`) ran on PR head `3ca0c4a454189b6d4a9a8c77805d82697a400aaf`: Android failed due to a missing `org.json.JSONArray` import in `ResumeBulletRewriter.kt`; client job was still in progress at the last check. Commit `db4fdbf` adds the missing import and changes the dashboard test from singular `getByText` to `getAllByText` because four metric cards correctly render the same unavailable label. Rerun on the exact new head remains required. Do not treat this as a complete green gate.
@@ -61,7 +63,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 1. Re-fetch PR #11/#12, current branch head, `main` head and CI runs.
 2. Read this file and `CAREER_HUB_MASTER_COMPLETION.md`.
-3. Run the complete gate on the latest branch head; verify Android import, dashboard assertion and project-only analytics changes. Inspect whether the Vitest worker SIGABRT recurs; do not hide it.
+3. Run the complete gate on exact head `485de4d`; verify Android import, dashboard assertion, project-only analytics and the updated fact-preserving rewrite expectations. Inspect whether the Vitest worker SIGABRT recurs; do not hide it.
 4. Continue from the remaining critical UI/security/deployment items; do not repeat passed work.
 5. Update this tracker and master record after each meaningful implementation.
 6. Do not merge without explicit approval.
