@@ -20,10 +20,10 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 | Registration, login, profile retrieval and logout | P0 | Verified (API) | Signup/login/profile/protected-route/logout/session-revocation HTTP suite passed; onboarding/profile-edit UI still requires journey testing |
 | Account deletion retryability | P0 | Implemented; PR open | PR #12 includes filesystem-failure/retry regression; historical Quality Gate #65 passed. Not merged; production account-erasure test not run |
 | Authentication, JWT and tenant isolation | P0 | Verified (backend) | Algorithm/issuer/audience/expiry, token-version revocation, protected routes and cross-user isolation suites passed |
-| Skill gap analysis and learning sprints | P1 | Pending | Audit catalog accuracy, per-user ownership, sprint creation, progress updates, completion and UI states |
-| Resume upload and ATS analysis | P1 | Implemented; partial verification | File signature/type checks, private resume metadata handling and deterministic ATS scoring tests pass; builder/edit/export and complete upload-to-analysis journey need verification |
+| Skill gap analysis and learning sprints | P1 | Pending | Audit catalog accuracy, per-user ownership, sprint creation, progress updates, completion and UI states |\n| Skill provenance | P0 | Verified (backend; Android CI pending) | Web self-reported/onboarding skills are unverified; legacy false flags are reset by migration 004; Android high self-reported proficiency no longer sets verified=true; evidence labels shown in client UI |
+| Resume upload and analysis | P1 | Verified (heuristic limits disclosed) | File signature/type checks, private metadata handling, deterministic resume-quality analysis and JD skill-overlap tests pass; no employer ATS ranking is claimed; no-tech-requirement JDs show Not assessed rather than a fabricated baseline |
 | Job-description matching | P1 | Implemented; partial verification | Exact catalogue keyword overlap is labelled as an estimate, not semantic ATS matching; test end-to-end with user skills and empty-match cases |
-| Mock interviews and feedback | P1 | Pending verification | Audit question selection, difficulty/role calibration, answer persistence, score provenance and feedback UI; deterministic evaluation is not to be labelled as Gemini |
+| Mock interviews and feedback | P1 | Verified (backend) | Five-question banks now honor junior/intermediate/advanced/expert and target role; Full Stack gets technical prompts, other roles get explicitly general role-readiness prompts; deterministic rubric is disclosed; regression tests pass |
 | Roadmap and Next Best Action | P1 | Implemented; partial verification | Backend runtime QA and persistence pass; inspect UI empty/error states and older-roadmap history browsing |
 | Dashboard and analytics | P1 | Pending verification | Verify every metric against user-scoped APIs, loading/error/empty states and no fabricated values |
 | AI/Gemini readiness workflow | P1 | Implemented; partial verification | Mocked Gemini request, API-key header, response validation and deterministic fallback tests pass. Live provider request and configured secret presence are unverified |
@@ -35,7 +35,7 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 | Android career starter preset data integrity | P0 | Verified | Preset now changes only target role; existing profile fields, skills and projects are preserved; removes fictitious GitHub projects and fixed readiness score; profile-preservation unit test passed in Quality Gate #94 |
 | CORS, rate limits and error handling | P0 | Verified (backend suites) | Existing CORS, security, error-handler and tenant-isolation tests pass; review production policy/configuration remains |
 | Browser token storage / CSP | P0 | Pending security design | Bearer token remains in localStorage; API CSP is disabled. Requires threat-modelled migration/mitigation, not a blind cookie/CSP change |
-| Opportunity catalog provenance | P1 | Verified (disclosure) | Static match scores are no longer displayed; ROI claims are hidden; list and detail screens disclose that fees, dates, prizes, eligibility and outcomes are not live-verified |\n| Responsive UI, accessibility and navigation | P2 | Pending | Route-by-route mobile/tablet/desktop and keyboard/screen-reader audit not yet performed |
+| Opportunity catalog provenance | P1 | Verified (disclosure) | Static match scores are no longer displayed; ROI claims are hidden; list and detail screens disclose that fees, dates, prizes, eligibility and outcomes are not live-verified |\n| Resume builder and export | P1 | Implemented; partial | Android builder edits and saves profile fields; plain-text preview/export uses only saved profile, skills and projects, excludes known legacy alexchen starter samples, and never invents employers/GPA/achievements. Work-history entry management and PDF/DOCX export remain pending |\n| Responsive UI, accessibility and navigation | P2 | Pending | Route-by-route mobile/tablet/desktop and keyboard/screen-reader audit not yet performed |
 | CI and builds | P0 | Verified | Quality Gate #94 all six jobs passed: secret scanner, backend build/tests, client build/tests, Android Gradle unit tests, repository inspection and compatible lockfile remediation |
 | Production deployment and device verification | P0 | Blocked / not run | No production deployment or physical Android device test claimed. Requires deployment and device access/verification |
 
@@ -101,3 +101,16 @@ A task is VERIFIED only when the relevant implementation, persisted data path, v
 - Roadmap generation no longer deletes old roadmaps/tasks; active roadmap and task queries are scoped to the newest inserted roadmap.
 - Opportunity cards no longer show static match percentages; ROI claims are hidden; catalog and detail screens disclose that provider details are not live-verified.
 - The unit test verifies starter-role updates preserve profile data, including zero years of experience and readiness score.
+
+### Profile, skill evidence and interview integrity
+- Profile API preserves zero years of experience; onboarding validates target role, experience and canonical skill IDs; unknown skill IDs are rejected.
+- Self-reported and onboarding skills are stored with `verified = 0`; migration 004 resets legacy false verification flags for those sources.
+- Android skill entry now uses a dedicated `createSelfReportedSkill` helper; proficiency level 5 does not imply independent verification.
+- Client skill cards display Verified evidence versus Self-reported status.
+- Learning completion analytics are labelled as user-reported progress, not verified mastery.
+- Mock interview question selection now honors all four difficulty levels and target role; generic role-readiness prompts are used for non-Full-Stack roles. Evaluation remains deterministic and is disclosed as such.
+
+### Resume and opportunity honesty
+- Job-description matching reports profile-only skills as self-reported, removes the invented 65% baseline when no technical requirements are extracted, and labels the result a heuristic rather than employer ATS ranking.
+- Android opportunity cards no longer display a static 100% verified claim; static dates, fees, prizes, eligibility and outcomes are disclosed as not live-verified.
+- Android resume builder saves profile fields and creates a plain-text draft from saved profile/skills/projects. Known legacy starter-template sample projects are excluded from export. Detailed work-history editing and PDF/DOCX export remain incomplete.
