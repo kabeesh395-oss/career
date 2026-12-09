@@ -407,7 +407,7 @@ private fun OpportunityHeaderBanner(
                     }
                     Spacer(modifier = Modifier.height(Dimens.SpaceXs))
                     Text(
-                        text = "Curated certifications, prize hackathons, open-source grants & direct links to apply.",
+                        text = "Static opportunity catalog. Dates, fees, prizes, eligibility and outcomes are not live-verified; confirm current details on official provider pages.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
