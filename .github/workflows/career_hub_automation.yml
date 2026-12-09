@@ -119,6 +119,14 @@ jobs:
           npm audit --json > /tmp/server-npm-audit.json || true
           node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/server-npm-audit.json','utf8')); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, findings:Object.entries(r.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))},null,2))"
 
+      - name: Preview Compatible Server Dependency Fixes
+        shell: bash
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts || true
+          npm ci --ignore-scripts
+          npm audit --json > /tmp/server-audit-after.json || true
+          node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/server-audit-after.json','utf8')); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, findings:Object.entries(r.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))},null,2))"
+
       - name: Compile Backend TypeScript
         run: |
           npm run build
@@ -148,6 +156,15 @@ jobs:
         run: |
           npm run test:phase3
           npm run test:assessment-validation
+
+      - name: Upload Server Security Remediation Lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-security-remediation-lock
+          path: server/package-lock.json
+          if-no-files-found: warn
+          retention-days: 1
 
       - name: Execute Load & Chaos Resilience Tests (TASK-006)
         run: |
@@ -236,8 +253,25 @@ jobs:
           npm audit --json > /tmp/client-npm-audit.json || true
           node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/client-npm-audit.json','utf8')); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, findings:Object.entries(r.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))},null,2))"
 
+      - name: Preview Compatible Client Dependency Fixes
+        shell: bash
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts || true
+          npm ci --ignore-scripts
+          npm audit --json > /tmp/client-audit-after.json || true
+          node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/client-audit-after.json','utf8')); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, findings:Object.entries(r.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))},null,2))"
+
       - name: Build Client
         run: npm run build
+
+      - name: Upload Client Security Remediation Lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-security-remediation-lock
+          path: client/package-lock.json
+          if-no-files-found: warn
+          retention-days: 1
 
       - name: Run Client Tests
         run: npm test -- --run
