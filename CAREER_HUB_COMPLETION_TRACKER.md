@@ -22,12 +22,12 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 | Skill gap analysis | Backend verified; frontend audit pending | User-specific catalogue gaps and provenance. |
 | Learning progress | Backend + UI verified in #131 | Status invariants (0 / 1–99 / 100), timestamp semantics, persistence and LearningPage start/complete/filter test passed. Dedicated sprint planning still needs audit. |
 | Mock interviews | Backend + UI verified in #131 | Role/difficulty question selection and deterministic evaluation disclosed; InterviewPage test covers start, answers, feedback and completion. |
-| Dashboard analytics | Backend + Dashboard UI verified in #127/#131; AnalyticsPage retry regression added | Readiness derives only from persisted nine-pillar snapshot; no synthetic baseline/activity score. Dashboard null state and task-source regression passed. |
+| Dashboard analytics | Backend + UI verified in #127/#131; new AnalyticsPage retry and partial-source error states added; DashboardPage now distinguishes unavailable data from true zero/no-record states. UI tests added; current CI pending | Readiness derives only from persisted nine-pillar snapshot; no synthetic baseline/activity score. Dashboard null state and task-source regression passed. |
 | Resume upload and analysis | Backend verified | Owner scoping, validation and honest heuristic limitations. Not employer ATS ranking. |
 | Profile-driven resume builder | Backend + UI verified in #131 | Uses saved profile, education, skills with provenance, user-owned projects and user-entered work history. Default unselected role and legacy starter projects excluded. |
 | Work-history CRUD | Backend + UI verified in #131 | Migration 005, owner-scoped add/edit/delete, YYYY-MM validation, current-role/end-date rules, profile/builder persistence and UI add journey passed. Entries are user-reported, not independently verified. |
 | Resume DOCX/PDF export | Backend + UI verified in #131 | Valid OpenXML DOCX; browser print-to-PDF preserves Unicode via native print dialog. Uploaded and profile-driven resume paths are owner-scoped and tested. PDF is browser print flow, not a server-generated PDF binary. |
-| Android resume export | Implemented; CI rerun pending | Added Resume Builder tab with native PdfDocument PDF and OpenXML DOCX via Storage Access Framework; exporter and source-provenance unit tests added. Physical device save flow remains unverified. |
+| Android resume export | Implemented; Android unit tests passed in #137–#139 | Added Resume Builder tab with native PdfDocument PDF and OpenXML DOCX via Storage Access Framework; exporter and source-provenance unit tests added. Physical device save flow remains unverified. |
 | Gemini request reliability | Server mocked behavior verified; Android API-key transport hardened; live provider connectivity unverified | gemini-2.5-flash default; placeholder key rejection; bounded 429/5xx retries; key in x-goog-api-key header; schema validation and deterministic fallback. Live Google connectivity not verified. |
 | Opportunity catalog | Disclosure verified | Static match scores and unverified ROI claims removed; dates/fees/prizes/eligibility disclosed as not live-verified. |
 | Dependencies and backend reliability | Verified in #131 | Zod 4.6.7, Multer 2.5.0, dependency audit/lockfile remediation and backend test suites passed. |
@@ -49,7 +49,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Browser cookie/CSRF behavior is backend-tested but still needs live cross-origin HTTPS validation.
 - Gemini retry plumbing is mocked-tested; live provider connectivity and credential presence are unverified. Do not retrieve or expose secrets.
 - Vercel preview checks currently fail due to build-rate-limit. Do not upgrade or spend money.
-- AnalyticsPage now has a retryable API error state and labels recent activity as events rather than audit events; regression test added. Edge AI status no longer asserts zero data leakage or GDPR certification without an audit. No production deployment, physical-device test or production-readiness claim.
+- AnalyticsPage has retryable API errors and labels recent activity as events rather than audit events. Dashboard partial-source failures are surfaced and unavailable analytics no longer appear as zero values; regression tests added. Edge AI status no longer asserts zero data leakage or GDPR certification without an audit. No production deployment, physical-device test or production-readiness claim.
 
 ## Resume procedure
 

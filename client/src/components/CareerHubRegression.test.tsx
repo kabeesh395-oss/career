@@ -158,6 +158,27 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
     expect(screen.queryByText(/undefined%/i)).toBeNull();
   });
 
+  it('marks partial dashboard failures as unavailable instead of showing fabricated zero metrics', async () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: { id: 'u1', email: 'candidate@example.test', fullName: 'Candidate', role: 'user' },
+      profile: null, loading: false, login: vi.fn(), signup: vi.fn(), logout: vi.fn(),
+      refreshProfile: vi.fn().mockResolvedValue(true),
+    });
+    vi.spyOn(apiModule, 'api').mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/analytics/dashboard') throw new Error('Analytics service unavailable');
+      if (endpoint === '/career/next-best-action') return { action: null };
+      if (endpoint === '/roadmap') return { roadmap: null, items: [] };
+      if (endpoint === '/readiness/current') return { snapshot: null, nextAction: null };
+      return {};
+    });
+
+    render(<DashboardPage onNavigate={vi.fn()} />);
+
+    expect(await screen.findByRole('status')).toBeDefined();
+    expect(screen.getByText('Analytics unavailable')).toBeDefined();
+    expect(screen.getByText('Calibrating')).toBeDefined();
+    expect(screen.getByText('Recent Career Activity')).toBeDefined();
+  });
   it('shows a recoverable unavailable state when every dashboard API request fails', async () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       user: { id: 'u1', email: 'alex@example.com', fullName: 'Alex', role: 'user' },
