@@ -74,7 +74,7 @@ class CareerLogicTest {
 
         val export = buildAtsResumeText(profile, skills, projects)
 
-        assertTrue(export.contains("Kabeesh Example"))
+        assertTrue(export.contains("KABEESH EXAMPLE"))
         assertTrue(export.contains("B.Tech Artificial Intelligence and Machine Learning"))
         assertTrue(export.contains("Python (Level 4, self-reported)"))
         assertTrue(export.contains("StudyMate"))
