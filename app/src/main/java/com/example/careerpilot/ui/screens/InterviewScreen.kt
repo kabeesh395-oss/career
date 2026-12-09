@@ -100,7 +100,7 @@ fun InterviewScreen(
                                 )
                             }
                             Column {
-                                PulsingLiveBadge(text = "LIVE AI PROBING", color = SuccessGreen)
+                                PulsingLiveBadge(text = "ACTIVE SESSION", color = AccentCyan)
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = "${activeSession!!.roleTarget} • ${activeSession!!.difficulty} Level",
@@ -200,7 +200,7 @@ fun InterviewScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = if (isAi) "Staff AI Interviewer" else "You (Candidate)",
+                                    text = if (isAi) "Interview Coach" else "You (Candidate)",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                     color = if (isAi) PrimaryBlueGlow else AccentCyan
@@ -381,7 +381,7 @@ fun InterviewScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = if (isVoiceRecording) "● Listening (Voice AI Active) - Speak naturally..." else "Voice AI Assistant (Tap to dictate)",
+                                text = if (isVoiceRecording) "● Listening… speak naturally" else "Voice dictation (tap to speak)",
                                 fontSize = 11.sp,
                                 color = if (isVoiceRecording) DangerRed else TextSecondary,
                                 fontWeight = if (isVoiceRecording) FontWeight.Bold else FontWeight.Normal
@@ -486,7 +486,7 @@ fun InterviewScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Real-time AI probing engine with dynamic follow-ups on concurrency, resilience & trade-offs",
+                        text = "Interview practice with adaptive prompts. Gemini assistance is attempted when a user key is configured; a deterministic fallback is used when unavailable.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -500,7 +500,7 @@ fun InterviewScreen(
                     borderColor = PrimaryBlueGlow.copy(alpha = 0.5f)
                 ) {
                     Text(
-                        text = "Configure Live Probing Simulation",
+                        text = "Start interview practice",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
@@ -575,7 +575,7 @@ fun InterviewScreen(
                                 roleTarget = "${profile?.targetRole ?: "Senior Engineer"} ($selectedInterviewType)",
                                 difficulty = selectedDifficulty,
                                 overallScore = 0,
-                                feedbackSummary = "Live conversational probing session.",
+                                feedbackSummary = "Conversational interview practice session.",
                                 completedQuestions = 1,
                                 totalQuestions = 4,
                                 createdAt = System.currentTimeMillis()
@@ -662,7 +662,7 @@ fun InterviewScreen(
                                 roleTarget = "${profile?.targetRole ?: "Full Stack Engineer"} ($selectedInterviewType)",
                                 difficulty = selectedDifficulty,
                                 overallScore = 0,
-                                feedbackSummary = "Live conversational probing session.",
+                                feedbackSummary = "Conversational interview practice session.",
                                 completedQuestions = 1,
                                 totalQuestions = 4,
                                 createdAt = System.currentTimeMillis()

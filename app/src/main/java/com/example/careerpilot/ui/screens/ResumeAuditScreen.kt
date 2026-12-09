@@ -407,7 +407,7 @@ fun ResumeAuditScreen(
                     EmptyStateCard(
                         icon = Icons.Default.Description,
                         title = "No Resume Audited Yet",
-                        description = "Upload your resume PDF or paste plain text below to calculate your ATS match score, detect missing keywords, and verify technical competencies for ${profile?.targetRole ?: "your target role"}.",
+                        description = "Upload your resume PDF or paste plain text to estimate keyword alignment and identify missing terms for ${profile?.targetRole ?: "your target role"}. This heuristic is not an employer ATS score and does not verify technical competency.",
                         actionLabel = "Upload PDF",
                         onActionClick = { pdfPickerLauncher.launch("application/pdf") }
                     )
@@ -499,7 +499,7 @@ fun ResumeAuditScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Target Roles & Benchmarks",
+                        text = "Sample JD Templates & Custom Match",
                         style = DesignSystem.TypographyTokens.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = DesignSystem.Colors.TextPrimary
@@ -514,6 +514,15 @@ fun ResumeAuditScreen(
                         Text("Paste Custom JD", fontSize = DesignSystem.TypographyTokens.fontSm)
                     }
                 }
+            }
+
+            item {
+                Text(
+                    text = "Preset company examples are sample job descriptions, not live vacancies or verified openings. For a real match, paste the current job description. Scores are heuristic keyword/profile alignment, not an employer ATS result.",
+                    style = DesignSystem.TypographyTokens.bodySmall,
+                    color = DesignSystem.Colors.TextMuted,
+                    lineHeight = 16.sp
+                )
             }
 
             // Presets Horizontal Row
@@ -554,7 +563,7 @@ fun ResumeAuditScreen(
                                             shape = DesignSystem.Shapes.shapeXs
                                         ) {
                                             Text(
-                                                text = "TOP TIER",
+                                                text = "SAMPLE JD",
                                                 color = DesignSystem.Colors.Purple,
                                                 fontSize = DesignSystem.TypographyTokens.fontXxs,
                                                 fontWeight = FontWeight.Bold,
@@ -604,7 +613,7 @@ fun ResumeAuditScreen(
                                 score = activeJobMatch!!.matchScore,
                                 size = DesignSystem.Components.gaugeSizeLg,
                                 strokeWidth = DesignSystem.Components.gaugeStrokeMd,
-                                label = "JOB FIT"
+                                label = "FIT ESTIMATE"
                             )
 
                             Column(modifier = Modifier.weight(1f)) {
@@ -895,10 +904,18 @@ fun ResumeAuditScreen(
                 // 3 Rewrite Options
                 item {
                     Text(
-                        text = "3 High-Impact X-Y-Z Formula Variants",
+                        text = "Fact-Preserving Rewrite Suggestion",
                         style = DesignSystem.TypographyTokens.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = DesignSystem.Colors.TextPrimary
+                    )
+                }
+
+                item {
+                    Text(
+                        text = "Rewrites preserve only the facts in your source bullet. No achievements or metrics are invented; verify every statement before using it.",
+                        style = DesignSystem.TypographyTokens.bodySmall,
+                        color = DesignSystem.Colors.TextMuted
                     )
                 }
 
@@ -929,12 +946,12 @@ fun ResumeAuditScreen(
                             }
 
                             Surface(
-                                color = DesignSystem.Colors.Success.copy(alpha = 0.15f),
+                                color = if (option.impactScore > 0) DesignSystem.Colors.Success.copy(alpha = 0.15f) else DesignSystem.Colors.Surface,
                                 shape = DesignSystem.Shapes.shapeXs
                             ) {
                                 Text(
-                                    text = "Impact: ${option.impactScore}%",
-                                    color = DesignSystem.Colors.Success,
+                                    text = if (option.impactScore > 0) "Impact: ${option.impactScore}%" else "Impact score not assigned",
+                                    color = if (option.impactScore > 0) DesignSystem.Colors.Success else DesignSystem.Colors.TextMuted,
                                     fontSize = DesignSystem.TypographyTokens.fontSm,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(

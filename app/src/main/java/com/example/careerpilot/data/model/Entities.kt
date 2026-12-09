@@ -308,7 +308,7 @@ data class BulletRewriteOption(
     val measuredByY: String,
     val actionZ: String,
     val powerVerb: String,
-    val impactScore: Int // 85 - 99
+    val impactScore: Int // 0 = not assessed; positive values are legacy heuristics only
 )
 
 data class BulletAnalysis(

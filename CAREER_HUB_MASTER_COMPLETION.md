@@ -51,6 +51,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Android now has a Resume Builder tab with native PdfDocument PDF and OpenXML DOCX export through the Storage Access Framework. Unit tests cover source provenance, starter-sample exclusion, default-role suppression and DOCX ZIP/XML structure; Quality Gate #136 exposed a case-sensitive test expectation mismatch (builder uppercases names); test expectation corrected and rerun pending. Physical device save flow remains unverified.
 
 ### Learning, interview and assessments
+- Android interview UI now labels the session as active interview practice rather than live AI probing. It explains that Gemini assistance is attempted only when configured and deterministic fallback is used when unavailable.
 - Android Skill Sprints now prevent skipping milestones and prevent editing after completion. A sprint can only be marked complete after all milestones; completion is labeled self-reported, not GitHub-verified. Removed false credential/XP claims, prevents skipping milestones, prevents editing after completion, and added tests for claim eligibility and sequential milestone progression. Current CI pending. The two sprint templates remain static; dynamic personalized sprint generation is not implemented.
 - Learning progress enforces not_started=0, started=1–99, completed=100, with coherent timestamps and persistence regressions. LearningPage start/complete/filter UI test passed in #131.
 - Mock interview questions honor all four difficulty levels and target role. Evaluation is a deterministic rubric, not a live AI evaluator; InterviewPage UI test covers start, answer, feedback and completion. #131 passed.
@@ -73,7 +74,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## Remaining work
 
-1. Verify exact-head Quality Gate #148 and subsequent runs; fix any failures.
+1. Verify exact-head Quality Gate #150 and subsequent runs; fix any failures.
 2. Complete remaining frontend critical journeys for onboarding/profile, JD matching, navigation, dynamic personalized sprint planning, and responsive/accessibility behavior.
 3. Complete route-by-route mobile/tablet/desktop, keyboard, screen-reader and broken-link audit.
 4. Verify native PDF/DOCX file-save behavior on a physical Android device; unit/CI coverage alone is not device verification.
