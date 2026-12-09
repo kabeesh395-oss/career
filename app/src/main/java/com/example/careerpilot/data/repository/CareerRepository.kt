@@ -1488,7 +1488,7 @@ class CareerRepository(
                 AnalyticsEvent(
                     userId = currentUid(),
                     eventName = if (updated.isCompleted) "Challenge Completed" else "Challenge Reopened",
-                    detail = "Coding sandbox: ${challenge.title}"
+                    detail = "Self-reported coding practice state for ${challenge.title}; static checks do not execute or externally grade code."
                 )
             )
         }

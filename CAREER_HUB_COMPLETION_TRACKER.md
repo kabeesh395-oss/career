@@ -111,3 +111,5 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Client CI stability: Vitest worker concurrency capped at two in `vite.config.ts` and the workflow command. Quality Gate #165's client test step was still running at last check; the mitigation awaits a new exact-head run.
 
 - Client verification job now has a 30-minute timeout in addition to the two-worker Vitest cap; this prevents a stalled test process from holding the workflow indefinitely. Awaiting exact-head CI.
+
+- Coding sandbox: static structural checks no longer auto-mark challenges complete or claim complexity verification. Users can separately record practice as self-reported; UI says code was not executed or externally graded. CI pending.

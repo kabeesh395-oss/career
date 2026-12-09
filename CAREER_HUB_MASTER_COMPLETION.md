@@ -220,3 +220,8 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - This is a resource-stability mitigation, not a claim that the hanging test job has passed. Exact-head CI remains required.
 
 - Added a 30-minute timeout to the client verification job so a stalled Vitest process cannot hold the Actions queue indefinitely. The timeout has not yet been exercised by CI.
+
+
+## 2026-12-09 coding sandbox completion integrity
+- Static syntax/keyword checks previously auto-marked a challenge complete, despite the UI correctly stating that code was not executed. Static checks now report that algorithmic complexity is not measured and no longer change completion state automatically. A separate user action records practice as self-reported, and the completed state explicitly says code was not executed or externally graded.
+- Analytics retains the existing completion event name for compatibility while its detail identifies the state as self-reported. CI pending.
