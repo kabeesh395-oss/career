@@ -100,7 +100,15 @@ export class AnalyticsService {
       ORDER BY timestamp DESC LIMIT 8
     `).all(userId) as Array<{ event_name: string; event_data_json: string; timestamp: string }>;
 
-    // Check if user has sufficient real data
+    // Readiness is sourced only from the persisted nine-pillar evidence snapshot.
+    // Dashboard activity totals are not a substitute for a calibrated readiness assessment.
+    const readinessSnapshot = db.prepare(`
+      SELECT overall_score, overall_confidence, score_version, created_at
+      FROM readiness_snapshots WHERE user_id = ? ORDER BY created_at DESC LIMIT 1
+    `).get(userId) as { overall_score: number; overall_confidence: number; score_version: string; created_at: string } | undefined;
+    const eventCount = db.prepare('SELECT COUNT(*) as count FROM analytics_events WHERE user_id = ?').get(userId) as { count: number };
+
+    // Activity exists when at least one real user-owned record exists.
     const hasSufficientData = (
       (tasksStat.total > 0) ||
       (interviewStat.completed_count > 0) ||
@@ -125,7 +133,11 @@ export class AnalyticsService {
     return {
       userId,
       hasSufficientData,
-      readinessScore: computedReadiness,
+      readinessScore: readinessSnapshot?.overall_score ?? null,
+      readinessConfidence: readinessSnapshot?.overall_confidence ?? null,
+      readinessScoreVersion: readinessSnapshot?.score_version ?? null,
+      readinessCalculatedAt: readinessSnapshot?.created_at ?? null,
+      activityEventCount: eventCount.count || 0,
       targetRole: profile?.target_role || null,
       onboardingCompleted: Boolean(profile?.onboarding_completed),
       tasks: {
@@ -136,7 +148,7 @@ export class AnalyticsService {
       },
       interviews: {
         completed: interviewStat.completed_count || 0,
-        averageScore: interviewStat.avg_score ? Math.round(interviewStat.avg_score) : 0,
+        averageScore: interviewStat.avg_score !== null && interviewStat.avg_score !== undefined ? Math.round(interviewStat.avg_score) : 0,
         hasData: interviewStat.completed_count > 0
       },
       skills: {
@@ -160,7 +172,7 @@ export class AnalyticsService {
         impactScore: latestResume.impact_score,
         brevityScore: latestResume.brevity_score,
         styleScore: latestResume.style_score,
-        totalUploaded: resumeCountStat.count || 1,
+        totalUploaded: resumeCountStat.count || 0,
         lastAnalyzedAt: latestResume.created_at,
         hasData: true
       } : {
@@ -169,7 +181,7 @@ export class AnalyticsService {
       },
       recentActivity: recentEvents.map(e => ({
         eventName: e.event_name,
-        data: e.event_data_json ? JSON.parse(e.event_data_json) : {},
+        data: (() => { try { return e.event_data_json ? JSON.parse(e.event_data_json) : {}; } catch { return {}; } })(),
         timestamp: e.timestamp
       }))
     };

@@ -178,6 +178,17 @@ try {
   if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
   else process.env.GEMINI_API_KEY = previousGeminiKey;
 
+  // Dashboard readiness must come from a persisted readiness snapshot, never an activity-derived fallback.
+  const dashboardAnalyticsResponse = await request('/api/analytics/dashboard', { headers: authHeaders });
+  assert.equal(dashboardAnalyticsResponse.status, 200);
+  const dashboardAnalyticsBody = await dashboardAnalyticsResponse.json() as { analytics: { readinessScore: number | null; readinessConfidence: number | null; activityEventCount: number; recentActivity: unknown[] } };
+  const persistedReadiness = database.prepare(
+    'SELECT overall_score, overall_confidence FROM readiness_snapshots WHERE user_id = ? ORDER BY created_at DESC LIMIT 1'
+  ).get(signupBody.user.id) as { overall_score: number; overall_confidence: number } | undefined;
+  assert.equal(dashboardAnalyticsBody.analytics.readinessScore, persistedReadiness?.overall_score ?? null);
+  assert.equal(dashboardAnalyticsBody.analytics.readinessConfidence, persistedReadiness?.overall_confidence ?? null);
+  assert.ok(dashboardAnalyticsBody.analytics.activityEventCount >= dashboardAnalyticsBody.analytics.recentActivity.length);
+
   // Learning progress must preserve status/percentage invariants and reset timestamps coherently.
   database.prepare(`
     INSERT INTO learning_resources (id, title, provider, url, category, skill_tags, estimated_minutes, difficulty, is_verified)

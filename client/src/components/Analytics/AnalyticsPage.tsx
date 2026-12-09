@@ -32,10 +32,10 @@ export default function AnalyticsPage() {
       {/* Page Header */}
       <div>
         <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 4, color: '#f8fafc' }}>
-          Platform Telemetry & Audit Stream
+          Career Activity & Progress
         </h1>
         <p style={{ color: '#94a3b8', fontSize: 14 }}>
-          Historical audit events and empirical verification telemetry captured directly from genuine user actions.
+          Progress summaries are calculated from your saved profile, learning, roadmap, project, interview and resume records. Activity events are informational, not a security audit log.
         </p>
       </div>
 
@@ -50,19 +50,19 @@ export default function AnalyticsPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
           <div>
             <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>
-              Telemetry Status & Audit Verification
+              Career Activity
             </div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
               <span style={{ fontSize: 32, fontWeight: 800, color: hasAnyData ? '#34d399' : '#94a3b8' }}>
-                {hasAnyData ? 'Verified Session' : 'Awaiting Activity'}
+                {hasAnyData ? 'Activity Recorded' : 'Awaiting Activity'}
               </span>
               <span className={`badge ${hasAnyData ? 'badge-success' : 'badge-neutral'}`}>
-                {hasAnyData ? `${analytics?.recentActivity?.length || 0} Events Logged` : '0 Recorded'}
+                {`${analytics?.activityEventCount || 0} Events Recorded`}
               </span>
             </div>
             <p style={{ color: '#94a3b8', fontSize: 12.5, marginTop: 6, maxWidth: 650 }}>
               {hasAnyData
-                ? `System telemetry active. Historical records are collected strictly from genuine candidate actions (resume uploads, skills, roadmap milestones, and interview simulations).`
+                ? `Saved career records are available for progress summaries. The event feed below shows recent application activity; it is not a security audit log.`
                 : 'No historical telemetry recorded yet. Perform actions across the platform (upload a resume, assess skills, complete milestones, or try a mock interview) to log telemetry.'}
             </p>
           </div>
@@ -73,8 +73,8 @@ export default function AnalyticsPage() {
               <div style={{ fontSize: 11, color: '#94a3b8' }}>Audit Events</div>
             </div>
             <div style={{ textAlign: 'center', background: 'rgba(15, 23, 42, 0.6)', padding: '10px 16px', borderRadius: 8, border: '1px solid rgba(51, 65, 85, 0.5)' }}>
-              <div style={{ fontSize: 20, fontWeight: 700, color: '#10b981' }}>{hasAnyData ? 'Active' : 'Idle'}</div>
-              <div style={{ fontSize: 11, color: '#94a3b8' }}>Telemetry Mode</div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: '#10b981' }}>{hasAnyData ? 'Available' : 'No records'}</div>
+              <div style={{ fontSize: 11, color: '#94a3b8' }}>Activity Data</div>
             </div>
           </div>
         </div>
@@ -226,15 +226,15 @@ export default function AnalyticsPage() {
       {/* Real Telemetry Activity Feed */}
       <div className="glass-card" style={{ padding: 24 }}>
         <h3 style={{ fontSize: 16, fontWeight: 600, color: '#f8fafc', marginBottom: 4 }}>
-          Real-Time Audit & Event Stream
+          Recent Career Activity
         </h3>
         <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>
-          Historical audit events captured directly from your session actions.
+          Recent application events. This feed is informational and is not a security audit log.
         </p>
 
         {(!analytics?.recentActivity || analytics.recentActivity.length === 0) ? (
           <div style={{ padding: '24px 0', textAlign: 'center', color: '#64748b', fontSize: 13 }}>
-            No activity events recorded yet. Perform actions across the platform to populate the audit stream.
+            No activity events recorded yet. New application actions will appear here when event tracking is enabled.
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
