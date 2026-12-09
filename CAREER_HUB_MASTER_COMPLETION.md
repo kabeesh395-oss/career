@@ -241,3 +241,8 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## 2026-12-09 CSP compatibility and hardening
 - The deployed Vercel CSP blocked the Google Fonts stylesheet used by `client/index.html`, so the configured typography could not load. The policy now explicitly allows `fonts.googleapis.com` for styles and `fonts.gstatic.com` for font files, while adding `script-src-attr 'none'` and `frame-src 'none'`. Existing self-only script policy, anti-framing and object restrictions remain.
 - Added regression assertions for these directives. `connect-src` still permits HTTPS origins because the production API origin is supplied externally and is not established in the repository; narrow it once that endpoint is confirmed. This is a documented residual hardening item, not a claim of a fully narrow CSP.
+
+
+## 2026-12-09 job application match-score integrity
+- Manual job applications were assigned a hardcoded 85% match despite no job description or matching analysis. Removed the fabricated score assignment; manually added applications retain the model's 0/unassessed state. Added a unit regression for the default.
+- Actual matching remains through `JobMatcherEngine` when a job description is analyzed. CI pending.

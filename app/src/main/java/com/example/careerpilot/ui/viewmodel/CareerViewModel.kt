@@ -861,8 +861,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 location = location,
                 salaryOffered = salaryOffered,
                 notes = notes,
-                interviewDate = interviewDate,
-                matchScore = 85
+                interviewDate = interviewDate
             )
             repository.addJobApplication(app)
             _userMessage.value = "Added $company to application pipeline."
