@@ -49,9 +49,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!isNativePlatform() && localStorage.getItem('cp_logout_pending') === '1') {
       try {
         await api('/auth/logout', { method: 'POST' });
-        localStorage.removeItem('cp_logout_pending');
+        if (requestEpoch === sessionEpoch.current) localStorage.removeItem('cp_logout_pending');
       } catch (error) {
-        if (error instanceof Error && error.message.includes('Session expired')) {
+        if (requestEpoch === sessionEpoch.current && error instanceof Error && error.message.includes('Session expired')) {
           localStorage.removeItem('cp_logout_pending');
         }
       } finally {
@@ -127,10 +127,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const requestEpoch = ++sessionEpoch.current;
     try {
       await api('/auth/logout', { method: 'POST' });
-      if (!isNativePlatform()) localStorage.removeItem('cp_logout_pending');
+      if (requestEpoch === sessionEpoch.current && !isNativePlatform()) localStorage.removeItem('cp_logout_pending');
     } catch {
       // A browser keeps an offline logout intent until its HttpOnly cookie can be revoked.
-      if (!isNativePlatform()) localStorage.setItem('cp_logout_pending', '1');
+      if (requestEpoch === sessionEpoch.current && !isNativePlatform()) localStorage.setItem('cp_logout_pending', '1');
     } finally {
       if (requestEpoch !== sessionEpoch.current) return;
       clearToken();
