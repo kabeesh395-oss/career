@@ -110,6 +110,11 @@ async function runPhase3BackendTests() {
   }
   console.log('✅ [0/4] Zero-experience handling, honest market-data labeling, and AI model attribution verified.');
 
+  await assert.rejects(
+    () => AIService.analyzeResumeAgainstRole('resume text', [], 'Unmapped Specialist Role', 100, false, false, false),
+    /supported target-role benchmark/,
+    'resume analysis must not silently substitute the Full Stack Engineer benchmark'
+  );
   const personalizedRoadmap = await AIService.generatePersonalizedRoadmap('AI / Machine Learning Engineer', [
     { skillName: 'Python', requiredLevel: 4, currentLevel: 2, priority: 'high' },
     { skillName: 'Model Evaluation', requiredLevel: 3, currentLevel: 1, priority: 'medium' },

@@ -291,3 +291,5 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Quality Gate #230 for commit `76c625f476f5ab7689b6a84acf24e2b504b83d57` failed backend verification because the newly added resume target-role multipart test contained an escaped template-literal delimiter, causing TypeScript parse errors.
 - Corrected the test request URL to use a normal template literal. This is a test-source syntax correction; no production runtime code was changed for this failure.
 - Correction blob prepared for `server/tests/auth_http_flow.test.ts`; exact-head CI must rerun before marking the resume target-role regression verified.
+
+- Hardened `AIService.analyzeResumeAgainstRole` itself so unsupported roles cannot fall back to the Full Stack Engineer skill matrix even if a future caller bypasses route validation; a direct service regression covers the rejection.

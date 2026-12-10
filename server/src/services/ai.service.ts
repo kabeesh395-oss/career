@@ -403,7 +403,8 @@ export class AIService {
     hasEducation: boolean,
     hasExperience: boolean
   ): Promise<ResumeAnalysisOutput> {
-    const roleReqs = ROLE_SKILL_REQUIREMENTS[targetRole] || ROLE_SKILL_REQUIREMENTS['Full Stack Engineer'];
+    const roleReqs = ROLE_SKILL_REQUIREMENTS[targetRole];
+    if (!roleReqs) throw new Error('Resume analysis requires a supported target-role benchmark.');
     const requiredSkillNames = roleReqs.map(r => r.skill.toLowerCase());
     
     // Matched skills
