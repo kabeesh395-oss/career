@@ -353,8 +353,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 ## 2026-12-10 client CI worker stability
 - Exact-head Quality Gate #48487878358 remained in Client Build & Tests at `Run Client Tests` while backend, Android, secret scanning and client build had completed successfully.
-- The master completion record also documented a prior Vitest worker SIGABRT. Reduced client CI test concurrency to one forked worker (`--pool=forks --maxWorkers=1`) to avoid thread-pool aborts and memory contention; this is a CI execution reliability change, not a test result.
-- CI configuration commit: `85192139032106b1c5ecb49cb94f3495e79ffe6a`. Exact-head rerun required before marking client CI verified.
+- The master completion record also documented a prior Vitest worker SIGABRT. Changed `client/vite.config.ts` to use the forks pool with one worker, reducing thread-pool aborts and memory contention without dropping tests.
+- Vitest configuration commit: `07867483d2227430f6af6afcf656ea209317459a`. Exact-head rerun required before marking client CI verified.
 
 
 ## 2026-12-10 account-deletion reauthentication
