@@ -343,3 +343,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Added a process-local dummy bcrypt hash and now perform bcrypt comparison for unknown accounts as well as existing accounts. Both failure cases share the same 401 response.
 - Extended the authenticated HTTP flow to assert unknown-account and wrong-password responses are identical. This reduces timing leakage but is not a formal constant-time guarantee. Exact-head CI required before verification.
 - Commits: `e4022731aa0c43c67ef550531bd88993244c0a5e` and `7c6358d2ebfbbc5cf58ce2e2cc1ac7b24a2363ec`.
+
+
+## 2026-12-10 roadmap account-switch isolation
+- RoadmapPage already cleared loaded roadmap data and cancelled stale initial-load responses when the authenticated user changes. Hardened its mutation journeys as well: roadmap generation and milestone updates now capture the initiating account ID and ignore late success/error/finally state updates after an account switch.
+- Added a deferred-response regression that starts generation for account A, switches to account B, then resolves account A's request and asserts the stale roadmap cannot overwrite account B's state.
+- Implementation commit: `48ef2baca19b0075a2020f3b1d904e40c34a47ba`; regression commit: `d91347fc0a532abace3ea31583033e4d8c3c897d`. Exact-head CI pending.
