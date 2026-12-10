@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 type Difficulty = 'junior' | 'intermediate' | 'advanced' | 'expert';
 
 export default function InterviewPage() {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const [interviews, setInterviews] = useState<any[]>([]);
   const [activeInterview, setActiveInterview] = useState<any>(null);
   const [questions, setQuestions] = useState<any[]>([]);
@@ -19,21 +19,38 @@ export default function InterviewPage() {
   const [error, setError] = useState('');
   const [lastEval, setLastEval] = useState<any>(null);
 
-  const loadHistory = async () => {
+  const loadHistory = async (isCurrent: () => boolean = () => true) => {
     setError('');
     try {
       const data = await api('/interview/history');
-      setInterviews(data.interviews || []);
+      if (isCurrent()) setInterviews(data.interviews || []);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load interview history.');
+      if (isCurrent()) setError(err?.message || 'Failed to load interview history.');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadHistory();
-  }, []);
+    let active = true;
+    setInterviews([]);
+    setActiveInterview(null);
+    setQuestions([]);
+    setAnswers([]);
+    setCurrentQ(0);
+    setAnswerText('');
+    setLoading(true);
+    setError('');
+    setLastEval(null);
+    setSubmitting(false);
+    setStarting(false);
+    if (!user?.id) {
+      setLoading(false);
+      return () => { active = false; };
+    }
+    void loadHistory(() => active);
+    return () => { active = false; };
+  }, [user?.id]);
 
   const startInterview = async () => {
     setStarting(true);
