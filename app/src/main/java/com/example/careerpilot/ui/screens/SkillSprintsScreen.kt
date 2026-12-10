@@ -110,8 +110,8 @@ fun SkillSprintsScreen(
             item {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("No skill sprint templates available", color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                        Text("No sprint progress is recorded yet. New sprint templates will appear here when they are added.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        Text("No practice sprints yet", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text("Run career analysis for your selected target role, then create a sprint from one of the saved skill gaps above.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
