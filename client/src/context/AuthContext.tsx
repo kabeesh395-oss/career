@@ -105,6 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (requestEpoch !== sessionEpoch.current) return;
     if (data.token) setToken(data.token);
     if (!isNativePlatform()) localStorage.removeItem('cp_logout_pending');
+    setProfile(null);
     setUser(data.user);
     await restoreSession();
   };
