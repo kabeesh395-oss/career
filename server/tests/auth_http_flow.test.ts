@@ -3,6 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import mammoth from 'mammoth';
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'career-hub-http-auth-'));
@@ -637,6 +638,42 @@ try {
   assert.equal(deletionWithCorrectPassword.status, 200);
   assert.equal(database.prepare('SELECT id FROM users WHERE id = ?').get(deletionUserId), undefined);
   assert.equal(database.prepare('SELECT id FROM work_experiences WHERE id = ?').get(deletionWorkId), undefined, 'account deletion must cascade to work history');
+
+  // A failed filesystem cleanup must preserve account rows and allow a safe retry.
+  const retryEmail = `delete_retry_${Date.now()}@example.test`;
+  const retrySignup = await request('/api/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify({ email: retryEmail, password, fullName: 'Deletion Retry User' })
+  });
+  assert.equal(retrySignup.status, 201);
+  const retrySignupBody = await retrySignup.json() as { token: string; user: { id: string } };
+  const retryUserId = retrySignupBody.user.id;
+  const retryHeaders = { Authorization: `Bearer ${retrySignupBody.token}` };
+  const uploadDir = fileURLToPath(new URL('../uploads/resumes/', import.meta.url));
+  fs.mkdirSync(uploadDir, { recursive: true });
+  const blockedPath = path.join(uploadDir, `blocked-${Date.now()}`);
+  fs.mkdirSync(blockedPath);
+  database.prepare(
+    'INSERT INTO resumes (id, user_id, original_filename, stored_filename, file_size, mime_type, file_path) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(`resume_${Date.now()}`, retryUserId, 'resume.pdf', 'stored.pdf', 1, 'application/pdf', blockedPath);
+
+  const failedCleanup = await request('/api/user/delete', {
+    method: 'DELETE', headers: retryHeaders, body: JSON.stringify({ password })
+  });
+  assert.equal(failedCleanup.status, 500);
+  assert.ok(database.prepare('SELECT id FROM users WHERE id = ?').get(retryUserId));
+  assert.ok(database.prepare('SELECT id FROM resumes WHERE user_id = ?').get(retryUserId));
+
+  fs.rmSync(blockedPath, { recursive: true, force: true });
+  const retryFile = path.join(uploadDir, `retry-${Date.now()}.pdf`);
+  fs.writeFileSync(retryFile, 'test resume');
+  database.prepare('UPDATE resumes SET file_path = ? WHERE user_id = ?').run(retryFile, retryUserId);
+  const successfulRetry = await request('/api/user/delete', {
+    method: 'DELETE', headers: retryHeaders, body: JSON.stringify({ password })
+  });
+  assert.equal(successfulRetry.status, 200);
+  assert.equal(fs.existsSync(retryFile), false);
+  assert.equal(database.prepare('SELECT id FROM users WHERE id = ?').get(retryUserId), undefined);
 
   const logout = await request('/api/v1/auth/logout', { method: 'POST', headers: authHeaders });
   assert.equal(logout.status, 200);
