@@ -35,7 +35,7 @@ export default class ErrorBoundary extends React.Component<ErrorBoundaryProps, E
         >
           <h1 style={{ fontSize: 20, margin: 0 }}>Career Hub could not render this screen</h1>
           <p style={{ maxWidth: 440, color: 'hsl(var(--text-secondary))', fontSize: 14, lineHeight: 1.5 }}>
-            An unexpected interface error occurred. Your saved account data has not been intentionally changed.
+            An unexpected interface error occurred. This recovery screen does not modify saved account data.
             Reload the application to try again.
           </p>
           <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
