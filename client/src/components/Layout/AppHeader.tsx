@@ -417,6 +417,17 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
                       return (
                         <div
                           key={n.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Open ${n.title}`}
+                          onKeyDown={event => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              setReadNotifications(prev => new Set(prev).add(n.id));
+                              setShowNotification(false);
+                              onNavigate(n.actionPage);
+                            }
+                          }}
                           onClick={() => {
                             setReadNotifications(prev => new Set(prev).add(n.id));
                             setShowNotification(false);
@@ -451,6 +462,15 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
 
           {/* User Profile Shortcut Pill */}
           <motion.div
+            role="button"
+            tabIndex={0}
+            aria-label={`Open profile for ${user?.fullName || user?.email || 'Candidate'}`}
+            onKeyDown={event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onNavigate('profile');
+              }
+            }}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onNavigate('profile')}
@@ -597,6 +617,15 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
                     return (
                       <div
                         key={item.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Open ${item.title}`}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            handlePaletteSelect(item.page);
+                          }
+                        }}
                         onClick={() => handlePaletteSelect(item.page)}
                         onMouseEnter={() => setSelectedIndex(idx)}
                         style={{
