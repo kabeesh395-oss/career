@@ -28,4 +28,15 @@ assert.throws(() => jwt.verify(token, getJwtSecret(), {
   audience: 'wrong-audience'
 }));
 
+const previousNodeEnv = process.env.NODE_ENV;
+const previousJwtSecret = process.env.JWT_SECRET;
+process.env.NODE_ENV = 'production';
+process.env.JWT_SECRET = 'short-but-not-32-characters';
+assert.throws(() => getJwtSecret(), /Minimum 32 characters required/);
+process.env.JWT_SECRET = 'a'.repeat(32);
+assert.equal(getJwtSecret(), 'a'.repeat(32));
+process.env.NODE_ENV = previousNodeEnv;
+if (previousJwtSecret === undefined) delete process.env.JWT_SECRET;
+else process.env.JWT_SECRET = previousJwtSecret;
+
 console.log('AUTH SECURITY TEST PASSED: constrained JWT algorithm, issuer, audience, expiry, and claims verified.');
