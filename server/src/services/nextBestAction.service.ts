@@ -111,10 +111,10 @@ export class NextBestActionService {
     if (!resumeAnalysis) {
       return {
         actionId: 'act_upload_resume',
-        title: 'Upload Resume for ATS Score & Keyword Audit',
+        title: 'Review Resume Quality & Keyword Coverage',
         category: 'resume',
-        whyItMatters: 'Validate that your resume accurately reflects high-impact metrics and the keywords target hiring managers scan for.',
-        evidence: 'No resume document has been parsed and scored against your target role.',
+        whyItMatters: 'Review deterministic text-structure and target-role keyword suggestions. This indicator is not an employer ATS score or hiring prediction.',
+        evidence: 'No resume document has been parsed for the deterministic quality indicator against your selected target role.',
         estimatedMinutes: 5,
         priority: 'high',
         actionType: 'NAVIGATE',
