@@ -375,3 +375,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - GitHub integration now reads the exact public repository count from the profile endpoint, analyzes up to the 100 most recently updated repositories, and explicitly labels star/fork statistics as sample coverage. Added deterministic summary regression coverage for counts, totals, and language distribution.
 - Implementation and test commits: `7ba64a67702527d270939b1e7a35724349bc3fea`, `bcd36e49cb877576a40da16d0563bf8f91ffe9c7`, `32c37e6d797daf4660ec3f24b6e5c0bc3d301dda`, `258fb54a9898ffd305e2ca1c88ed577b3f65321f`, `495b3a7d57f4c7e082c14a8b9d53a9d6fa801db6`, `0893e826fc9ee264a7ce518a63e23ec5ca475029`, `ef24d3098a098a656ff043edd0cf6aa32f02ee73`, `714f4fdebd42597d24ed8d73f7b97dd7cf004d84`.
 - Exact-head backend/client/full CI has not yet verified these changes. Vercel preview checks currently report build-rate-limit, which is not a code test failure.
+
+
+## 2026-12-10 authentication response race protection
+- AuthProvider now uses a session epoch to ignore stale `/auth/me` restoration and profile-refresh responses after a newer login/logout/unauthorized transition. Login/signup/logout requests are similarly guarded so an older completion cannot overwrite a newer auth state.
+- Offline logout-intent storage mutations are guarded by the same epoch so a delayed failed logout cannot set `cp_logout_pending` after a newer login.
+- Added regressions for a delayed initial session restore resolving after logout and a delayed offline logout failing after a newer login.
+- Implementation/test commits: `3c8544be4c661fefd580507a20517e951b974dc6`, `07e273c6259051524f2be8c0df91fec0dc219311`, `c86dcbeae460f96dd8e4c1a53e538e90c8608618`, `7dbd87a228652d732fc8aa6755577519f9cc1dda`. Exact-head CI pending; do not mark verified until the latest branch head passes.
