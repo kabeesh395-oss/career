@@ -75,7 +75,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## Remaining work
 
 1. Verify the current exact-head GitHub Actions quality gate and fix every failure. Do not infer success from queued runs or Vercel preview checks.
-2. Finish route-by-route responsive/accessibility/broken-link audits and add an Android UI journey test for gap-generated sprint creation and progress persistence. Deterministic gap-driven sprint generation already uses saved current-role skill gaps and has unit coverage; it is not AI-generated. Onboarding, profile presets, JD matching and primary navigation have explicit frontend/backend regressions; latest code awaits CI.
+2. Run the newly added Android Compose UI journey for gap-generated sprint creation and persisted milestone progress in exact-head CI. Finish route-by-route responsive/accessibility/broken-link audits. Deterministic gap-driven sprint generation uses saved current-role skill gaps; it is practice guidance, not AI-generated assessment. Onboarding, profile presets, JD matching and primary navigation have explicit frontend/backend regressions; latest code awaits CI.
 3. Complete route-by-route mobile/tablet/desktop, keyboard, screen-reader and broken-link audit.
 4. Verify native PDF/DOCX file-save behavior on a physical Android device; unit/CI coverage alone is not device verification.
 5. Use the authenticated `/edge-ai/verify` action against a live deployment when available; real Gemini connectivity is currently unverified.
