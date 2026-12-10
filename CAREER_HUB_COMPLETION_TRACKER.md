@@ -255,3 +255,5 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - The Integrations screen now distinguishes KEY SAVED, CONNECTED and CONNECTION FAILED, exposes a test-connection action with loading/result states, and no longer repopulates the decrypted API key into the password field after loading. The ViewModel exposes only a configured boolean to the UI while retaining the key internally for provider requests.
 - Added a no-key test proving the probe exits without making a network call. A real live provider check still requires the user-supplied key and network access on an Android device.
 - Exact-head CI pending.
+
+- Follow-up source audit added the required `org.json.JSONObject` import for validating the probe response before the latest Android CI run.
