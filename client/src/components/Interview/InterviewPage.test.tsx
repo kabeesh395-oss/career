@@ -68,6 +68,31 @@ describe('Mock interview journey', () => {
     expect(api).toHaveBeenCalledTimes(2);
   });
 
+  it('does not open a session returned after the authenticated account changes', async () => {
+    let userId = 'interview-user-a';
+    vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId }, profile: { target_role: 'Data Scientist' } } as any));
+    let resolveStart!: (value: any) => void;
+    const start = new Promise(resolve => { resolveStart = resolve; });
+    vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/interview/history') return { interviews: [] };
+      if (endpoint === '/interview/start') return start as any;
+      return {};
+    });
+
+    const view = render(<InterviewPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start Interview' }));
+    userId = 'interview-user-b';
+    view.rerender(<InterviewPage />);
+    resolveStart({
+      interview: { id: 'stale-interview', role_target: 'Data Scientist', difficulty: 'expert', status: 'in_progress' },
+      questions: [{ id: 'stale-question', question_text: 'Stale account question', category: 'Technical', difficulty: 'expert' }]
+    });
+
+    await waitFor(() => expect(screen.queryByText('Stale account question')).toBeNull());
+    expect(screen.queryByText('Mock Interview: Data Scientist')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start Interview' })).toBeTruthy();
+  });
+
   it('starts the selected role/difficulty, submits answers and displays evaluation results', async () => {
     render(<InterviewPage />);
     fireEvent.change(await screen.findByLabelText('Interview Difficulty'), { target: { value: 'expert' } });
