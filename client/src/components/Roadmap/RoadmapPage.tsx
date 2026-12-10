@@ -8,6 +8,7 @@ export default function RoadmapPage() {
   const [generating, setGenerating] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
 
   const loadRoadmap = async () => {
@@ -30,12 +31,15 @@ export default function RoadmapPage() {
   const generateRoadmap = async () => {
     setGenerating(true);
     setError('');
+    setNotice('');
     try {
       const data = await api('/roadmap/generate', { method: 'POST', body: JSON.stringify({}) });
       setRoadmap(data.roadmap);
       setItems(data.items || []);
     } catch (err: any) {
-      setError(err?.message || 'Failed to generate roadmap.');
+      const message = err?.message || 'Failed to generate roadmap.';
+      if (message.includes('No actionable skill gaps')) setNotice(message);
+      else setError(message);
     } finally {
       setGenerating(false);
     }
@@ -86,6 +90,12 @@ export default function RoadmapPage() {
         </button>
       </div>
 
+      {notice && (
+        <div role="status" style={{ background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: 10, padding: '10px 14px', color: '#93c5fd', fontSize: 13 }}>
+          {notice}
+        </div>
+      )}
+
       {error && (
         <div
           style={{
@@ -135,7 +145,7 @@ export default function RoadmapPage() {
             No Career Roadmap Generated Yet
           </h3>
           <p style={{ color: '#94a3b8', fontSize: 13.5, maxWidth: 480, margin: '0 auto 18px', lineHeight: 1.5 }}>
-            Generate a 3-phase curriculum tailored to your target role and skill gaps.
+            Generate a practice plan using only your saved target-role skill gaps. No generic tasks are added when evidence is missing.
           </p>
           <button type="button" className="btn-primary" onClick={generateRoadmap} disabled={generating}>
             {generating ? 'Generating…' : 'Generate Roadmap'}

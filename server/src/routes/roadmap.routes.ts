@@ -85,7 +85,17 @@ router.post('/generate', async (req: AuthenticatedRequest, res: Response, next) 
       }));
     }
 
-    // Generate personalized roadmap
+    // Do not manufacture generic roadmap tasks when the saved role matrix has no actionable gaps.
+    if (skillGaps.length === 0) {
+      return res.status(409).json({
+        error: {
+          code: 'NO_ACTIONABLE_SKILL_GAPS',
+          message: 'No actionable skill gaps were found for this role. Your saved skills may already meet the configured matrix; update your skill evidence or select another supported role before generating a gap-based roadmap.'
+        }
+      });
+    }
+
+    // Generate tasks exclusively from saved, role-matched skill gaps.
     const generated = await AIService.generatePersonalizedRoadmap(targetRole, skillGaps);
 
     const roadmapId = `rdm_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;

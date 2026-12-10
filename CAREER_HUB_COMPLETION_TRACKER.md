@@ -262,3 +262,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-10 Helmet frameguard assertion correction
 - The API CSP integration test correctly received Helmet's default `X-Frame-Options: SAMEORIGIN`; the test had expected `DENY`. The CSP itself also sets `frame-ancestors 'none'`, so framing remains blocked by modern browsers. Corrected the assertion to the actual Helmet default instead of changing the policy to satisfy an incorrect expectation.
 - Exact-head CI pending.
+
+
+## 2026-12-10 roadmap provenance correction
+- Replaced the roadmap generator's hardcoded language, security architecture, production capstone and interview tasks with deterministic gap-driven tasks. Every generated task now maps one-to-one to a saved role-matched skill gap and carries the recorded current/target levels, priority, evidence caveat and practice estimate. No extra skill, hiring-market, seniority or interview-readiness assumptions are inserted.
+- When analysis finds no actionable gaps, the API returns `NO_ACTIONABLE_SKILL_GAPS` instead of creating an empty or generic roadmap; the Roadmap page displays this as an informational state.
+- Added backend regression coverage proving the generated skill list exactly matches saved gaps and an empty gap list creates no tasks. Exact-head CI pending.

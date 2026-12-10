@@ -110,6 +110,22 @@ async function runPhase3BackendTests() {
   }
   console.log('✅ [0/4] Zero-experience handling, honest market-data labeling, and AI model attribution verified.');
 
+  const personalizedRoadmap = await AIService.generatePersonalizedRoadmap('AI / Machine Learning Engineer', [
+    { skillName: 'Python', requiredLevel: 4, currentLevel: 2, priority: 'high' },
+    { skillName: 'Model Evaluation', requiredLevel: 3, currentLevel: 1, priority: 'medium' },
+    { skillName: 'MLOps', requiredLevel: 3, currentLevel: 2, priority: 'low' }
+  ]);
+  const roadmapItems = personalizedRoadmap.phases.flatMap(phase => phase.items);
+  assert.equal(personalizedRoadmap.modelUsed, 'careerpilot-gap-driven-roadmap-v2');
+  assert.deepEqual(roadmapItems.map(item => item.skill), ['Python', 'Model Evaluation', 'MLOps']);
+  assert.equal(roadmapItems.length, 3, 'roadmap tasks must map one-to-one to saved role skill gaps');
+  assert.ok(roadmapItems.every(item => item.whyItMatters.includes('AI / Machine Learning Engineer')));
+  assert.ok(roadmapItems.every(item => item.description.includes('not independently verified')));
+  assert.equal(roadmapItems.some(item => item.skill === 'TypeScript' || item.skill === 'Security & Architecture'), false);
+  const noGapRoadmap = await AIService.generatePersonalizedRoadmap('AI / Machine Learning Engineer', []);
+  assert.equal(noGapRoadmap.phases.length, 0, 'no gap records must not create generic roadmap tasks');
+  assert.match(noGapRoadmap.summary, /No actionable saved skill gaps/);
+
   // 1. Initialize DB
   initDatabase();
   const db = getDatabase();

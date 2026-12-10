@@ -338,132 +338,59 @@ export class AIService {
     targetRole: string,
     skillGaps: Array<{ skillName: string; requiredLevel: number; currentLevel: number; priority: string }>
   ): Promise<GeneratedRoadmap> {
-    const phases: RoadmapPhase[] = [];
+    const phaseDefinitions = [
+      { priority: 'high', phaseNumber: 1, title: 'High-priority saved skill gaps' },
+      { priority: 'medium', phaseNumber: 2, title: 'Medium-priority saved skill gaps' },
+      { priority: 'low', phaseNumber: 3, title: 'Lower-priority saved skill gaps' }
+    ] as const;
 
-    // Phase 1: Core Foundation & High Priority Skill Gaps
-    const highGaps = skillGaps.filter(g => g.priority === 'high');
-    const medGaps = skillGaps.filter(g => g.priority === 'medium');
-    const lowGaps = skillGaps.filter(g => g.priority === 'low');
-
-    const phase1Items: RoadmapItemData[] = [
-      {
-        title: 'Master Core Language Paradigms & Type Safety',
-        skill: targetRole.includes('Android') ? 'Kotlin' : targetRole.includes('AI') ? 'Python' : 'TypeScript',
-        whyItMatters: 'Fundamental language mastery directly dictates code quality, testability, and runtime robustness under production concurrency.',
-        learningObjective: 'Understand asynchronous execution model, type variance/generics, memory management, and idiomatic concurrency primitives.',
-        practiceSuggestion: 'Implement a zero-dependency async task pool with error propagation and cancellation support.',
-        interviewRelevance: 'Common live-coding filter: testing ability to reason about memory, types, and asynchronous lifecycles.',
-        description: 'Deepen understanding of asynchronous runtime internals, generics, and architectural patterns.',
-        category: 'Skill Mastery',
-        estimatedHours: 12,
-        orderIndex: 1
-      },
-      ...highGaps.map((g, idx) => ({
-        title: `Deep Dive: ${g.skillName} (Current: L${g.currentLevel} → Target: L${g.requiredLevel})`,
-        skill: g.skillName,
-        whyItMatters: `High priority deficit for ${targetRole}. Production roles require autonomous capability at Level ${g.requiredLevel}.`,
-        learningObjective: `Advance proficiency from foundational usage to architectural design and performance optimization in ${g.skillName}.`,
-        practiceSuggestion: `Build an isolated service component or test harness exercising advanced ${g.skillName} features.`,
-        interviewRelevance: `Direct technical interview scrutiny on ${g.skillName} internals, trade-offs, and failure recovery.`,
-        description: `Implement hands-on production modules and unit tests mastering ${g.skillName}.`,
-        category: 'Skill Mastery',
-        estimatedHours: 16,
-        orderIndex: idx + 2
+    const validGaps = skillGaps
+      .map(gap => ({
+        ...gap,
+        skillName: gap.skillName.trim(),
+        currentLevel: Math.max(0, Math.min(5, Math.round(Number(gap.currentLevel) || 0))),
+        requiredLevel: Math.max(1, Math.min(5, Math.round(Number(gap.requiredLevel) || 1))),
+        priority: String(gap.priority || '').toLowerCase()
       }))
-    ];
+      .filter(gap => gap.skillName.length > 0 && gap.currentLevel < gap.requiredLevel);
 
-    phases.push({
-      phaseNumber: 1,
-      phaseTitle: 'Foundation & High-Priority Skill Elevation',
-      items: phase1Items
+    const phases: RoadmapPhase[] = phaseDefinitions.flatMap(definition => {
+      const phaseGaps = validGaps.filter(gap =>
+        (['high', 'medium', 'low'].includes(gap.priority) ? gap.priority : 'medium') === definition.priority
+      );
+      if (phaseGaps.length === 0) return [];
+
+      return [{
+        phaseNumber: definition.phaseNumber,
+        phaseTitle: definition.title,
+        items: phaseGaps.map((gap, index) => {
+          const priority = definition.priority;
+          const levelGap = gap.requiredLevel - gap.currentLevel;
+          return {
+            title: `Practice ${gap.skillName}: progress from ${gap.currentLevel}/5 toward ${gap.requiredLevel}/5`,
+            skill: gap.skillName,
+            whyItMatters: `Your saved ${targetRole} role-matrix record lists ${gap.skillName} at ${gap.currentLevel}/5, below its configured target of ${gap.requiredLevel}/5 (${priority} priority). This is a configured comparison, not a job-market ranking.`,
+            learningObjective: `Practice ${gap.skillName} at the next level and produce one concrete artifact that demonstrates the competency.`,
+            practiceSuggestion: `Choose a small, testable task using ${gap.skillName}; consult its official documentation, implement the task, add tests or a worked example, and save a link or notes as evidence.`,
+            interviewRelevance: 'This work may provide a real example to discuss; it does not predict interview questions or certify technical readiness.',
+            description: `Practice guidance generated from saved ${targetRole} skill-gap evidence. Current level ${gap.currentLevel}/5 and target ${gap.requiredLevel}/5 are not independently verified.`,
+            category: 'Skill Gap Practice',
+            estimatedHours: Math.max(2, Math.min(12, levelGap * 3)),
+            orderIndex: index + 1
+          };
+        })
+      }];
     });
 
-    // Phase 2: Architecture, Microservices & Systems Design
-    const phase2Items: RoadmapItemData[] = [
-      ...medGaps.map((g, idx) => ({
-        title: `Architecture Module: ${g.skillName}`,
-        skill: g.skillName,
-        whyItMatters: `Key mid-level requirement for ${targetRole} to support multi-service integration and system resilience.`,
-        learningObjective: `Design and benchmark fault-tolerant workflows integrating ${g.skillName}.`,
-        practiceSuggestion: `Integrate ${g.skillName} into an end-to-end service with logging, telemetry, and rate limiting.`,
-        interviewRelevance: 'Evaluated during system design and architecture rounds regarding scaling and data consistency.',
-        description: `Integrate ${g.skillName} into a real-world scalable distributed system.`,
-        category: 'System Design',
-        estimatedHours: 14,
-        orderIndex: idx + 1
-      })),
-      {
-        title: 'Design Resilient API Layer with Zero-Trust Security',
-        skill: 'Security & Architecture',
-        whyItMatters: 'Enterprise systems mandate strict boundary verification, token validation, and least-privilege access.',
-        learningObjective: 'Implement defensive security layers including rate limiting, input sanitization, and structured audit logs.',
-        practiceSuggestion: 'Build a secure authentication proxy handling token refresh, revocation, and role-based permissions.',
-        interviewRelevance: 'Senior engineering interview staple: addressing OWASP Top 10, CSRF, and authorization leaks.',
-        description: 'Implement JWT authentication, rate limiting, and structured validation pipelines.',
-        category: 'System Design',
-        estimatedHours: 10,
-        orderIndex: medGaps.length + 1
-      }
-    ];
-
-    phases.push({
-      phaseNumber: 2,
-      phaseTitle: 'Production System Architecture & Distributed Systems',
-      items: phase2Items
-    });
-
-    // Phase 3: Real Portfolio Capstone & Production Delivery
-    const phase3Items: RoadmapItemData[] = [
-      ...lowGaps.map((g, idx) => ({
-        title: `Optimization & Polish: ${g.skillName}`,
-        skill: g.skillName,
-        whyItMatters: `Refines your edge in ${targetRole} interviews by demonstrating performance profiling depth.`,
-        learningObjective: `Measure latency, resource consumption, and throughput metrics for ${g.skillName}.`,
-        practiceSuggestion: `Profile and optimize an existing workflow using flamegraphs and load testing tools.`,
-        interviewRelevance: 'Distinguishes senior candidates who can articulate bottleneck mitigation with empirical data.',
-        description: `Fine-tune performance metrics and benchmark ${g.skillName} workflows.`,
-        category: 'Performance',
-        estimatedHours: 8,
-        orderIndex: idx + 1
-      })),
-      {
-        title: `Build & Deploy Production Capstone for ${targetRole}`,
-        skill: 'System Design & Scalability',
-        whyItMatters: 'Demonstrates end-to-end execution capability with observable code, tests, and CI/CD automation.',
-        learningObjective: 'Ship a production-grade application featuring clean architecture, containerization, and 80%+ test coverage.',
-        practiceSuggestion: 'Deploy repository to cloud platform with automated pipeline, health checks, and documentation.',
-        interviewRelevance: 'Serves as primary portfolio proof during hiring manager and technical lead reviews.',
-        description: 'End-to-end repository with automated CI/CD, Docker deployment, and complete test suite.',
-        category: 'Portfolio Project',
-        estimatedHours: 25,
-        orderIndex: lowGaps.length + 1
-      },
-      {
-        title: 'Technical Interview Simulation & Live Rubric Scoring',
-        skill: 'Interview Readiness',
-        whyItMatters: 'Translates technical competency into concise, high-scoring verbal and whiteboard responses.',
-        learningObjective: 'Practice structured STAR methodology and system design trade-off communication under time pressure.',
-        practiceSuggestion: 'Complete three mock interview rounds and use the clearly labeled practice indicator for self-review; seek human feedback to validate technical correctness.',
-        interviewRelevance: 'Direct rehearsal for technical screening and executive interview stages.',
-        description: 'Complete three mock interview rounds and review the deterministic practice indicator with a qualified reviewer; no pass threshold or verified interview grade is provided.',
-        category: 'Interview Prep',
-        estimatedHours: 6,
-        orderIndex: lowGaps.length + 2
-      }
-    ];
-
-    phases.push({
-      phaseNumber: 3,
-      phaseTitle: 'Portfolio Capstone & Interview Mastery',
-      items: phase3Items
-    });
-
+    const totalGaps = phases.reduce((sum, phase) => sum + phase.items.length, 0);
     return {
-      title: `${targetRole} Accelerated Career Trajectory`,
+      title: `${targetRole} Skill-Gap Practice Plan`,
       targetRole,
-      summary: `Tailored roadmap structured across 3 phases targeting ${skillGaps.length} identified gap areas with real milestone deliverables.`,
+      summary: totalGaps > 0
+        ? `Practice plan generated from ${totalGaps} saved role-matrix skill gap(s). It uses only the recorded gaps; no market-demand, hiring or interview claims are inferred.`
+        : `No actionable saved skill gaps are available for ${targetRole}. Add or update skill evidence and run career analysis before generating a roadmap.`,
       phases,
-      modelUsed: 'careerpilot-deterministic-engine-v1'
+      modelUsed: 'careerpilot-gap-driven-roadmap-v2'
     };
   }
 
