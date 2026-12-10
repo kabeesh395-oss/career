@@ -28,7 +28,7 @@ const PROFICIENCY_LABELS: Record<number, string> = {
 };
 
 export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string) => void }) {
-  const { refreshProfile } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const [catalog, setCatalog] = useState<CatalogSkill[]>([]);
   const [userSkills, setUserSkills] = useState<UserSkill[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,7 +38,7 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
   const [draftLevels, setDraftLevels] = useState<Record<string, number>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
 
-  const loadSkills = async () => {
+  const loadSkills = async (isCurrent: () => boolean = () => true) => {
     setLoading(true);
     setError('');
     try {
@@ -46,18 +46,32 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
         api('/profile'),
         api('/career/skills-catalog'),
       ]);
+      if (!isCurrent()) return;
       setUserSkills(profileRes?.skills || []);
       setCatalog(catalogRes?.skills || []);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load skills catalog and profile skills.');
+      if (isCurrent()) setError(err?.message || 'Failed to load skills catalog and profile skills.');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadSkills();
-  }, []);
+    let active = true;
+    setLoading(true);
+    setUserSkills([]);
+    setDraftLevels({});
+    setSearch('');
+    setSelectedCategory('All');
+    setSavingId(null);
+    setError('');
+    if (!user?.id) {
+      setLoading(false);
+      return () => { active = false; };
+    }
+    void loadSkills(() => active);
+    return () => { active = false; };
+  }, [user?.id]);
 
   const userSkillMap = useMemo(() => {
     const map = new Map<string, UserSkill>();
