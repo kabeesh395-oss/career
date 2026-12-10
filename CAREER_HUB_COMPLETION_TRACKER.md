@@ -475,3 +475,6 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-10 Edge AI diagnostics retry recovery
 - Edge AI status previously displayed a network error without a retry action. The status loader now re-enters its loading state on retry, surfaces an accessible alert, and offers a retry button.
 - Added a UI regression for a failed status request followed by a successful recovery. Exact-head client CI pending.
+
+
+- Follow-up import-order review found the rate-limit middleware could be evaluated before the server's dotenv initialization, causing configured `.env` limits to silently fall back to defaults. The middleware now loads dotenv before reading limits and exports an immutable resolved settings object; the regression sets environment values before dynamic import and asserts all three applied values.
