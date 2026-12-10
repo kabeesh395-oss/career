@@ -58,6 +58,37 @@ describe('First-run onboarding journey', () => {
     expect(onSkip).not.toHaveBeenCalled();
   });
 
+  it('clears selected role, experience and skills when the authenticated account changes', async () => {
+    let userId = 'onboarding-user-a';
+    let profile: any = { target_role: '', experience_years: 3, onboarding_completed: 0 };
+    vi.spyOn(AuthContextModule, 'useAuth').mockImplementation(() => ({
+      user: { id: userId, email: 'candidate@example.test', fullName: 'Candidate', role: 'user' },
+      profile,
+      loading: false,
+      login: vi.fn(), signup: vi.fn(), logout: vi.fn(), refreshProfile: vi.fn().mockResolvedValue(true)
+    } as any));
+    vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/career/supported-roles') return { roles: ['AI / Machine Learning Engineer', 'Backend Engineer'] };
+      if (endpoint === '/career/skills-catalog') return { skills: [{ id: 'skill-python', name: 'Python', category: 'Programming' }] };
+      return {};
+    });
+
+    const view = render(<OnboardingPage onComplete={vi.fn()} onSkip={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText('Target role'), { target: { value: 'AI / Machine Learning Engineer' } });
+    fireEvent.click(screen.getByLabelText(/Python/));
+    expect((screen.getByLabelText('Professional experience (years)') as HTMLInputElement).value).toBe('3');
+
+    userId = 'onboarding-user-b';
+    profile = null;
+    view.rerender(<OnboardingPage onComplete={vi.fn()} onSkip={vi.fn()} />);
+
+    await waitFor(() => {
+      expect((screen.getByLabelText('Target role') as HTMLSelectElement).value).toBe('');
+      expect((screen.getByLabelText('Professional experience (years)') as HTMLInputElement).value).toBe('0');
+      expect((screen.getByLabelText(/Python/) as HTMLInputElement).checked).toBe(false);
+    });
+  });
+
   it('allows a user to defer setup without marking onboarding complete', async () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       user: { id: 'user-1', email: 'candidate@example.test', fullName: 'Candidate', role: 'user' },
