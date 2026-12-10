@@ -240,7 +240,7 @@ private fun IdleFilePickerDropZone(
                 )
 
                 Text(
-                    text = "Upload PDF to extract technical skills, experience & calculate ATS compatibility",
+                    text = "Upload PDF to extract technical skills and estimate resume fit",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                     textAlign = TextAlign.Center,
@@ -305,7 +305,7 @@ private fun IdleFilePickerDropZone(
                         color = TextPrimary
                     )
                     Text(
-                        text = "Test instant PDF parsing & ATS auditing without uploading files",
+                        text = "Test PDF parsing and resume text analysis without uploading files",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextMuted
                     )
@@ -463,7 +463,7 @@ private fun ActiveDragDropZone(
             )
 
             Text(
-                text = "Drop your PDF file here to initiate ATS extraction & Gemini parsing",
+                text = "Drop your PDF file here to extract resume text and analyze it",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
                 textAlign = TextAlign.Center
@@ -888,7 +888,7 @@ private fun SuccessUploadDropZone(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("View ATS Score", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("View Fit Estimate", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                     }
