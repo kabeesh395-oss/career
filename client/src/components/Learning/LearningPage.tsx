@@ -238,7 +238,7 @@ export default function LearningPage() {
           }}
         >
           <span>{error}</span>
-          <button type="button" className="btn-secondary" style={{ fontSize: 12, padding: '4px 10px' }} onClick={loadResources}>
+          <button type="button" className="btn-secondary" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => { void loadResources(); }}>
             Retry
           </button>
         </div>
