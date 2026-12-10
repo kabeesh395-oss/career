@@ -8,7 +8,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## Mission state
 
-- PR #11 is open and unmerged at `4ea4114f34e4bb8e0ac95cdc406fa24995fced9f`; PR #12 remains open and unmerged. `main` has not been modified.
+- PR #11 is open and unmerged at `39411b8c79074282e96dbb1373402ec70ed12734`; PR #12 remains open and unmerged. `main` has not been modified.
 - Exact-head Quality Gate #399 (`48498008149`) is pending behind older run #395; no complete green gate is claimed. Previous run #395 (`48495370835`) on older commit `e39b7c3` had backend, secret scan and repository inspection pass, client build pass but client tests fail, and Android Compose journey remain in progress. Earlier exact-head runs verified backend + Android on commit `1212bcc7937967d07475b57bac2cf9e21632c526`, while client tests were still running. Failures found after that were fixed and rerun: analytics test fixture (50% from 1/2 tasks), interview evidence fixture (unreviewed sessions must remain unscored), Helmet frameguard assertion, and Android Gemini JSON import.
 - Vercel preview checks have returned build-rate-limit responses on prior runs. No production deployment or preview runtime verification is claimed; no paid plan change is authorized.
 - Android Gemini now has a user-triggered live connectivity probe and no longer exposes the decrypted saved key to UI state; a successful real provider response is not yet claimed. Physical Android file-save and Keystore instrumentation runs remain unverified.
@@ -82,6 +82,11 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 6. Verify cross-origin HTTPS cookie/CORS behavior on an actual deployment when Vercel build quota permits.
 7. Verify production deployment only when deployment access and build quota are available.
 8. Obtain explicit merge approval for PR #11 and PR #12. Neither is merged.
+
+## 2026-12-10 Android emulator install diagnosis
+
+- Quality Gate #395 (`48495370835`) completed with Android Compose journey failure. The emulator reached `Emulator booted`, but the test runner started zero tests because `cmd: Can't find service: package` caused test APK installation to fail. This is an emulator system-service readiness failure, not an app assertion failure.
+- Updated the emulator test script to wait for Android's package manager service before starting instrumentation and fail explicitly if it remains unavailable. This does not skip or weaken instrumentation tests; exact-head verification is pending.
 
 ## 2026-12-10 readiness evidence correction
 

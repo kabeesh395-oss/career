@@ -235,7 +235,19 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace
+          script: |
+            set -euo pipefail
+            adb wait-for-device
+            for attempt in $(seq 1 24); do
+              if adb shell cmd package list packages >/dev/null 2>&1; then
+                break
+              fi
+              sleep 5
+            done
+            # Fail explicitly if Android's package manager is still unavailable;
+            # avoid reporting a misleading app-test failure during emulator boot.
+            adb shell cmd package list packages >/dev/null
+            ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace
 
       - name: Upload Android Instrumentation Test Reports
         if: always()

@@ -10,7 +10,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 ## Current verification checkpoint
 
-- PR #11 head verified: `4ea4114f34e4bb8e0ac95cdc406fa24995fced9f`; open and unmerged.
+- PR #11 head verified: `39411b8c79074282e96dbb1373402ec70ed12734`; open and unmerged.
 - Exact-head Quality Gate #399 (`48498008149`) is pending with no jobs reported at the last check. Earlier run #395 failed client tests and had an Android Compose journey still running; do not infer success for later commits until a complete exact-head run finishes.
 - No inline review threads or review submissions were returned. Requested CodeRabbit review with PR comment `7578906371`; findings remain pending.
 - Resume upload UI corrected to advertise only PDF, TXT and DOCX because the server rejects legacy binary DOC. Added a frontend regression; CI verification pending.
@@ -18,6 +18,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Added explicit Android `assembleDebug` and debug APK artifact upload to the GitHub Actions Android job; CI verification pending.
 
 - Readiness profile confidence now derives from actual profile fields rather than treating every profile row as 0.8 confidence. Added a regression proving an empty default profile has zero readiness evidence; backend CI verification pending.
+
+- Android Compose journey on #395 failed before running tests: `cmd: Can't find service: package` during test APK installation after emulator boot. Added an explicit package-manager readiness wait before instrumentation; test coverage remains enabled and verification is pending.
 
 ## Product status
 
