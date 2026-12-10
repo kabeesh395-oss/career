@@ -371,7 +371,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
   };
 
   if (loading) {
-    return <div style={{ color: '#94a3b8', padding: 32 }}>Loading resumes and ATS records…</div>;
+    return <div style={{ color: '#94a3b8', padding: 32 }}>Loading resume records…</div>;
   }
 
   return (
@@ -393,7 +393,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
             onClick={() => setActiveTab('resume')}
             className={`segmented-tab-btn ${activeTab === 'resume' ? 'active' : ''}`}
           >
-            ATS Analyzer
+            Resume Review
           </button>
           <button
             type="button"
@@ -430,7 +430,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
         </div>
       )}
 
-      {/* TAB 1: RESUME ATS PIPELINE */}
+      {/* TAB 1: RESUME REVIEW PIPELINE */}
       {activeTab === 'resume' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {error && (
