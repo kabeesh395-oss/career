@@ -33,6 +33,7 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
   const [error, setError] = useState('');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
@@ -454,10 +455,21 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
                   Confirm Complete Account Deletion
                 </h4>
                 <p style={{ fontSize: 12.5, color: '#cbd5e1', margin: '0 0 12px' }}>
-                  Type <strong>DELETE</strong> below to confirm irreversible deletion:
+                  Enter your current password and type <strong>DELETE</strong> to confirm irreversible deletion:
                 </p>
                 {deleteError && <div style={{ color: '#f87171', fontSize: 12, marginBottom: 8 }}>{deleteError}</div>}
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <input
+                    className="input-field"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="Current account password"
+                    value={deletePassword}
+                    onChange={e => setDeletePassword(e.target.value)}
+                    style={{ maxWidth: 320 }}
+                    id="delete-account-password-input"
+                  />
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   <input
                     className="input-field"
                     type="text"
@@ -469,13 +481,13 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
                   />
                   <button
                     type="button"
-                    disabled={deleteConfirmText !== 'DELETE' || deleting}
+                    disabled={deleteConfirmText !== 'DELETE' || !deletePassword || deleting}
                     onClick={async () => {
                       setDeleting(true);
                       setDeleteError('');
                       try {
-                        await api('/user/delete', { method: 'DELETE' });
-                        logout();
+                        await api('/user/delete', { method: 'DELETE', body: JSON.stringify({ password: deletePassword }) });
+                        await logout();
                       } catch (err: any) {
                         setDeleteError(err?.message || 'Failed to delete account.');
                         setDeleting(false);
@@ -501,12 +513,14 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
                     onClick={() => {
                       setShowDeleteModal(false);
                       setDeleteConfirmText('');
+                      setDeletePassword('');
                     }}
                     className="btn-secondary"
                     style={{ fontSize: 12.5, padding: '8px 14px', minHeight: 40 }}
                   >
                     Cancel
                   </button>
+                  </div>
                 </div>
               </div>
             )}
