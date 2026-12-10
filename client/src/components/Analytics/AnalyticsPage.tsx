@@ -1,27 +1,33 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 
 export default function AnalyticsPage() {
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  const loadAnalytics = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await api('/analytics/dashboard');
-      setAnalytics(data.analytics || null);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load platform analytics.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [reloadKey, setReloadKey] = useState(0);
+  const { user } = useAuth();
 
   useEffect(() => {
-    loadAnalytics();
-  }, []);
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    setAnalytics(null);
+    api('/analytics/dashboard')
+      .then(data => {
+        if (!cancelled) setAnalytics(data.analytics || null);
+      })
+      .catch((err: any) => {
+        if (!cancelled) setError(err.message || 'Failed to load career analytics.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [user?.id, reloadKey]);
+
+  const loadAnalytics = () => setReloadKey(value => value + 1);
 
   if (loading) {
     return <div style={{ color: '#94a3b8', padding: 40 }}>Loading saved career analytics…</div>;

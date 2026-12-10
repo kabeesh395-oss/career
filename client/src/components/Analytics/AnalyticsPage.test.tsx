@@ -2,9 +2,41 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AnalyticsPage from './AnalyticsPage';
 import * as apiClient from '../../api/client';
+import * as AuthContextModule from '../../context/AuthContext';
+
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 
 describe('Career analytics availability states', () => {
   afterEach(() => vi.restoreAllMocks());
+
+  beforeEach(() => {
+    vi.mocked(AuthContextModule.useAuth).mockReturnValue({ user: { id: 'analytics-test-user' }, profile: null } as any);
+  });
+
+  it('reloads and clears prior analytics when the authenticated account changes', async () => {
+    let userId = 'analytics-user-a';
+    vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId }, profile: null } as any));
+    vi.spyOn(apiClient, 'api').mockImplementation(async () => ({
+      analytics: {
+        hasSufficientData: true,
+        activityEventCount: 1,
+        recentActivity: [],
+        tasks: { hasData: false, total: 0, completed: 0, percent: 0 },
+        resume: { hasData: true, overallScore: userId === 'analytics-user-a' ? 80 : 25, totalUploaded: 1, impactScore: 50, brevityScore: 60 },
+        interviews: { hasData: false },
+        skills: { hasData: false },
+        projects: { hasData: false },
+        learning: { hasData: false }
+      }
+    } as any));
+
+    const view = render(<AnalyticsPage />);
+    expect(await screen.findByText('80%')).toBeTruthy();
+    userId = 'analytics-user-b';
+    view.rerender(<AnalyticsPage />);
+    await waitFor(() => expect(screen.getByText('25%')).toBeTruthy());
+    expect(screen.queryByText('80%')).toBeNull();
+  });
 
   it('shows an unavailable state instead of presenting a failed request as empty analytics', async () => {
     vi.spyOn(apiClient, 'api').mockRejectedValueOnce(new Error('Network unavailable'));
