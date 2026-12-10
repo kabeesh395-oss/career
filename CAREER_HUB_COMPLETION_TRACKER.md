@@ -221,3 +221,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Latest Android CI exposed a partially integrated user-scoping change: `CareerRepository` already requested per-user learning-resource queries, but `CareerDao` still exposed unscoped signatures. Updated DAO flow/list/single-resource queries to require `userId`, matching repository call sites and preventing cross-account resource reads.
 - Removed an `updatedAt` constructor argument from `InterviewSession.copy`; the persisted entity has no such field and adding one would require a schema migration. Preserve the existing `createdAt` rather than rewriting creation time on every answer.
 - Exact-head Android CI pending. This also closes an account-isolation defect in the local learning catalog, not merely a compile error.
+
+
+## 2026-12-10 CI regression assertion correction
+- Exact-head CI for the pre-latest commit exposed a wording-only backend test mismatch: the real, truthful feedback says "Keyword presence and answer length do not establish..." while the assertion expected "does not establish". Updated the assertion to match the actual sentence; no production behavior changed.
+- The Android DAO ownership-scope compile fix is committed in `64545ee0228d70e26ef3c01523fbb689d253c8b2`; its exact-head build remains pending.
