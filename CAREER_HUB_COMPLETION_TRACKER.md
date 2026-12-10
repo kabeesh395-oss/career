@@ -418,3 +418,6 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-10 application render-failure containment
 - Added a root React error boundary so an unexpected render/lifecycle exception no longer leaves the entire application blank. The fallback provides a clear reload action and does not expose internal exception details.
 - Wrapped the root application and added a component regression that deliberately throws during render and verifies the fallback is shown. Exact-head client CI pending.
+
+
+- Added explicit dialog semantics to the command palette and expanded/collapsed state plus a labeled region for notifications. AppHeader regressions now verify these screen-reader landmarks and state attributes alongside keyboard activation.
