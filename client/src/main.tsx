@@ -11,6 +11,7 @@ import ResumePage from './components/Resume/ResumePage';
 import PracticePage from './components/Practice/PracticePage';
 import SkillsHubPage, { type SkillsSubTab } from './components/Skills/SkillsHubPage';
 import ProfilePage, { type ProfileSubTab } from './components/Profile/ProfilePage';
+import ErrorBoundary from './components/Common/ErrorBoundary';
 import OnboardingPage from './components/Onboarding/OnboardingPage';
 import { resolveRoute, type ResolvedRoute } from './navigation';
 import './index.css';
@@ -171,7 +172,9 @@ const rootElement = document.getElementById('root');
 if (rootElement) {
   ReactDOM.createRoot(rootElement).render(
     <React.StrictMode>
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </React.StrictMode>
   );
 }
