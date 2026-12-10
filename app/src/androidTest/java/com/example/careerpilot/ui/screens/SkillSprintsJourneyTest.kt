@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -104,14 +106,15 @@ class SkillSprintsJourneyTest {
         assertEquals("Kotlin Coroutines", sprint.targetSkill)
         composeRule.onNodeWithTag("generate_sprint_gap_42").assertIsNotEnabled()
 
-        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_0").performScrollTo().performClick()
+        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_0").assertIsOff().performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { database.careerDao().getSkillSprint(sprint.id, userId)?.completedMilestones == 1 }
         }
         assertEquals(1, runBlocking { database.careerDao().getSkillSprint(sprint.id, userId)?.completedMilestones })
+        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_0").assertIsOn()
 
         // A later milestone cannot be skipped; progress must be sequential.
-        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_2").performScrollTo().performClick()
+        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_2").assertIsOff().performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(1, runBlocking { database.careerDao().getSkillSprint(sprint.id, userId)?.completedMilestones })
 
@@ -120,6 +123,7 @@ class SkillSprintsJourneyTest {
             runBlocking { database.careerDao().getSkillSprint(sprint.id, userId)?.completedMilestones == 2 }
         }
         assertEquals(2, runBlocking { database.careerDao().getSkillSprint(sprint.id, userId)?.completedMilestones })
+        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_1").assertIsOn()
         composeRule.setContent { }
     }
 }
