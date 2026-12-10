@@ -41,6 +41,7 @@ describe('AI provider diagnostics journey', () => {
     render(<EdgeAiPage />);
     expect(await screen.findByText('Gemini 2.5 Flash')).toBeTruthy();
     expect(screen.getByText('Not running on NPU hardware')).toBeTruthy();
+    expect(screen.getByText(/QNN\/NPU runtime is not implemented or validated/)).toBeTruthy();
     expect(screen.getByText(/a live generation request has not been verified/)).toBeTruthy();
     expect(screen.getByRole('note').textContent).toContain('send user-provided text to the configured Gemini cloud service');
 
