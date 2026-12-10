@@ -362,3 +362,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Portfolio project UI now isolates account changes and requires a separate delete confirmation. Added CRUD and account-switch UI tests.
 - Sidebar logo action is a semantic button with an accessible name; navigation tests cover the brand action and mobile drawer close behavior.
 - Exact-head CI pending.
+
+
+## 2026-12-10 login timing-protection correction
+- A source audit found a duplicate declaration of the process-local dummy bcrypt hash after overlapping auth edits. Removed the duplicate while retaining constant-work password verification for unknown email addresses. Commit `a00f21b24b41402334897f7ddb12eb711a30d8eb`; exact-head CI is pending.
