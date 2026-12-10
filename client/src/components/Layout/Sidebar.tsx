@@ -79,7 +79,6 @@ function NavButton({
       onMouseLeave={() => setIsHovered(false)}
       onClick={() => onNavigate(item.id)}
       id={`nav-${item.id}`}
-      role="menuitem"
       aria-current={isActive ? 'page' : undefined}
       className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
       style={{
@@ -236,7 +235,7 @@ export default function Sidebar({ activePage, onNavigate, isOpenMobile = false, 
         </div>
 
         {/* 5 Primary Navigation Sections */}
-        <nav className="sidebar-nav" role="menu">
+        <nav className="sidebar-nav" aria-label="Primary navigation">
           {navSections.map((section) => (
             <div key={section.title} className="sidebar-category-group">
               <div className="sidebar-category-header">{section.title}</div>
