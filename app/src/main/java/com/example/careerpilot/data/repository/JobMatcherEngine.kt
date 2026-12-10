@@ -228,17 +228,21 @@ object JobMatcherEngine {
     }
 
     private fun isFuzzySkillMatch(kw: String, corpus: String): Boolean {
+        // Accept explicit aliases only. Generic concepts such as "cloud", "distributed",
+        // "cache", "container", "JavaScript", or the substring "ts" are not proof of
+        // a specific platform or language and must not inflate keyword alignment.
         return when (kw) {
-            "gcp", "google cloud" -> corpus.contains("gcp") || corpus.contains("google cloud") || corpus.contains("cloud")
+            "gcp", "google cloud" -> corpus.contains("gcp") || corpus.contains("google cloud")
             "aws" -> corpus.contains("aws") || corpus.contains("amazon web services")
-            "ci/cd" -> corpus.contains("ci/cd") || corpus.contains("pipeline") || corpus.contains("github actions")
-            "microservices" -> corpus.contains("microservices") || corpus.contains("distributed") || corpus.contains("api gateway")
+            "ci/cd" -> corpus.contains("ci/cd") || corpus.contains("continuous integration") ||
+                corpus.contains("continuous delivery") || corpus.contains("github actions")
+            "microservices" -> corpus.contains("microservices") || corpus.contains("microservice")
             "grpc" -> corpus.contains("grpc") || corpus.contains("protobuf")
-            "kafka" -> corpus.contains("kafka") || corpus.contains("message queue") || corpus.contains("event-driven")
-            "redis" -> corpus.contains("redis") || corpus.contains("cache") || corpus.contains("caching")
-            "typescript" -> corpus.contains("typescript") || corpus.contains("ts") || corpus.contains("javascript")
-            "docker" -> corpus.contains("docker") || corpus.contains("container")
-            "kubernetes" -> corpus.contains("kubernetes") || corpus.contains("k8s")
+            "kafka" -> corpus.contains("kafka")
+            "redis" -> corpus.contains("redis")
+            "typescript" -> corpus.contains("typescript") || Regex("\\bts\\b").containsMatchIn(corpus)
+            "docker" -> corpus.contains("docker")
+            "kubernetes" -> corpus.contains("kubernetes") || Regex("\\bk8s\\b").containsMatchIn(corpus)
             else -> false
         }
     }
