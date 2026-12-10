@@ -210,3 +210,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-09 legacy interview helper cleanup
 - Found an unused Android helper still named `evaluateInterviewAnswerWithAi` that returned a fixed 75-point baseline, positive technical claims from keyword presence, and exaggerated infrastructure follow-ups. Renamed it to `evaluateInterviewAnswerWithRubric`, changed the output to a disclosed offline practice indicator, and replaced extreme scenario prompts with testable category-relevant follow-ups.
 - Updated unit assertions to verify disclosure and bounded indicator output. Exact-head Android CI pending.
+
+
+## 2026-12-10 exact-head CI root-cause fixes
+- CI for `1dcd4035a65c185f7df8a9bfc1c565a0fa69f4b3` failed in three independent jobs: client TypeScript could not resolve the missing `fireEvent` import in `client/src/main.test.tsx`; backend TypeScript parsed an apostrophe inside a single-quoted string in `server/src/services/nextBestAction.service.ts`; Android Kotlin compilation found an extra top-level closing brace in `ResumeDocumentExporter.kt`.
+- Applied minimal fixes: import `fireEvent`, use a valid double-quoted string, and remove the unmatched brace. Exact-head CI must pass before these fixes are marked verified.

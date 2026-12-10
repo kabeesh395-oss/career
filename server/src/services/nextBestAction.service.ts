@@ -56,7 +56,7 @@ export class NextBestActionService {
         actionId: 'act_run_skill_gap',
         title: `Calibrate Skill Readiness for ${profile.target_role}`,
         category: 'skill_gap',
-        whyItMatters: 'Compares your saved skills with Career Hub's configured role matrix and identifies the next competencies to develop.',
+        whyItMatters: "Compares your saved skills with Career Hub’s configured role matrix and identifies the next competencies to develop.",
         evidence: 'No skill gap assessment is recorded for your current target role.',
         estimatedMinutes: 2,
         priority: 'urgent',

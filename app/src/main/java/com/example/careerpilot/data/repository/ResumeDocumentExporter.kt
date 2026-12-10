@@ -132,4 +132,3 @@ internal fun wrapTextLine(
     if (current.isNotEmpty()) result += current.toString()
     return result
 }
-}
