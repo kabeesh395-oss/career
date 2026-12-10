@@ -31,7 +31,7 @@ interface ReadinessSnapshot {
 
 const pillarLabels: Record<string, string> = {
   technical_skills: 'Technical skills',
-  resume_ats: 'Resume & ATS',
+  resume_ats: 'Resume quality indicator',
   projects_github: 'Projects & GitHub',
   aptitude: 'Aptitude',
   communication: 'Communication',
@@ -625,9 +625,9 @@ export default function DashboardPage({ onNavigate, onStartOnboarding, initialTa
           icon={<Zap size={16} color="#f59e0b" />}
         />
         <MetricCard
-          label="Resume ATS Score"
+          label="Resume Quality Indicator"
           value={hasResumeAnalysis ? `${analytics!.resume!.overallScore}%` : '—'}
-          detail={hasResumeAnalysis ? 'Latest ATS analysis' : !analytics ? 'Analytics unavailable' : 'No resume analyzed'}
+          detail={hasResumeAnalysis ? 'Deterministic text heuristic · not an employer ATS score' : !analytics ? 'Analytics unavailable' : 'No resume reviewed'}
           color="#ef4444"
           icon={<FileText size={16} color="#ef4444" />}
         />
