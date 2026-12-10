@@ -355,3 +355,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Exact-head Quality Gate #48487878358 remained in Client Build & Tests at `Run Client Tests` while backend, Android, secret scanning and client build had completed successfully.
 - The master completion record also documented a prior Vitest worker SIGABRT. Reduced client CI test concurrency to one forked worker (`--pool=forks --maxWorkers=1`) to avoid thread-pool aborts and memory contention; this is a CI execution reliability change, not a test result.
 - CI configuration commit: `85192139032106b1c5ecb49cb94f3495e79ffe6a`. Exact-head rerun required before marking client CI verified.
+
+
+## 2026-12-10 account-deletion reauthentication
+- Permanent account deletion now requires the current password in addition to the explicit `DELETE` confirmation phrase. The API rejects missing passwords with 422 and incorrect passwords with 401 before deleting any records.
+- The profile danger-zone dialog now collects the current password, disables confirmation until both inputs are present, and sends the password to the authenticated deletion endpoint.
+- Added backend HTTP coverage for missing/wrong/correct password and cascade deletion of work history, plus a frontend regression for the confirmation interaction. Exact-head CI required before verification.
