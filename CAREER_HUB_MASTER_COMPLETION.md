@@ -8,8 +8,8 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## Mission state
 
-- PR #11 is open and unmerged at `932d31261c9d583c67f48215cf06d75c6111b640`; PR #12 remains open and unmerged. `main` has not been modified.
-- Exact-head Quality Gate #224 (`48485954352`) is running for `932d31261c9d583c67f48215cf06d75c6111b640`; no complete green gate is claimed yet. Earlier exact-head runs verified backend + Android on commit `1212bcc7937967d07475b57bac2cf9e21632c526`, while client tests were still running. Failures found after that were fixed and rerun: analytics test fixture (50% from 1/2 tasks), interview evidence fixture (unreviewed sessions must remain unscored), Helmet frameguard assertion, and Android Gemini JSON import.
+- PR #11 is open and unmerged at `146e9fb5929fbf4de1e922742150e2c16db4273b`; PR #12 remains open and unmerged. `main` has not been modified.
+- Exact-head Quality Gate #397 (`48495725425`) is pending with no jobs reported at the latest inspection; no complete green gate is claimed. Previous run #395 (`48495370835`) on older commit `e39b7c3` had backend, secret scan and repository inspection pass, client build pass but client tests fail, and Android Compose journey remain in progress. Earlier exact-head runs verified backend + Android on commit `1212bcc7937967d07475b57bac2cf9e21632c526`, while client tests were still running. Failures found after that were fixed and rerun: analytics test fixture (50% from 1/2 tasks), interview evidence fixture (unreviewed sessions must remain unscored), Helmet frameguard assertion, and Android Gemini JSON import.
 - Vercel preview checks have returned build-rate-limit responses on prior runs. No production deployment or preview runtime verification is claimed; no paid plan change is authorized.
 - Android Gemini now has a user-triggered live connectivity probe and no longer exposes the decrypted saved key to UI state; a successful real provider response is not yet claimed. Physical Android file-save and Keystore instrumentation runs remain unverified.
 
@@ -82,6 +82,13 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 6. Verify cross-origin HTTPS cookie/CORS behavior on an actual deployment when Vercel build quota permits.
 7. Verify production deployment only when deployment access and build quota are available.
 8. Obtain explicit merge approval for PR #11 and PR #12. Neither is merged.
+
+## 2026-12-10 current-head verification update
+
+- Verified PR #11 head `146e9fb5929fbf4de1e922742150e2c16db4273b`; PR remains open and unmerged. Inline review thread query and review-submission query returned no threads/reviews. No CodeRabbit review was present in the PR timeline at inspection; requested a fresh CodeRabbit review via `@coderabbitai review` comment `7578906371`.
+- Exact-head GitHub Actions run #397 (`48495725425`) is pending and currently reports no jobs. Do not treat this as a pass. The older #395 client test failures were followed by test expectation fixes in `1e2671d` and `146e9fb`, but the fixes still require an exact-head green run.
+- Verified a resume upload mismatch: the client advertised legacy `.DOC`, but `extractTextFromResume` explicitly rejects `.doc` and supports PDF, TXT and DOCX. Corrected the file input accept list and visible/error copy; added a UI regression to ensure the advertised formats match the supported parser.
+- Vercel remains subject to deployment flood/free-tier rate limits from prior checks. No deployment was triggered. Physical Android file-save/Keystore and live Gemini provider checks remain unverified.
 
 ## Recovery procedure
 

@@ -1,12 +1,19 @@
 # Career Hub Completion Tracker
 
-Last updated: 2026-12-09 (email-driven CI recovery)
+Last updated: 2026-12-10 (PR #11 exact-head revalidation)
 Repository: https://github.com/kabeesh395-oss/career
 Working branch: `maintenance/daily-2026-12-08`
 PR #11: https://github.com/kabeesh395-oss/career/pull/11
 PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 A feature is VERIFIED only when its real data path, validation, regression tests and applicable CI pass. A UI control or backend route alone is not completion.
+
+## Current verification checkpoint
+
+- PR #11 head verified: `146e9fb5929fbf4de1e922742150e2c16db4273b`; open and unmerged.
+- Exact-head Quality Gate #397 (`48495725425`) is pending with no jobs reported at the last check. Earlier run #395 failed client tests and had an Android Compose journey still running; do not infer success for later commits until a complete exact-head run finishes.
+- No inline review threads or review submissions were returned. Requested CodeRabbit review with PR comment `7578906371`; findings remain pending.
+- Resume upload UI corrected to advertise only PDF, TXT and DOCX because the server rejects legacy binary DOC. Added a frontend regression; CI verification pending.
 
 ## Product status
 

@@ -541,7 +541,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
             <input
               ref={fileRef}
               type="file"
-              accept=".pdf,.txt,.doc,.docx"
+              accept=".pdf,.txt,.docx"
               style={{ display: 'none' }}
               id="resume-file-input"
               onChange={handleFileSelected}
@@ -574,7 +574,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
                   Could Not Process Resume
                 </h3>
                 <p style={{ color: '#94a3b8', fontSize: 13, marginBottom: 16 }}>
-                  Text extraction or resume analysis failed. Make sure the document contains selectable text (PDF, TXT, DOC, or DOCX up to 10MB).
+                  Text extraction or resume analysis failed. Make sure the document contains selectable text (PDF, TXT, or DOCX up to 10MB).
                 </p>
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
                   {lastUploadedFile && (
@@ -593,7 +593,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
                   Upload Candidate Resume
                 </h3>
                 <p style={{ color: '#94a3b8', fontSize: 13, margin: '0 auto 18px', maxWidth: 500, lineHeight: 1.5 }}>
-                  Supports PDF, TXT, DOC, and DOCX up to 10MB. Parsed on the server to extract skills and evaluate role fit.
+                  Supports PDF, TXT, and DOCX up to 10MB. Parsed on the server to extract skills and evaluate role fit.
                 </p>
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <button
