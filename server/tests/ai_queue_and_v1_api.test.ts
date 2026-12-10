@@ -3,11 +3,33 @@ import { initDatabase, getDatabase } from '../src/db/database.js';
 import { aiQueueManager } from '../src/services/aiQueue.service.js';
 import { AIService } from '../src/services/ai.service.js';
 import { ReadinessService } from '../src/services/readiness.service.js';
+import { summarizeGitHubRepositories } from '../src/services/github.service.js';
 
 async function runPhase3BackendTests() {
   console.log('\n======================================================');
   console.log('🧪 RUNNING CAREERHUB PHASE 3 BACKEND & AI QUEUE SUITE');
   console.log('======================================================\n');
+
+  // GitHub metrics must distinguish all public repositories from the bounded
+  // latest-repository sample used to calculate stars, forks and languages.
+  const githubSummary = summarizeGitHubRepositories(
+    Array.from({ length: 12 }, (_, index) => ({
+      name: `repo-${index}`,
+      description: null,
+      html_url: `https://github.com/example/repo-${index}`,
+      language: index < 8 ? 'TypeScript' : 'Python',
+      stargazers_count: index + 1,
+      forks_count: index,
+      updated_at: '2026-01-01T00:00:00Z'
+    })),
+    250
+  );
+  assert.equal(githubSummary.publicRepoCount, 250);
+  assert.equal(githubSummary.repositoriesAnalyzed, 12);
+  assert.equal(githubSummary.totalStars, 78);
+  assert.equal(githubSummary.totalForks, 66);
+  assert.equal(githubSummary.recentRepositories.length, 10);
+  assert.deepEqual(githubSummary.topLanguages.map(item => item.language), ['TypeScript', 'Python']);
 
   // 0. Experience input normalization must preserve fresh-graduate zero.
   assert.equal(AIService.normalizeExperienceYears(0), 0);
