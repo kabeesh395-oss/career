@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 
 export default function RoadmapPage() {
   const { user } = useAuth();
+  const userIdRef = useRef(user?.id);
+  userIdRef.current = user?.id;
   const [roadmap, setRoadmap] = useState<any>(null);
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,33 +48,40 @@ export default function RoadmapPage() {
   }, [user?.id]);
 
   const generateRoadmap = async () => {
+    const requestedUserId = user?.id;
+    if (!requestedUserId) return;
     setGenerating(true);
     setError('');
     setNotice('');
     try {
       const data = await api('/roadmap/generate', { method: 'POST', body: JSON.stringify({}) });
+      if (userIdRef.current !== requestedUserId) return;
       setRoadmap(data.roadmap);
       setItems(data.items || []);
     } catch (err: any) {
+      if (userIdRef.current !== requestedUserId) return;
       const message = err?.message || 'Failed to generate roadmap.';
       if (message.includes('No actionable skill gaps')) setNotice(message);
       else setError(message);
     } finally {
-      setGenerating(false);
+      if (userIdRef.current === requestedUserId) setGenerating(false);
     }
   };
 
   const toggleTask = async (itemId: string) => {
+    const requestedUserId = user?.id;
+    if (!requestedUserId) return;
     setTogglingId(itemId);
     setError('');
     try {
       const data = await api(`/roadmap/items/${itemId}`, { method: 'PATCH', body: JSON.stringify({}) });
+      if (userIdRef.current !== requestedUserId) return;
       setItems(prev => prev.map(i => (i.id === itemId ? data.item : i)));
       setRoadmap(data.roadmap);
     } catch (err: any) {
-      setError(err?.message || 'Failed to update roadmap milestone.');
+      if (userIdRef.current === requestedUserId) setError(err?.message || 'Failed to update roadmap milestone.');
     } finally {
-      setTogglingId(null);
+      if (userIdRef.current === requestedUserId) setTogglingId(null);
     }
   };
 
