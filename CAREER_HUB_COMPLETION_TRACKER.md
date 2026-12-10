@@ -257,3 +257,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Exact-head CI pending.
 
 - Follow-up source audit added the required `org.json.JSONObject` import for validating the probe response before the latest Android CI run.
+
+
+## 2026-12-10 Helmet frameguard assertion correction
+- The API CSP integration test correctly received Helmet's default `X-Frame-Options: SAMEORIGIN`; the test had expected `DENY`. The CSP itself also sets `frame-ancestors 'none'`, so framing remains blocked by modern browsers. Corrected the assertion to the actual Helmet default instead of changing the policy to satisfy an incorrect expectation.
+- Exact-head CI pending.

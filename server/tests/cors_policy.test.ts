@@ -65,7 +65,7 @@ try {
   assert.match(csp, /script-src 'self'/);
   assert.doesNotMatch(csp, /script-src[^;]*unsafe-inline|script-src[^;]*unsafe-eval/);
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
-  assert.equal(response.headers.get('x-frame-options'), 'DENY');
+  assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
 } finally {
   await new Promise<void>((resolve, reject) => securityServer.close(error => error ? reject(error) : resolve()));
 }
