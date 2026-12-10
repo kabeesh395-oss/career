@@ -361,3 +361,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Permanent account deletion now requires the current password in addition to the explicit `DELETE` confirmation phrase. The API rejects missing passwords with 422 and incorrect passwords with 401 before deleting any records.
 - The profile danger-zone dialog now collects the current password, disables confirmation until both inputs are present, and sends the password to the authenticated deletion endpoint.
 - Added backend HTTP coverage for missing/wrong/correct password and cascade deletion of work history, plus a frontend regression for the confirmation interaction. Exact-head CI required before verification.
+
+
+## 2026-12-10 login timing-protection compile correction
+- Source audit found two identical top-level `DUMMY_PASSWORD_HASH` declarations after overlapping login timing-protection edits. Removed the duplicate and retained one process-local bcrypt dummy hash used for unknown-account password verification.
+- Fix commit: `a00f21b24b41402334897f7ddb12eb711a30d8eb`. Exact-head backend/full quality gate is pending; do not mark the change verified until it passes.
