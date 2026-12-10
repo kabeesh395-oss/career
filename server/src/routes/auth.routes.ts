@@ -8,6 +8,9 @@ import { AnalyticsService } from '../services/analytics.service.js';
 
 const router = Router();
 
+// Equalize bcrypt work for unknown accounts to reduce login timing enumeration.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 10);
+
 // Run the same bcrypt work for unknown accounts to reduce email-enumeration timing leaks.
 // The hash is process-local and deliberately has no corresponding account.
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 10);
