@@ -316,3 +316,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Added ProjectsPage regressions for create/edit, cancel-delete, confirmed delete and account-switch isolation.
 - Sidebar brand navigation is now a semantic, keyboard-focusable button rather than a clickable div; mobile drawer navigation regression added.
 - Exact-head CI pending.
+
+
+## 2026-12-10 signup input and resume test cleanup
+- Signup display names are now trimmed before validation, must contain at least two characters after trimming, and are capped at 120 characters. This prevents whitespace-only names from becoming empty persisted identities and bounds user-controlled display-name length.
+- Added authenticated HTTP-flow setup regressions for whitespace-only and oversized names; both must return 422.
+- Removed a duplicate identical profile-resume DOCX/print-PDF frontend test so the suite has one authoritative case rather than running the same journey twice.
+- Commits: `9e7dad25810e5bd747e70a751c274a65dff6a379`, `4f4519f00f88565f93de0309f7a7f6f7135fb222`, `426c9cd56992b3a34fecf6155aa0975c81925370`. Exact-head CI pending.
