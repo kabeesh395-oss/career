@@ -83,6 +83,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 7. Verify production deployment only when deployment access and build quota are available.
 8. Obtain explicit merge approval for PR #11 and PR #12. Neither is merged.
 
+## 2026-12-10 Android APK CI gate
+
+- The existing Android quality job ran JVM unit tests and emulator Compose journeys but did not build or publish a debug APK. Added an explicit `assembleDebug` step and a 14-day `career-hub-android-debug-apk` artifact upload to the quality workflow. Verification is pending on the next exact-head run.
+
 ## 2026-12-10 current-head verification update
 
 - Verified PR #11 head `146e9fb5929fbf4de1e922742150e2c16db4273b`; PR remains open and unmerged. Inline review thread query and review-submission query returned no threads/reviews. No CodeRabbit review was present in the PR timeline at inspection; requested a fresh CodeRabbit review via `@coderabbitai review` comment `7578906371`.

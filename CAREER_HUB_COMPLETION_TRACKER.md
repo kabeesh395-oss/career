@@ -15,6 +15,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - No inline review threads or review submissions were returned. Requested CodeRabbit review with PR comment `7578906371`; findings remain pending.
 - Resume upload UI corrected to advertise only PDF, TXT and DOCX because the server rejects legacy binary DOC. Added a frontend regression; CI verification pending.
 
+- Added explicit Android `assembleDebug` and debug APK artifact upload to the GitHub Actions Android job; CI verification pending.
+
 ## Product status
 
 | Area | Status | Evidence / remaining work |
