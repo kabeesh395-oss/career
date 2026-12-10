@@ -22,7 +22,7 @@ export function parseTrustProxyHops(value: string | undefined, env: string | und
     }
     return 0;
   }
-  if (!/^\\d+$/.test(normalized)) {
+  if (!/^\d+$/.test(normalized)) {
     throw new Error('TRUST_PROXY_HOPS must be a whole number between 0 and 5.');
   }
   const parsed = Number(normalized);
