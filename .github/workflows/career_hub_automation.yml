@@ -183,6 +183,8 @@ jobs:
   # TASK-005: Android app/ Gradle Kotlin DSL Build & Unit Tests
   android-verification:
     timeout-minutes: 45
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
     name: "TASK-005: Android Gradle Unit Tests"
     runs-on: ubuntu-latest
     needs: [security-gate]

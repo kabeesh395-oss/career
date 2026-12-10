@@ -47,11 +47,11 @@ describe('Learning progress journey', () => {
     });
 
     const view = render(<LearningPage />);
-    expect(await screen.findByText('Account A Learning')).toBeTruthy();
+    expect(await screen.findByText(/Account A Learning/)).toBeTruthy();
     userId = 'learning-user-b';
     view.rerender(<LearningPage />);
-    expect(await screen.findByText('Account B Learning')).toBeTruthy();
-    expect(screen.queryByText('Account A Learning')).toBeNull();
+    expect(await screen.findByText(/Account B Learning/)).toBeTruthy();
+    expect(screen.queryByText(/Account A Learning/)).toBeNull();
     expect(api).toHaveBeenCalledTimes(2);
   });
 
@@ -76,7 +76,7 @@ describe('Learning progress journey', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Start Learning' }));
     userId = 'learning-user-b';
     view.rerender(<LearningPage />);
-    expect(await screen.findByText('Account B Learning')).toBeTruthy();
+    expect(await screen.findByText(/Account B Learning/)).toBeTruthy();
     resolveProgress({ resource: { user_status: 'started', user_progress: 50 } });
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Start Learning' })).toBeTruthy());

@@ -67,6 +67,7 @@ interface RoadmapData {
 
 interface Analytics {
   readinessScore: number | null;
+  hasSufficientData?: boolean;
   targetRole: string | null;
   onboardingCompleted: boolean;
   tasks: { total: number; completed: number; percent: number };
@@ -156,7 +157,10 @@ export default function DashboardPage({ onNavigate, onStartOnboarding, initialTa
     );
   }
 
-  const readinessAvailable = readinessSnapshot !== null || (analytics?.readinessScore !== null && analytics?.readinessScore !== undefined);
+  const readinessAvailable = Boolean(
+    (readinessSnapshot && readinessSnapshot.overallConfidence > 0) ||
+    (analytics?.readinessScore !== null && analytics?.readinessScore !== undefined && analytics.hasSufficientData !== false)
+  );
   const readiness = readinessSnapshot?.overallScore ?? analytics?.readinessScore ?? 0;
   const readinessConfidence = readinessSnapshot ? Math.round(readinessSnapshot.overallConfidence * 100) : 0;
   const observedPillars = readinessSnapshot

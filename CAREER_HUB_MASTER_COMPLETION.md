@@ -401,3 +401,15 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - LearningPage supports selecting resources, setting dates/goal/target hours, editing, viewing progress and confirmed deletion. Account switches clear sprint state and stale requests are ignored.
 - Added HTTP and component regressions for validation, persistence, partial/completed progress, and CRUD journeys.
 - Status: implementation committed; exact-head CI pending.
+
+
+## 2026-12-10 exact-head recovery — Quality Gate #394
+
+- Verified PR #11 remains open/unmerged on `maintenance/daily-2026-12-08`, exact head `7fc64479fb16815159cb6fa284694dff9e077c04`; default branch remains `main`.
+- Quality Gate #394 (`48492690601`) failed: secret scanner, backend verification and repository inspection passed; client build passed but 9/91 client tests failed; Android JVM unit tests passed but Compose UI journey setup could not start the emulator.
+- Client failure analysis: dashboard readiness showed a score despite zero confidence; assessment regression lacked AuthProvider context; logout-order test accidentally seeded the pending-logout recovery flag; assessment account-switch test queried options before async questions loaded; interview disclosure assertion was checked after the landing screen had been replaced; learning/roadmap title assertions ignored appended metadata.
+- Corrective patch: gate dashboard readiness on positive evidence confidence (or sufficient analytics data); correct the above test setup/timing/selector assertions without reducing coverage.
+- Android emulator failure is runner configuration, not an app test failure: emulator log explicitly reports software CPU emulation unsupported unless `ANDROID_I_WANT_MY_TCG=yes`. The Android job now sets that environment variable for TCG software emulation; instrumentation still must pass in a fresh run.
+- Vercel: confirmed official project `career` owns verified `career-chi-three.vercel.app`; preserved all its domains. Duplicate `career0978` and its domains were preserved. Set `previewDeploymentsDisabled=true` on duplicate project only; the account read endpoint does not expose this flag for read-back, so final setting verification remains pending. This setting is preview-only and does not disable production deployments.
+- No merge, no production data deletion, no domain removal, no paid upgrade, and no secret values read or exposed.
+- Next verification: run the full quality gate on this patch; inspect the new client and Android results, then continue the next unverified application journey. Live Gemini connectivity, physical Android file-save/Keystore, and production cross-origin cookie/CSRF remain unverified.

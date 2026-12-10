@@ -289,7 +289,6 @@ describe('AuthContext & AuthProvider', () => {
 
   it('revokes the server session before clearing local authentication state', async () => {
     localStorage.setItem('cp_token', 'active_token');
-    localStorage.setItem('cp_logout_pending', '1');
 
     (apiClient.api as any).mockImplementation(async (endpoint: string, options?: RequestInit) => {
       if (endpoint === '/auth/logout') {

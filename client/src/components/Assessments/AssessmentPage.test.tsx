@@ -68,6 +68,7 @@ describe('Career evidence assessment journeys', () => {
     });
 
     const view = render(<AssessmentPage />);
+    expect(await screen.findByText('Question 1')).toBeTruthy();
     for (let index = 1; index <= 5; index += 1) {
       fireEvent.click(screen.getAllByLabelText('A')[index - 1]);
     }

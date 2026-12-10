@@ -47,11 +47,11 @@ describe('Career roadmap journey', () => {
     });
 
     const view = render(<RoadmapPage />);
-    expect(await screen.findByText('Account A Roadmap')).toBeTruthy();
+    expect(await screen.findByText(/Account A Roadmap/)).toBeTruthy();
     expect(screen.getByText('Account A Milestone')).toBeTruthy();
     userId = 'roadmap-user-b';
     view.rerender(<RoadmapPage />);
-    expect(await screen.findByText('Account B Roadmap')).toBeTruthy();
+    expect(await screen.findByText(/Account B Roadmap/)).toBeTruthy();
     expect(screen.getByText('Account B Milestone')).toBeTruthy();
     expect(screen.queryByText('Account A Milestone')).toBeNull();
     expect(api).toHaveBeenCalledTimes(2);
@@ -71,13 +71,13 @@ describe('Career roadmap journey', () => {
     });
 
     const view = render(<RoadmapPage />);
-    expect(await screen.findByText('Account A Roadmap')).toBeTruthy();
+    expect(await screen.findByText(/Account A Roadmap/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Regenerate from Gaps' }));
     await waitFor(() => expect(resolveGeneration).toBeTypeOf('function'));
 
     userId = 'roadmap-user-b';
     view.rerender(<RoadmapPage />);
-    expect(await screen.findByText('Account B Roadmap')).toBeTruthy();
+    expect(await screen.findByText(/Account B Roadmap/)).toBeTruthy();
     resolveGeneration?.({
       roadmap: { id: 'old-account', title: 'Stale Account A Result', progress_percent: 100, completed_tasks: 1, total_tasks: 1 },
       items: []

@@ -49,6 +49,7 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
       return {};
     });
 
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({ user: { id: 'assessment-regression-user' }, profile: null } as any);
     render(<AssessmentPage />);
     expect(await screen.findByText(/Question one\?/)).toBeDefined();
     screen.getAllByLabelText('A').forEach(option => fireEvent.click(option));

@@ -96,10 +96,10 @@ describe('Mock interview journey', () => {
   it('starts the selected role/difficulty, submits answers and displays evaluation results', async () => {
     render(<InterviewPage />);
     fireEvent.change(await screen.findByLabelText('Interview Difficulty'), { target: { value: 'expert' } });
+    expect(screen.getByText(/The offline indicator counts generic technical keywords/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Start Interview' }));
 
     expect(await screen.findByText('Explain a data pipeline.')).toBeTruthy();
-    expect(screen.getByText(/does not evaluate correctness, clarity, or job readiness/)).toBeTruthy();
     expect(apiClient.api).toHaveBeenCalledWith('/interview/start', expect.objectContaining({
       method: 'POST',
       body: JSON.stringify({ difficulty: 'expert', targetRole: 'Data Scientist' })
