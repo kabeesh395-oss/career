@@ -42,19 +42,26 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
   }, [initialTab]);
 
   useEffect(() => {
-    if (profile) {
+    if (!profile) {
       setForm({
-        headline: profile.headline || '',
-        bio: profile.bio || '',
-        location: profile.location || '',
-        education: profile.education || '',
-        experience_years: profile.experience_years ?? 0,
-        target_role: profile.target_role || '',
-        target_industry: profile.target_industry || '',
-        target_salary: profile.target_salary || '',
+        headline: '', bio: '', location: '', education: '', experience_years: 0,
+        target_role: '', target_industry: '', target_salary: ''
       });
+      setMessage('');
+      setError('');
+      return;
     }
-  }, [profile]);
+    setForm({
+      headline: profile.headline || '',
+      bio: profile.bio || '',
+      location: profile.location || '',
+      education: profile.education || '',
+      experience_years: profile.experience_years ?? 0,
+      target_role: profile.target_role || '',
+      target_industry: profile.target_industry || '',
+      target_salary: profile.target_salary || '',
+    });
+  }, [profile, user?.id]);
 
   const switchTab = (tab: ProfileSubTab) => {
     setActiveTab(tab);
