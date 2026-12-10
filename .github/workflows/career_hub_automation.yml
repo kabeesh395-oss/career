@@ -132,6 +132,9 @@ jobs:
           npm audit --json > /tmp/server-audit-after.json || true
           node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/server-audit-after.json','utf8')); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, findings:Object.entries(r.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))},null,2))"
 
+      - name: Enforce production server dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Compile Backend TypeScript
         run: |
           npm run build
@@ -341,6 +344,9 @@ jobs:
           npm ci --ignore-scripts
           npm audit --json > /tmp/client-audit-after.json || true
           node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/client-audit-after.json','utf8')); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, findings:Object.entries(r.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable}))},null,2))"
+
+      - name: Enforce production client dependency audit
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Build Client
         run: npm run build
