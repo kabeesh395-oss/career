@@ -104,9 +104,16 @@ export default function CareerPage({ onNavigate }: { onNavigate?: (page: string)
               : 'Target role not configured. Choose a supported role in Profile before analysis.'}
           </p>
         </div>
-        <button type="button" className="btn-primary" onClick={runAnalysis} disabled={analyzing || !activeRole} id="run-analysis">
-          {analyzing ? 'Analyzing…' : 'Run Gap Analysis'}
-        </button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {!activeRole && onNavigate && (
+            <button type="button" className="btn-secondary" onClick={() => onNavigate('profile/general')}>
+              Set target role in Profile
+            </button>
+          )}
+          <button type="button" className="btn-primary" onClick={runAnalysis} disabled={analyzing || !activeRole} id="run-analysis">
+            {analyzing ? 'Analyzing…' : 'Run Gap Analysis'}
+          </button>
+        </div>
       </div>
 
       {error && (
