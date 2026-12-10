@@ -464,3 +464,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-10 production JWT secret strength
 - Aligned production JWT validation with the environment template: production secrets must contain at least 32 characters, not merely 16. Development/test still uses an ephemeral random secret when no configured secret is present.
 - Added a regression proving a short production secret is rejected and a 32-character secret is accepted. Exact-head backend CI pending.
+
+
+## 2026-12-10 workflow syntax failure recovery
+- Workflow runs `48491769210` and `48491801785` failed immediately before creating any jobs. Inspection of the exact workflow revision found duplicate `timeout-minutes` keys in `client-verification` (20 and 30), introduced while adding bounded job runtimes.
+- Removed the duplicate and retained one 30-minute client timeout; backend and Android jobs each have one timeout. Static inspection now finds exactly one timeout key per bounded job.
+- Fix commit: `06c6221acc21d9374310105b1b45a88434c56d09`. A subsequent exact-head quality gate must complete before marking this correction verified.
