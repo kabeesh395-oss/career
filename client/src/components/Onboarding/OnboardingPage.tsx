@@ -60,7 +60,7 @@ export default function OnboardingPage({ onComplete, onSkip }: OnboardingPagePro
     };
     loadOptions();
     return () => { active = false; };
-  }, [profile?.target_role, profile?.experience_years]);
+  }, [user?.id, profile?.target_role, profile?.experience_years]);
 
   useEffect(() => {
     setTargetRole('');
