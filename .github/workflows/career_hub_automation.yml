@@ -95,6 +95,7 @@ jobs:
 
   # TASK-002, TASK-003, TASK-004, TASK-006: Backend Service Health, Isolation & Test Suites
   backend-verification:
+    timeout-minutes: 30
     name: "TASK-004: Backend Verification & Test Suites"
     runs-on: ubuntu-latest
     needs: [security-gate]
@@ -181,6 +182,7 @@ jobs:
 
   # TASK-005: Android app/ Gradle Kotlin DSL Build & Unit Tests
   android-verification:
+    timeout-minutes: 45
     name: "TASK-005: Android Gradle Unit Tests"
     runs-on: ubuntu-latest
     needs: [security-gate]
@@ -306,6 +308,7 @@ jobs:
 
   # Client verification for the Vite/TypeScript web application
   client-verification:
+    timeout-minutes: 20
     name: "Client Build & Tests"
     runs-on: ubuntu-latest
     timeout-minutes: 30
