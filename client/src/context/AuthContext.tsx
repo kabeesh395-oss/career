@@ -106,6 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (data.token) setToken(data.token);
     if (!isNativePlatform()) localStorage.removeItem('cp_logout_pending');
     setLoading(true);
+    setLoading(true);
     setProfile(null);
     setUser(data.user);
     await restoreSession();
