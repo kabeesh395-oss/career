@@ -1,6 +1,6 @@
 # Career Hub Master Completion Record
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 Repository: https://github.com/kabeesh395-oss/career
 Execution branch: `maintenance/daily-2026-12-08`
 PR #11: https://github.com/kabeesh395-oss/career/pull/11
@@ -8,10 +8,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## Mission state
 
-- PR #11 is open and unmerged at `5d326b1b6660b65333a1e7c15e4862f3dff8cffc`; PR #12 is open and unmerged. `main` has not been modified.
-- Last fully verified full quality gate: #131, all six jobs passed. Subsequent runs #137–#145 passed Android Gradle tests on several successive commits; recent backend and secret-scanner jobs also passed. Current exact-head run #148 has secret scanner and backend verification passed; Android and client jobs were still running at last check. No complete green gate is claimed for the latest head.
-- Vercel status checks for the current branch return a build-rate-limit upgrade prompt. No production deployment or preview runtime verification is claimed; no paid plan change is authorized.
-- No live Gemini request or physical Android device verification is claimed.
+- PR #11 is open and unmerged at `932d31261c9d583c67f48215cf06d75c6111b640`; PR #12 remains open and unmerged. `main` has not been modified.
+- Exact-head Quality Gate #224 (`48485954352`) is running for `932d31261c9d583c67f48215cf06d75c6111b640`; no complete green gate is claimed yet. Earlier exact-head runs verified backend + Android on commit `1212bcc7937967d07475b57bac2cf9e21632c526`, while client tests were still running. Failures found after that were fixed and rerun: analytics test fixture (50% from 1/2 tasks), interview evidence fixture (unreviewed sessions must remain unscored), Helmet frameguard assertion, and Android Gemini JSON import.
+- Vercel preview checks have returned build-rate-limit responses on prior runs. No production deployment or preview runtime verification is claimed; no paid plan change is authorized.
+- Android Gemini now has a user-triggered live connectivity probe and no longer exposes the decrypted saved key to UI state; a successful real provider response is not yet claimed. Physical Android file-save and Keystore instrumentation runs remain unverified.
 
 ## Execution rules
 
@@ -37,7 +37,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Native Capacitor clients send `X-Client-Platform: native` and retain bearer token responses/storage even when a WebView sends Origin.
 - Logout revokes token version and clears cookies; offline browser logout intent is retried on session restoration.
 - Auth HTTP tests cover browser cookie auth, JWT non-disclosure, CSRF rejection/acceptance, logout revocation, native bearer compatibility and cross-user isolation. Quality Gates #124 and #131 passed; native login regression fix is in the current unverified commit.
-- Vercel CSP blocks inline/eval scripts, frames and plugin objects; additional security headers are configured. Inline styles remain allowed. This reduces risk but does not eliminate XSS.
+- Vercel CSP blocks inline/eval scripts, frames and plugin objects; inline styles remain allowed for the current React UI. Express API responses now also receive an explicit Helmet CSP and security headers; exact-head response-header test is pending. This reduces risk but does not eliminate XSS.
 - Production cross-origin HTTPS cookie behavior remains unverified because Vercel preview checks are blocked by build-rate-limit.
 
 ### Resume builder, work history and exports
@@ -48,7 +48,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Added `work_experiences` migration/table and authenticated owner-scoped GET/POST/PUT/DELETE routes. Validation enforces YYYY-MM dates, end date not before start date, and no end date for current roles.
 - ResumePage supports adding, editing and deleting employer, role, employment type, location, month dates, current-role state and description. Entries are explicitly user-reported, not independently verified.
 - Work history feeds profile-based resume DOCX and browser print-to-PDF export. Backend and client tests passed in #131.
-- Android now has a Resume Builder tab with native PdfDocument PDF and OpenXML DOCX export through the Storage Access Framework. Unit tests cover source provenance, starter-sample exclusion, default-role suppression and DOCX ZIP/XML structure; Quality Gate #136 exposed a case-sensitive test expectation mismatch (builder uppercases names); test expectation corrected and rerun pending. Physical device save flow remains unverified.
+- Android has a Resume Builder tab with native PdfDocument PDF and OpenXML DOCX export through the Storage Access Framework. Unit tests cover source provenance, starter-sample exclusion, default-role suppression, DOCX ZIP/XML structure, long-token wrapping and blank lines. Android unit tests passed on commit `1212bcc7937967d07475b57bac2cf9e21632c526`; physical device save flow remains unverified.
 
 ### Learning, interview and assessments
 - Android interview UI now labels the session as active interview practice rather than live AI probing. It explains that Gemini assistance is attempted only when configured and deterministic fallback is used when unavailable.
@@ -62,7 +62,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ### Gemini reliability
 - Android Gemini transport no longer reads or embeds a BuildConfig key; users supply their own key in the Integrations screen, where it is masked and encrypted at rest with Android Keystore (legacy plaintext preferences migrate on startup). The key is sent through `x-goog-api-key` header rather than URL query parameters, HTTP request logging is disabled, and transient 429/5xx responses retry at most twice with bounded backoff. Contract test verifies header use and no query parameter. An authenticated `/edge-ai/verify` server endpoint makes a minimal non-personal Gemini request and reports only configuration, reachability, model and latency; the Edge AI UI exposes this probe. Backend mocked tests cover unconfigured, valid and invalid responses. Real deployment connectivity remains unverified; Android Keystore encryption instrumentation test is added but requires a device/emulator run.
 - Outreach fallback no longer inserts default skills, senior-engineer framing, invented production achievements, uptime/latency metrics or a fabricated GitHub identity. Gemini prompt now explicitly forbids unsupported claims and its output is rejected if basic company/role, numeric-claim or achievement-verb grounding checks fail. Regression tests cover fabricated claims and skill provenance. This is a guardrail, not a complete semantic fact-check.
-- Default model is `gemini-2.5-flash`; placeholder keys are treated as unconfigured.
+- Default model is `gemini-2.5-flash`; placeholder keys are treated as unconfigured. Android now has a Test Gemini connection action that validates a minimal JSON probe, shows key-saved/connected/failed states and latency, and exposes only a boolean key-configured state to the UI rather than the decrypted key.
 - Transient 429/5xx retry is bounded by the existing 12-second timeout. API key is sent in `x-goog-api-key`, not URL or logs.
 - Mocked retry and response validation/fallback tests passed backend CI #131.
 - Live Google connectivity and credential presence remain unverified. Do not inspect or reveal secret values.
@@ -335,3 +335,11 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## 2026-12-09 legacy interview helper cleanup
 - Found an unused Android helper still named `evaluateInterviewAnswerWithAi` that returned a fixed 75-point baseline, positive technical claims from keyword presence, and exaggerated infrastructure follow-ups. Renamed it to `evaluateInterviewAnswerWithRubric`, changed the output to a disclosed offline practice indicator, and replaced extreme scenario prompts with testable category-relevant follow-ups.
 - Updated unit assertions to verify disclosure and bounded indicator output. Exact-head Android CI pending.
+
+
+## 2026-12-10 continuation checkpoint
+- Exact branch head: `932d31261c9d583c67f48215cf06d75c6111b640`; Quality Gate #224 is in progress. Do not treat prior commits' partial green jobs as a full pass.
+- Dashboard refresh is now account-scoped: changing `user.id` clears prior account metrics, reloads analytics/action/roadmap/readiness, and ignores stale responses. A user-switch regression was added; exact-head client test result pending.
+- The Android Resume Builder export, profile-source tests and OpenXML tests are implemented. Android unit suite passed on `1212bcc7937967d07475b57bac2cf9e21632c526`; physical file creation/save behavior still requires a device test.
+- API CSP enforcement was enabled through shared Helmet middleware; CORS/security tests make a real local HTTP request and assert CSP and security headers. The Helmet default frameguard assertion was corrected to `SAMEORIGIN` while CSP `frame-ancestors 'none'` remains enforced; exact-head CI pending.
+- Android Gemini integration now includes a live user-triggered connectivity probe, response validation, status/latency display and reduced key exposure to UI state. No real API key is available in this execution context, so live provider connectivity is not claimed.
