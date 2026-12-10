@@ -413,3 +413,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 
 - Follow-up header audit found additional clickable notification cards, profile shortcut and command-palette results implemented as non-semantic divs. Added button roles, tab focus and Enter/Space activation for these controls; extended AppHeader keyboard regressions. Exact-head client CI pending.
+
+
+## 2026-12-10 application render-failure containment
+- Added a root React error boundary so an unexpected render/lifecycle exception no longer leaves the entire application blank. The fallback provides a clear reload action and does not expose internal exception details.
+- Wrapped the root application and added a component regression that deliberately throws during render and verifies the fallback is shown. Exact-head client CI pending.
