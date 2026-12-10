@@ -99,7 +99,7 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {/* 5 Core Pillars: Resume, Skills, Roadmap, Interviews, Learning */}
+      {/* Six saved-data pillars: Resume, Skills, Roadmap, Interviews, Learning, Projects */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
         {/* 1. Resume Pillar */}
         <div className="glass-card" style={{ padding: 20 }}>
@@ -236,6 +236,32 @@ export default function AnalyticsPage() {
               No data yet
               <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>
                 Engage with learning resources to log progress.
+              </div>
+            </div>
+          )}
+        </div>
+        {/* 6. Project Portfolio */}
+        <div className="glass-card" style={{ padding: 20 }}>
+          <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', marginBottom: 6 }}>
+            Project Portfolio
+          </div>
+          {analytics?.projects?.hasData ? (
+            <div>
+              <div style={{ fontSize: 28, fontWeight: 700, color: '#38bdf8', marginBottom: 2 }}>
+                {analytics.projects.total}
+              </div>
+              <div style={{ fontSize: 12, color: '#cbd5e1' }}>
+                Saved projects · {analytics.projects.completed} completed
+              </div>
+              <div style={{ fontSize: 11, color: '#64748b', marginTop: 8 }}>
+                Counts are based on projects saved to this account.
+              </div>
+            </div>
+          ) : (
+            <div style={{ padding: '8px 0', color: '#64748b', fontSize: 13 }}>
+              No data yet
+              <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>
+                Add a project to your portfolio to track it here.
               </div>
             </div>
           )}
