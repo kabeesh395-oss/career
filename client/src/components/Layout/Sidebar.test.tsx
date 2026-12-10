@@ -24,7 +24,7 @@ describe('Sidebar keyboard-accessible navigation', () => {
     fireEvent.click(homeBrand);
     expect(onNavigate).toHaveBeenCalledWith('home');
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Skills' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skills' }));
     expect(onNavigate).toHaveBeenCalledWith('skills');
   });
 
@@ -37,7 +37,7 @@ describe('Sidebar keyboard-accessible navigation', () => {
     const onCloseMobile = vi.fn();
     render(<Sidebar activePage="home" onNavigate={onNavigate} isOpenMobile onCloseMobile={onCloseMobile} />);
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Resume' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
     expect(onNavigate).toHaveBeenCalledWith('resume');
     expect(onCloseMobile).toHaveBeenCalled();
   });
