@@ -390,3 +390,11 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Implementation commit: `ea6fd3c115257ada15ae8f2eaa3079ba9acce6aa`; backend regression commit: `e756263b72b3e16d1b7170a19234cf8f8fbcfea8`. Exact-head CI pending.
 
 - Follow-up account-switch hardening: login/signup now clear the previous profile immediately after the new identity is accepted, before the new `/auth/me` profile request completes. Added a deferred-response regression proving account A's profile is not visible while account B's profile is loading. Commit: `0fde5ccbfd16ca88e278d5a4679d8b24dd7e4ded`; test commit: `e60670c2fdfb7cf876cbd7e4c15c3f70860aa8d2`. Exact-head CI pending.
+
+
+## 2026-12-10 retryable account erasure
+- Ported the existing retryable-erasure correction into PR #11 while preserving its current-password reauthentication requirement.
+- Every stored resume path is validated before filesystem changes; files are removed before DB metadata, ENOENT is idempotent, and other unlink failures preserve account/database records for retry. SQLite transaction and filesystem cleanup are documented as non-atomic.
+- Added an authenticated HTTP regression that forces an unlink failure, verifies the account and resume row remain, then repairs the file path and verifies a successful retry removes the file and account.
+- Updated privacy documentation to describe the actual deletion guarantees and limitation. Exact-head backend CI pending.
+- Implementation: `63c65bfbff46ded3066a6b289a4b4a426395a6cb`; test: `0aa1063b91e8e7c06372e93bcb33fb9c9233a0d0`; privacy docs: `5e67ba21caf5439e86ff85c3ea0edd08eb7cd6b9`.
