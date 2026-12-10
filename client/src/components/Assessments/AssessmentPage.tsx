@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 
 type Question = { id: string; prompt: string; options: string[] };
 type Attempt = { id: string; type: string; score: number; createdAt: string; evidence: Record<string, any> };
@@ -8,6 +9,7 @@ const cardStyle = { padding: 20, display: 'flex', flexDirection: 'column' as con
 const fieldStyle = { width: '100%', boxSizing: 'border-box' as const, padding: '10px 12px', borderRadius: 9, border: '1px solid rgba(148,163,184,.3)', background: 'rgba(15,23,42,.55)', color: '#e2e8f0', font: 'inherit' };
 
 export default function AssessmentPage() {
+  const { user } = useAuth();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [communication, setCommunication] = useState('');
@@ -18,20 +20,35 @@ export default function AssessmentPage() {
   const [error, setError] = useState('');
   const [result, setResult] = useState<any>(null);
 
-  const load = async () => {
+  const load = async (isCurrent: () => boolean = () => true) => {
     try {
       const [questionData, historyData] = await Promise.all([
         api('/assessments/aptitude/questions'),
         api('/assessments/history')
       ]);
+      if (!isCurrent()) return;
       setQuestions(questionData.questions || []);
       setAttempts(historyData.attempts || []);
     } catch (err: any) {
-      setError(err?.message || 'Could not load assessment workspace.');
+      if (isCurrent()) setError(err?.message || 'Could not load assessment workspace.');
     }
   };
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    let active = true;
+    setQuestions([]);
+    setAnswers({});
+    setCommunication('');
+    setTargetRole('');
+    setJobDescription('');
+    setAttempts([]);
+    setBusy('');
+    setError('');
+    setResult(null);
+    if (!user?.id) return () => { active = false; };
+    void load(() => active);
+    return () => { active = false; };
+  }, [user?.id]);
 
   const submit = async (event: FormEvent, type: 'aptitude' | 'communication' | 'job-alignment') => {
     event.preventDefault();
