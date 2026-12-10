@@ -453,7 +453,7 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
                   Account & Data Permanent Erasure
                 </h3>
                 <p style={{ color: '#94a3b8', fontSize: 13, maxWidth: 600, margin: 0 }}>
-                  Permanently delete your account, profile, resumes, ATS reports, roadmap, projects, and activity logs.
+                  Permanently delete your account, profile, resumes, analysis reports, roadmap, projects, and activity logs.
                 </p>
               </div>
               <button
