@@ -382,3 +382,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Offline logout-intent storage mutations are guarded by the same epoch so a delayed failed logout cannot set `cp_logout_pending` after a newer login.
 - Added regressions for a delayed initial session restore resolving after logout and a delayed offline logout failing after a newer login.
 - Implementation/test commits: `3c8544be4c661fefd580507a20517e951b974dc6`, `07e273c6259051524f2be8c0df91fec0dc219311`, `c86dcbeae460f96dd8e4c1a53e538e90c8608618`, `7dbd87a228652d732fc8aa6755577519f9cc1dda`. Exact-head CI pending; do not mark verified until the latest branch head passes.
+
+
+## 2026-12-10 Edge AI capability disclosure correction
+- The public runtime-status endpoint still described unimplemented Qualcomm NPU inference, PII stripping and audio evaluation as active or supported. Replaced those claims with the actual implemented behavior: backend resume text extraction without a PII-stripping guarantee, deterministic role/skill catalog comparison, exact keyword-overlap JD alignment, and deterministic text interview practice. Every workload now explicitly says there is no NPU integration; on-device NPU inference is not implemented or validated.
+- Added authenticated-server HTTP-flow regression coverage asserting the endpoint does not advertise active/local, QNN or Qualcomm AI Hub workloads and explicitly discloses the hardware limitation.
+- Implementation commit: `ea6fd3c115257ada15ae8f2eaa3079ba9acce6aa`; backend regression commit: `e756263b72b3e16d1b7170a19234cf8f8fbcfea8`. Exact-head CI pending.
