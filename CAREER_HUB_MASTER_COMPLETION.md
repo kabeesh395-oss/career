@@ -83,6 +83,13 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 7. Verify production deployment only when deployment access and build quota are available.
 8. Obtain explicit merge approval for PR #11 and PR #12. Neither is merged.
 
+## 2026-12-10 exact-head and deployment verification
+
+- Current PR #11 head: `59c276b05ff4fe86dde4fb00104b8e32ba5d5aff`; open and unmerged. Exact-head Quality Gate #402 (`48498925015`) is pending. Older run #399 (`48498008149`) on `4ea4114` has backend, secret scanner and repository inspection passed; Android unit tests, debug APK build and artifact upload passed; client tests had 91 passed / 1 failed because the new resume format test queried before the upload panel was loaded. The test synchronization correction is in `59c276b`; Android Compose journey is still running on #399, which uses the older emulator wait script.
+- Added PR-only concurrency supersession: a new PR commit cancels the older PR quality gate so the latest exact head is not blocked behind a stale long-running emulator session. Main-branch runs are not cancelled by this setting.
+- CodeRabbit review was requested by PR comment on the current head, but no CodeRabbit bot review has appeared. The GitHub reviewer-request API rejected `coderabbitai` as a non-collaborator; the CLI is not installed in the available container and network access is unavailable for installation/checkout. Do not claim CodeRabbit review complete.
+- Vercel live smoke tests returned HTTP 404 for official root and `/api/v1/health`, and for current deployment aliases. Vercel build logs show root entrypoint `.` with a 225ms empty output. Only `client/vercel.json` exists; root package has no build script/root Vercel config. Official and duplicate Vercel projects expose only `GEMINI_API_KEY` (names checked without decrypting values). Backend startup requires `JWT_SECRET` and explicit `CORS_ORIGIN`, and no persistent backend/API deployment is configured. No deployment/config mutation was made; production remains blocked until frontend build output and durable backend hosting/configuration are addressed.
+
 ## 2026-12-10 resume upload regression test timing correction
 
 - Quality Gate #399 client suite reported 91 passed / 1 failed. The new format-alignment test queried the file input before the component finished loading its initial resume/profile data; the input is rendered after loading completes. Updated the test to wait for the upload panel before inspecting the accepted formats. Product code is unchanged by this test-only correction. Exact-head CI pending.

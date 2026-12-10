@@ -14,8 +14,8 @@ on:
 
 concurrency:
   group: career-hub-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  # Let the active quality gate finish; only the newest pending run is retained.
-  cancel-in-progress: false
+  # A newer PR commit supersedes its older quality gate; main-branch checks still finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
