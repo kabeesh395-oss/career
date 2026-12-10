@@ -366,3 +366,12 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-10 login timing-protection compile correction
 - Source audit found two identical top-level `DUMMY_PASSWORD_HASH` declarations after overlapping login timing-protection edits. Removed the duplicate and retained one process-local bcrypt dummy hash used for unknown-account password verification.
 - Fix commit: `a00f21b24b41402334897f7ddb12eb711a30d8eb`. Exact-head backend/full quality gate is pending; do not mark the change verified until it passes.
+
+
+## 2026-12-10 portfolio URL and GitHub metric integrity
+- Project create/update validation now trims and bounds user-entered fields and permits only HTTP/HTTPS repository and demo URLs. A source audit corrected the URL-scheme validator regex before CI verification.
+- ProjectsPage now independently filters legacy stored URLs before rendering external anchors, preventing unsafe historical schemes from becoming clickable links. Added frontend regression coverage for javascript: and data: URLs.
+- Authenticated HTTP-flow coverage rejects executable/non-HTTP project URLs and whitespace-only titles while preserving valid HTTPS project links.
+- GitHub integration now reads the exact public repository count from the profile endpoint, analyzes up to the 100 most recently updated repositories, and explicitly labels star/fork statistics as sample coverage. Added deterministic summary regression coverage for counts, totals, and language distribution.
+- Implementation and test commits: `7ba64a67702527d270939b1e7a35724349bc3fea`, `bcd36e49cb877576a40da16d0563bf8f91ffe9c7`, `32c37e6d797daf4660ec3f24b6e5c0bc3d301dda`, `258fb54a9898ffd305e2ca1c88ed577b3f65321f`, `495b3a7d57f4c7e082c14a8b9d53a9d6fa801db6`, `0893e826fc9ee264a7ce518a63e23ec5ca475029`, `ef24d3098a098a656ff043edd0cf6aa32f02ee73`, `714f4fdebd42597d24ed8d73f7b97dd7cf004d84`.
+- Exact-head backend/client/full CI has not yet verified these changes. Vercel preview checks currently report build-rate-limit, which is not a code test failure.
