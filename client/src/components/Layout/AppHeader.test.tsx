@@ -21,11 +21,15 @@ describe('AppHeader keyboard navigation', () => {
     fireEvent.keyDown(profileShortcut, { key: 'Enter' });
     expect(onNavigate).toHaveBeenCalledWith('profile');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Status Notices' }));
+    const noticesButton = screen.getByRole('button', { name: 'Status Notices' });
+    fireEvent.click(noticesButton);
+    expect(noticesButton.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('region', { name: 'Status notifications' })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('button', { name: 'Open Target Role Not Set' }), { key: ' ' });
     expect(onNavigate).toHaveBeenCalledWith('profile');
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Quick Search' }));
+    expect(screen.getByRole('dialog', { name: 'Quick navigation' })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('button', { name: 'Open Resume' }), { key: 'Enter' });
     expect(onNavigate).toHaveBeenCalledWith('resume');
   });
