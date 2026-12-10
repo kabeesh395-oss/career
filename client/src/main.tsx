@@ -156,7 +156,8 @@ export function AppContent() {
         activePage={route.section}
         onNavigate={navigateTo}
       />
-    </div>
+      </div>
+    </>
   );
 }
 
