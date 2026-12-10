@@ -421,3 +421,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 
 - Added explicit dialog semantics to the command palette and expanded/collapsed state plus a labeled region for notifications. AppHeader regressions now verify these screen-reader landmarks and state attributes alongside keyboard activation.
+
+
+## 2026-12-10 keyboard focus and skip navigation
+- Added a keyboard-only skip link to the authenticated app shell and a focusable main-content landmark.
+- Added consistent `:focus-visible` outlines for buttons, links and custom button-role controls. Removed the Sidebar's inline outline suppression so the global focus indicator remains visible.
+- Added an AppContent regression for the skip link and main landmark. Exact-head client CI pending.
