@@ -55,6 +55,35 @@ describe('Learning progress journey', () => {
     expect(api).toHaveBeenCalledTimes(2);
   });
 
+  it('ignores a progress response returned after the account changes', async () => {
+    let userId = 'learning-user-a';
+    vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId } } as any));
+    let resolveProgress!: (value: any) => void;
+    const progress = new Promise(resolve => { resolveProgress = resolve; });
+    const api = vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string, options?: any) => {
+      if (endpoint === '/learning/resources') return { resources: [{
+        id: `resource-${userId}`,
+        title: userId === 'learning-user-a' ? 'Account A Learning' : 'Account B Learning',
+        category: 'Programming', provider: 'Docs', url: 'https://example.test/docs',
+        estimated_minutes: 20, difficulty: 'beginner', skill_tags: 'TypeScript',
+        is_verified: 1, user_status: 'not_started', user_progress: 0
+      }] };
+      if (endpoint === '/learning/progress' && options?.method === 'POST') return progress as any;
+      return {};
+    });
+
+    const view = render(<LearningPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start Learning' }));
+    userId = 'learning-user-b';
+    view.rerender(<LearningPage />);
+    expect(await screen.findByText('Account B Learning')).toBeTruthy();
+    resolveProgress({ resource: { user_status: 'started', user_progress: 50 } });
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start Learning' })).toBeTruthy());
+    expect(screen.getByText('Account B Learning')).toBeTruthy();
+    expect(api).toHaveBeenCalledWith('/learning/progress', expect.objectContaining({ method: 'POST' }));
+  });
+
   it('persists start and completion actions and updates the selected filter', async () => {
     render(<LearningPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Start Learning' }));
