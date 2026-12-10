@@ -26,6 +26,17 @@ export default function ProjectsPage() {
     setLoading(true);
     setError('');
     setProjects([]);
+    setShowForm(false);
+    setEditId(null);
+    setDeleteConfirmId(null);
+    setForm({
+      title: '', description: '', repository_url: '', live_url: '',
+      status: 'in_progress', technologies: '', skills_targeted: ''
+    });
+    if (!user?.id) {
+      setLoading(false);
+      return () => { cancelled = true; };
+    }
     api('/projects')
       .then(data => {
         if (!cancelled) setProjects(data.projects || []);
