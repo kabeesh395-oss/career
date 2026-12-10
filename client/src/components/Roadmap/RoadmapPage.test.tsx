@@ -2,10 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import RoadmapPage from './RoadmapPage';
 import * as apiClient from '../../api/client';
+import * as AuthContextModule from '../../context/AuthContext';
+
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 
 describe('Career roadmap journey', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(AuthContextModule.useAuth).mockReturnValue({ user: { id: 'roadmap-user-a' } } as any);
     const initialItem = {
       id: 'milestone-1', title: 'Build a tested REST API', description: 'Create a small API and add tests.',
       phase_number: 1, phase_title: 'Foundation', status: 'pending', estimated_hours: 4,
@@ -30,6 +34,28 @@ describe('Career roadmap journey', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  it('clears prior roadmap milestones when the authenticated account changes', async () => {
+    let userId = 'roadmap-user-a';
+    vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId } } as any));
+    const api = vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/roadmap') return {
+        roadmap: { id: `roadmap-${userId}`, title: userId === 'roadmap-user-a' ? 'Account A Roadmap' : 'Account B Roadmap', progress_percent: 0, completed_tasks: 0, total_tasks: 1 },
+        items: [{ id: `milestone-${userId}`, title: userId === 'roadmap-user-a' ? 'Account A Milestone' : 'Account B Milestone', phase_number: 1, phase_title: 'Foundation', status: 'pending' }]
+      };
+      return {};
+    });
+
+    const view = render(<RoadmapPage />);
+    expect(await screen.findByText('Account A Roadmap')).toBeTruthy();
+    expect(screen.getByText('Account A Milestone')).toBeTruthy();
+    userId = 'roadmap-user-b';
+    view.rerender(<RoadmapPage />);
+    expect(await screen.findByText('Account B Roadmap')).toBeTruthy();
+    expect(screen.getByText('Account B Milestone')).toBeTruthy();
+    expect(screen.queryByText('Account A Milestone')).toBeNull();
+    expect(api).toHaveBeenCalledTimes(2);
+  });
 
   it('loads persisted milestones, expands guidance, toggles completion and regenerates from gaps', async () => {
     render(<RoadmapPage />);
