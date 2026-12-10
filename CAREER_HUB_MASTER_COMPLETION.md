@@ -371,3 +371,7 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 ## 2026-12-10 authentication lifecycle race guard
 - Session restoration, profile refresh, login/signup and logout now use an epoch guard to prevent stale asynchronous responses from overwriting newer authentication state. Logout-pending localStorage writes are also guarded against late failed logout responses.
 - Added two race regressions. Exact-head CI pending; no verification claim until all required jobs pass.
+
+
+## 2026-12-10 Edge AI runtime capability correction
+- Removed claims that Qualcomm NPU inference, local PII stripping and audio evaluation are active. Runtime metadata now describes only existing server-side document extraction, deterministic role/skill catalog comparison, exact JD keyword overlap and deterministic text practice indicators. It explicitly states that NPU inference is not implemented or validated. HTTP regression coverage added; exact-head CI pending.
