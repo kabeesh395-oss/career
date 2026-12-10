@@ -214,4 +214,4 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 ## 2026-12-10 exact-head CI root-cause fixes
 - CI for `1dcd4035a65c185f7df8a9bfc1c565a0fa69f4b3` failed in three independent jobs: client TypeScript could not resolve the missing `fireEvent` import in `client/src/main.test.tsx`; backend TypeScript parsed an apostrophe inside a single-quoted string in `server/src/services/nextBestAction.service.ts`; Android Kotlin compilation found an extra top-level closing brace in `ResumeDocumentExporter.kt`.
-- Applied minimal fixes: import `fireEvent`, use a valid double-quoted string, and remove the unmatched brace. Exact-head CI must pass before these fixes are marked verified.
+- Applied minimal fixes in commit `9c78de477cd135b3aedf202cbf95b6412f35094e`: import `fireEvent`, use a valid double-quoted string, and remove the unmatched brace. The fixes are committed; CI for the corrected head has not yet appeared in the Actions run list.
