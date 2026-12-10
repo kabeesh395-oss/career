@@ -221,6 +221,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
             onClick={() => setShowCommandPalette(true)}
             title="Open Quick Search (Cmd + K)"
             aria-label="Open Quick Search"
+            aria-haspopup="dialog"
+            aria-expanded={showCommandPalette}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -323,6 +325,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
               onClick={() => setShowNotification(prev => !prev)}
               title="Status Notices"
               aria-label="Status Notices"
+              aria-expanded={showNotification}
+              aria-controls="status-notification-panel"
               style={{
                 position: 'relative',
                 display: 'flex',
@@ -357,6 +361,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
             <AnimatePresence>
               {showNotification && (
                 <motion.div
+                  id="status-notification-panel"
+                  role="region"
+                  aria-label="Status notifications"
                   initial={{ opacity: 0, y: 10, scale: 0.95 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 10, scale: 0.95 }}
@@ -532,6 +539,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
             onClick={() => setShowCommandPalette(false)}
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Quick navigation"
               initial={{ opacity: 0, scale: 0.95, y: -20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: -20 }}
