@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 
@@ -10,6 +10,8 @@ const fieldStyle = { width: '100%', boxSizing: 'border-box' as const, padding: '
 
 export default function AssessmentPage() {
   const { user } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
   const [questions, setQuestions] = useState<Question[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [communication, setCommunication] = useState('');
@@ -52,6 +54,9 @@ export default function AssessmentPage() {
 
   const submit = async (event: FormEvent, type: 'aptitude' | 'communication' | 'job-alignment') => {
     event.preventDefault();
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setBusy(type);
     setError('');
     setResult(null);
@@ -62,15 +67,17 @@ export default function AssessmentPage() {
           ? { response: communication }
           : { targetRole, jobDescription };
       const response = await api(`/assessments/${type}`, { method: 'POST', body: JSON.stringify(body) });
-      setResult({ type, ...response });
-      if (type === 'aptitude') setAnswers({});
-      if (type === 'communication') setCommunication('');
-      if (type === 'job-alignment') setJobDescription('');
-      await load();
+      if (isCurrentUser()) {
+        setResult({ type, ...response });
+        if (type === 'aptitude') setAnswers({});
+        if (type === 'communication') setCommunication('');
+        if (type === 'job-alignment') setJobDescription('');
+        await load(isCurrentUser);
+      }
     } catch (err: any) {
-      setError(err?.message || 'Assessment could not be submitted.');
+      if (isCurrentUser()) setError(err?.message || 'Assessment could not be submitted.');
     } finally {
-      setBusy('');
+      if (isCurrentUser()) setBusy('');
     }
   };
 
