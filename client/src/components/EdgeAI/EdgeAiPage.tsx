@@ -11,6 +11,7 @@ export default function EdgeAiPage() {
   const [verifyingGemini, setVerifyingGemini] = useState(false);
 
   const fetchStatus = async () => {
+    setLoading(true);
     setError('');
     try {
       const res = await api('/edge-ai/status');
@@ -81,8 +82,11 @@ export default function EdgeAiPage() {
       </div>
 
       {error && (
-        <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 10, padding: '12px 16px', color: '#f87171', fontSize: 13 }}>
-          {error}
+        <div role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 10, padding: '12px 16px', color: '#f87171', fontSize: 13 }}>
+          <span>{error}</span>
+          <button type="button" className="btn-secondary" onClick={fetchStatus} disabled={loading} style={{ fontSize: 12, padding: '6px 10px' }}>
+            Retry status
+          </button>
         </div>
       )}
 
