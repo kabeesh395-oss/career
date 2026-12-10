@@ -10,6 +10,7 @@ import { errorHandler } from './middleware/error.js';
 import { apiLimiter, expensiveAiLimiter, authLimiter } from './middleware/rateLimit.js';
 import { validateAuthConfig } from './middleware/auth.js';
 import { createCorsOriginCallback } from './config/cors.js';
+import { createSecurityHeaders } from './config/security.js';
 import { aiQueueManager } from './services/aiQueue.service.js';
 
 import authRoutes from './routes/auth.routes.js';
@@ -41,10 +42,7 @@ const PORT = rawPort && !isNaN(Number(rawPort)) ? Number(rawPort) : 5000;
 initDatabase();
 
 // Security Headers (Helmet)
-app.use(helmet({
-  contentSecurityPolicy: false,
-  crossOriginEmbedderPolicy: false
-}));
+app.use(createSecurityHeaders());
 
 // CORS Middleware - explicit origin allowlist when credentials are enabled
 app.use(cors({

@@ -242,3 +242,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Dashboard data previously loaded only once per component mount (`useEffect([])`), so switching authenticated accounts without a full remount could retain the previous user's analytics/readiness in view. The dashboard now resets all account-derived state on `user.id` change, refetches the four user-scoped resources, and ignores stale responses after cleanup.
 - Added a regression test that switches the authenticated account and verifies the displayed readiness index changes from the first account's response to the second account's response.
 - Exact-head CI pending.
+
+
+## 2026-12-10 API Content Security Policy enforcement
+- The Vercel frontend already ships a CSP, but the Express API had explicitly disabled Helmet's CSP. Added a shared Helmet security middleware with a restrictive default/script policy, no objects/frames, same-origin base/forms, and explicit style/image/font/connect directives. Kept inline styles only because the existing React UI uses inline style attributes; script inline/eval remain disallowed.
+- Extended the existing CORS/security CI test to make a real local HTTP request and assert CSP, `nosniff`, and anti-framing headers. Frontend CSP remains independently configured in `client/vercel.json`.
+- Exact-head CI pending.
