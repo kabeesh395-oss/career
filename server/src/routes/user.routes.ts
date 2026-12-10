@@ -1,4 +1,6 @@
 import { Router, Response } from 'express';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -10,7 +12,7 @@ const __filename = fileURLToPath(import.meta.url);
 const UPLOAD_DIR = path.resolve(path.dirname(__filename), '../../uploads/resumes');
 
 // Delete User Account & All Associated Data (GDPR / Privacy Compliance)
-router.delete('/delete', authenticate, (req: AuthenticatedRequest, res: Response) => {
+router.delete('/delete', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   const userId = req.user?.id;
   if (!userId) {
     return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Authentication required' } });
@@ -19,6 +21,15 @@ router.delete('/delete', authenticate, (req: AuthenticatedRequest, res: Response
   const db = getDatabase();
 
   try {
+    const body = z.object({ password: z.string().min(1).max(128) }).safeParse(req.body);
+    if (!body.success) {
+      return res.status(422).json({ error: { code: 'PASSWORD_REQUIRED', message: 'Enter your current password to permanently delete this account.' } });
+    }
+    const account = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId) as { password_hash: string } | undefined;
+    if (!account || !(await bcrypt.compare(body.data.password, account.password_hash))) {
+      return res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'Current password is incorrect.' } });
+    }
+
     const resumeFiles = db.prepare('SELECT file_path FROM resumes WHERE user_id = ?').all(userId) as Array<{ file_path: string }>;
 
     const deleteTransaction = db.transaction((uid: string) => {
