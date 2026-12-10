@@ -69,7 +69,7 @@ describe('Career evidence assessment journeys', () => {
 
     const view = render(<AssessmentPage />);
     for (let index = 1; index <= 5; index += 1) {
-      fireEvent.click(await screen.findByLabelText('A', { selector: 'input' }).catch(() => screen.getAllByLabelText('A')[index - 1]));
+      fireEvent.click(screen.getAllByLabelText('A')[index - 1]);
     }
     fireEvent.click(screen.getByRole('button', { name: 'Submit aptitude assessment' }));
     userId = 'assessment-user-b';
