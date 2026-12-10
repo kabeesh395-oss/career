@@ -459,3 +459,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-10 bounded CI runtimes
 - Added bounded job timeouts to prevent a stuck test worker from blocking the quality gate indefinitely: backend 30 minutes, client 20 minutes, Android/emulator 45 minutes.
 - Commit: `d5b36780f0e4e9cbc0056cd8528371fa9ec5324e`. The earlier exact-head run #48487878358 remains in progress on its client test step; the new limits apply to subsequent runs only.
+
+
+## 2026-12-10 production JWT secret strength
+- Aligned production JWT validation with the environment template: production secrets must contain at least 32 characters, not merely 16. Development/test still uses an ephemeral random secret when no configured secret is present.
+- Added a regression proving a short production secret is rejected and a 32-character secret is accepted. Exact-head backend CI pending.
