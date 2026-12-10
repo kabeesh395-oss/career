@@ -138,12 +138,14 @@ export function AppContent() {
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: 'hsl(var(--bg-base))' }}>
+    <>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <div style={{ display: 'flex', minHeight: '100vh', background: 'hsl(var(--bg-base))' }}>
       <Sidebar
         activePage={route.section}
         onNavigate={navigateTo}
       />
-      <main className="app-main-content">
+      <main id="main-content" tabIndex={-1} className="app-main-content">
         <AppHeader
           activePage={route.section}
           onNavigate={navigateTo}
