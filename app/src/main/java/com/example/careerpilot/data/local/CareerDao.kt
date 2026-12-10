@@ -141,14 +141,14 @@ interface CareerDao {
     suspend fun insertInterviewAnswer(answer: InterviewAnswer)
 
     // Learning Resources
-    @Query("SELECT * FROM learning_resources ORDER BY category ASC, id ASC")
-    fun getLearningResourcesFlow(): Flow<List<LearningResource>>
+    @Query("SELECT * FROM learning_resources WHERE userId = :userId ORDER BY category ASC, id ASC")
+    fun getLearningResourcesFlow(userId: String): Flow<List<LearningResource>>
 
-    @Query("SELECT * FROM learning_resources ORDER BY category ASC, id ASC")
-    suspend fun getLearningResources(): List<LearningResource>
+    @Query("SELECT * FROM learning_resources WHERE userId = :userId ORDER BY category ASC, id ASC")
+    suspend fun getLearningResources(userId: String): List<LearningResource>
 
-    @Query("SELECT * FROM learning_resources WHERE id = :id LIMIT 1")
-    suspend fun getLearningResource(id: Long): LearningResource?
+    @Query("SELECT * FROM learning_resources WHERE id = :id AND userId = :userId LIMIT 1")
+    suspend fun getLearningResource(id: Long, userId: String): LearningResource?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLearningResources(resources: List<LearningResource>)

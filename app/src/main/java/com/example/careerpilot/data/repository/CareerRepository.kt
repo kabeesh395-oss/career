@@ -835,7 +835,6 @@ class CareerRepository(
                     completedQuestions = answers.size,
                     overallScore = avgScore,
                     status = if (isCompleted) "completed" else "in_progress",
-                    updatedAt = System.currentTimeMillis()
                 )
             )
         }
