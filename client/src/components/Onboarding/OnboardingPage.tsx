@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 
@@ -14,7 +14,9 @@ interface OnboardingPageProps {
 }
 
 export default function OnboardingPage({ onComplete, onSkip }: OnboardingPageProps) {
-  const { profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
   const [roles, setRoles] = useState<string[]>([]);
   const [skills, setSkills] = useState<SkillOption[]>([]);
   const [targetRole, setTargetRole] = useState('');
@@ -60,6 +62,15 @@ export default function OnboardingPage({ onComplete, onSkip }: OnboardingPagePro
     return () => { active = false; };
   }, [profile?.target_role, profile?.experience_years]);
 
+  useEffect(() => {
+    setTargetRole('');
+    setExperienceYears('0');
+    setSelectedSkillIds([]);
+    setSkillSearch('');
+    setError('');
+    setSubmitting(false);
+  }, [user?.id]);
+
   const filteredSkills = useMemo(() => {
     const query = skillSearch.trim().toLowerCase();
     return skills.filter(skill =>
@@ -77,6 +88,9 @@ export default function OnboardingPage({ onComplete, onSkip }: OnboardingPagePro
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     const years = Number(experienceYears);
     if (!targetRole) {
       setError('Choose a target role to continue.');
@@ -94,16 +108,18 @@ export default function OnboardingPage({ onComplete, onSkip }: OnboardingPagePro
         method: 'POST',
         body: JSON.stringify({ targetRole, experienceYears: years, selectedSkillIds }),
       });
+      if (!isCurrentUser()) return;
       if (!result.profile || Number(result.profile.onboarding_completed) !== 1) {
         throw new Error('The server did not confirm onboarding completion. Your progress was not marked complete.');
       }
       const refreshed = await refreshProfile();
+      if (!isCurrentUser()) return;
       if (!refreshed) throw new Error('Setup was saved, but the profile could not be refreshed. Reload the page to continue.');
       onComplete();
     } catch (err: any) {
-      setError(err?.message || 'Could not save onboarding details.');
+      if (isCurrentUser()) setError(err?.message || 'Could not save onboarding details.');
     } finally {
-      setSubmitting(false);
+      if (isCurrentUser()) setSubmitting(false);
     }
   };
 
