@@ -22,7 +22,8 @@
     "test:phase3": "tsx tests/ai_queue_and_v1_api.test.ts",
     "test:load": "tsx tests/production_load_and_chaos.test.ts",
     "test:qa": "tsx tests/runtime_qa_pass.test.ts",
-    "test:assessment-validation": "tsx tests/assessment_validation.test.ts"
+    "test:assessment-validation": "tsx tests/assessment_validation.test.ts",
+    "test:rate-limit": "tsx tests/rate_limit_config.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
