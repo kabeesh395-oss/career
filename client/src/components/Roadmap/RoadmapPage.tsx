@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 
 export default function RoadmapPage() {
+  const { user } = useAuth();
   const [roadmap, setRoadmap] = useState<any>(null);
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -11,22 +13,37 @@ export default function RoadmapPage() {
   const [notice, setNotice] = useState('');
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
 
-  const loadRoadmap = async () => {
+  const loadRoadmap = async (isCurrent: () => boolean = () => true) => {
     setError('');
     try {
       const data = await api('/roadmap');
+      if (!isCurrent()) return;
       setRoadmap(data.roadmap);
       setItems(data.items || []);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load roadmap.');
+      if (isCurrent()) setError(err?.message || 'Failed to load roadmap.');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadRoadmap();
-  }, []);
+    let active = true;
+    setRoadmap(null);
+    setItems([]);
+    setLoading(true);
+    setGenerating(false);
+    setTogglingId(null);
+    setError('');
+    setNotice('');
+    setExpandedItem(null);
+    if (!user?.id) {
+      setLoading(false);
+      return () => { active = false; };
+    }
+    void loadRoadmap(() => active);
+    return () => { active = false; };
+  }, [user?.id]);
 
   const generateRoadmap = async () => {
     setGenerating(true);
