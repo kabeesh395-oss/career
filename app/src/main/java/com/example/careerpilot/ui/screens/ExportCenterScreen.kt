@@ -78,7 +78,7 @@ fun ExportCenterScreen(
 
     // Resume output is built only from user-entered profile, skills and portfolio data.
     val atsPlainText = remember(draftProfile, skills, projects) {
-        buildAtsResumeText(profile, skills, projects)
+        buildAtsResumeText(draftProfile, skills, projects)
     }
 
     // Roadmap Export text
