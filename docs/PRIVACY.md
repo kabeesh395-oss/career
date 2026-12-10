@@ -26,10 +26,11 @@ CareerHub resolves this fundamental privacy violation through an **Edge-First Ar
 
 1. **Client Isolation**: Every table in CareerHub enforces strict `user_id` separation. No user can view or query another user's documents or evaluations.
 2. **Zero Client Secret Exposure**: No API keys or credentials are baked into client distribution builds.
-3. **Atomic Account & Data Deletion (GDPR Right to Erasure)**:
-   - When a user requests account deletion via the Profile page or `DELETE /api/user/delete`, the system executes an atomic transaction.
-   - All associated database records (`resumes`, `resume_analysis`, `roadmaps`, `roadmap_items`, `projects`, `interviews`, `interview_answers`, `user_skills`, `analytics_events`, and `users`) are permanently erased with cascading foreign key guarantees.
-   - Temporary document files on disk are unlinked immediately.
+3. **Account & Data Deletion**:
+   - Account deletion is available through the Profile page and `DELETE /api/user/delete`; the API requires the current password and explicit confirmation in the UI.
+   - The API validates every stored resume path and removes resume files before deleting account records in a SQLite transaction. Missing files are treated as already-cleaned files, making interrupted requests safe to retry.
+   - If a resume file cannot be removed, the API returns `DELETION_FAILED` and preserves the account and database records so cleanup can be retried. Filesystem operations and SQLite transactions cannot form one atomic transaction; a database failure after file removal can leave account records present while the corresponding resume file is already removed.
+   - Associated database records are deleted in the transaction, with foreign-key cascades as configured by the schema.
 4. **Offline Resilience**: The system operates with full deterministic capability even when network connectivity is severed.
 
 ## 3. Browser Authentication Token Storage
