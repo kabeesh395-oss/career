@@ -27,6 +27,18 @@ async function request(pathname: string, options: RequestInit = {}) {
 }
 
 try {
+  const invalidBlankName = await request('/api/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify({ email: `blank_name_${Date.now()}@example.test`, password: 'SecurePassword123', fullName: '   ' })
+  });
+  assert.equal(invalidBlankName.status, 422, 'signup must reject names that become empty after trimming');
+
+  const invalidLongName = await request('/api/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify({ email: `long_name_${Date.now()}@example.test`, password: 'SecurePassword123', fullName: 'A'.repeat(121) })
+  });
+  assert.equal(invalidLongName.status, 422, 'signup must enforce a bounded display name');
+
   const email = `http_auth_${Date.now()}@example.test`;
   const password = 'SecurePassword123';
   const signup = await request('/api/auth/signup', {
