@@ -223,6 +223,36 @@ describe('AuthContext & AuthProvider', () => {
     expect(result.current.profile).toBeNull();
   });
 
+  it('does not persist a stale offline-logout intent after a newer login', async () => {
+    let rejectLogout: ((reason?: any) => void) | undefined;
+    (apiClient.api as any).mockImplementation((endpoint: string) => {
+      if (endpoint === '/auth/me') return Promise.resolve({ user: mockUser, profile: mockProfile });
+      if (endpoint === '/auth/logout') return new Promise((_, reject) => { rejectLogout = reject; });
+      if (endpoint === '/auth/login') return Promise.resolve({ token: 'new-session-token', user: mockUser });
+      return Promise.resolve({});
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+    await waitFor(() => expect(result.current.user).toEqual(mockUser));
+
+    let pendingLogout!: Promise<void>;
+    act(() => { pendingLogout = result.current.logout(); });
+    await waitFor(() => expect(rejectLogout).toBeTypeOf('function'));
+
+    await act(async () => {
+      await result.current.login('candidate@test.com', 'password123');
+    });
+    expect(result.current.user).toEqual(mockUser);
+
+    await act(async () => {
+      rejectLogout?.(new Error('Network unavailable'));
+      await pendingLogout;
+    });
+
+    expect(localStorage.getItem('cp_logout_pending')).toBeNull();
+    expect(result.current.user).toEqual(mockUser);
+  });
+
   it('revokes the server session before clearing local authentication state', async () => {
     localStorage.setItem('cp_token', 'active_token');
     localStorage.setItem('cp_logout_pending', '1');
