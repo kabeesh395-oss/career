@@ -45,6 +45,7 @@ describe('Portfolio project journeys', () => {
     expect(apiClient.api).toHaveBeenCalledWith('/projects', expect.objectContaining({ method: 'POST' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('heading', { name: 'Edit Project' })).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText('Description'), { target: { value: 'A tested and documented REST API.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Project' }));
     await waitFor(() => expect(apiClient.api).toHaveBeenCalledWith('/projects/project-1', expect.objectContaining({ method: 'PUT' })));
@@ -75,10 +76,13 @@ describe('Portfolio project journeys', () => {
 
     const view = render(<ProjectsPage />);
     expect(await screen.findByText('Account A Project')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('heading', { name: 'Edit Project' })).toBeTruthy();
     userId = 'user-b';
     view.rerender(<ProjectsPage />);
 
     expect(await screen.findByText('Account B Project')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Edit Project' })).toBeNull();
     expect(screen.queryByText('Account A Project')).toBeNull();
     expect(api).toHaveBeenCalledTimes(2);
   });
