@@ -180,6 +180,8 @@ describe('main.tsx 5-Section Navigation & Authentication Transitions', () => {
     expect(screen.getByTestId('bottom-nav').getAttribute('data-active')).toBe('home');
     expect(screen.getByTestId('app-header').getAttribute('data-active')).toBe('home');
     expect(screen.getByTestId('dashboard-page')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Skip to main content' }).getAttribute('href')).toBe('#main-content');
+    expect(screen.getByRole('main').getAttribute('id')).toBe('main-content');
   });
 
   it('routes legacy deep links cleanly into the 5 primary sections', () => {
