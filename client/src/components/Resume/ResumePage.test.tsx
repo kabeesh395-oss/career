@@ -2,6 +2,9 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ResumePage from './ResumePage';
 import * as apiClient from '../../api/client';
+import * as AuthContextModule from '../../context/AuthContext';
+
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 
 describe('Resume export journey', () => {
   const resume = {
@@ -14,6 +17,7 @@ describe('Resume export journey', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(AuthContextModule.useAuth).mockReturnValue({ user: { id: 'resume-user-a' }, profile: null } as any);
     vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string) => {
       if (endpoint === '/resume') return { resumes: [resume], latestAnalysis: null };
       if (endpoint === '/resume/builder') return { resumeText: 'Saved Profile Candidate\nSKILLS\nVerified TypeScript' };
@@ -33,6 +37,26 @@ describe('Resume export journey', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('clears uploaded resumes and profile drafts when the authenticated account changes', async () => {
+    let userId = 'resume-user-a';
+    vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId }, profile: null } as any));
+    vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/resume') return {
+        resumes: [{ ...resume, id: `resume-${userId}`, original_filename: userId === 'resume-user-a' ? 'account-a.pdf' : 'account-b.pdf' }],
+        latestAnalysis: null
+      };
+      if (endpoint === '/resume/builder') return { resumeText: userId === 'resume-user-a' ? 'Account A Draft' : 'Account B Draft' };
+      return {};
+    });
+
+    const view = render(<ResumePage />);
+    expect(await screen.findByText('account-a.pdf')).toBeTruthy();
+    userId = 'resume-user-b';
+    view.rerender(<ResumePage />);
+    expect(await screen.findByText('account-b.pdf')).toBeTruthy();
+    expect(screen.queryByText('account-a.pdf')).toBeNull();
   });
 
   it('downloads a DOCX from the authenticated export endpoint', async () => {
