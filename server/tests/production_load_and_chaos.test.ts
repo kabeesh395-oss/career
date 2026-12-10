@@ -1,4 +1,5 @@
 import { initDatabase, getDatabase } from '../src/db/database.js';
+import { parseTrustProxyHops } from '../src/config/environment.js';
 import { aiProviderManager, FallbackDeterministicProvider, GeminiCloudProvider } from '../src/services/aiProvider.service.js';
 import { AIService } from '../src/services/ai.service.js';
 
@@ -6,6 +7,24 @@ async function runProductionLoadAndChaosSuite() {
   console.log('\n======================================================');
   console.log('🧪 RUNNING CAREERHUB PHASE 4 LOAD & CHAOS RESILIENCE SUITE');
   console.log('======================================================\n');
+
+  // Reverse-proxy trust must be explicit in production to prevent spoofed client IPs.
+  if (parseTrustProxyHops('1', 'production') !== 1 || parseTrustProxyHops('0', 'production') !== 0 || parseTrustProxyHops(undefined, 'development') !== 0) {
+    throw new Error('Reverse proxy hop parsing returned an unexpected value.');
+  }
+  for (const invalid of [undefined, '', '-1', '1.5', '6', '999']) {
+    if (invalid === undefined || invalid === '') {
+      if (invalid === undefined) {
+        let threw = false;
+        try { parseTrustProxyHops(invalid, 'production'); } catch { threw = true; }
+        if (!threw) throw new Error('Production must require explicit TRUST_PROXY_HOPS.');
+      }
+      continue;
+    }
+    let threw = false;
+    try { parseTrustProxyHops(invalid, 'production'); } catch { threw = true; }
+    if (!threw) throw new Error(`Invalid TRUST_PROXY_HOPS was accepted: ${invalid}`);
+  }
 
   // 1. Database Init & Health Check
   initDatabase();
