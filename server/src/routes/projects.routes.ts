@@ -11,7 +11,7 @@ router.use(authenticate);
 const optionalHttpUrl = z.union([
   z.literal(''),
   z.string().trim().max(2048).url('Invalid URL').refine(
-    value => /^https?:\\/\\//i.test(value),
+    value => /^https?:\/\//i.test(value),
     'Only HTTP and HTTPS links are allowed'
   )
 ]).optional();
