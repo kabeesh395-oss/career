@@ -61,7 +61,17 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
       target_industry: profile.target_industry || '',
       target_salary: profile.target_salary || '',
     });
-  }, [profile, user?.id]);
+  }, [
+    user?.id,
+    profile?.headline,
+    profile?.bio,
+    profile?.location,
+    profile?.education,
+    profile?.experience_years,
+    profile?.target_role,
+    profile?.target_industry,
+    profile?.target_salary
+  ]);
 
   const switchTab = (tab: ProfileSubTab) => {
     setActiveTab(tab);
