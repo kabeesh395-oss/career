@@ -82,9 +82,7 @@ object GeminiClient {
 
     internal fun isValidConnectivityResponse(raw: String): Boolean {
         val cleaned = raw.trim()
-            .removePrefix("```json")
-            .removePrefix("```")
-            .removeSuffix("```")
+            .replace(Regex("^```(?:json)?\\s*|\\s*```$"), "")
             .trim()
         return runCatching { JSONObject(cleaned).optString("status") == "ok" }.getOrDefault(false)
     }
