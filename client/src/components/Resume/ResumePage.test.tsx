@@ -90,6 +90,31 @@ describe('Resume export journey', () => {
     expect(printWindow.print).toHaveBeenCalled();
   });
 
+  it('does not show a job-match result returned after the account changes', async () => {
+    let userId = 'resume-user-a';
+    vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId }, profile: null } as any));
+    let resolveAnalysis!: (value: any) => void;
+    const analysis = new Promise(resolve => { resolveAnalysis = resolve; });
+    vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/resume') return { resumes: [resume], latestAnalysis: null };
+      if (endpoint === '/resume/builder') return { resumeText: 'Saved Profile Candidate' };
+      if (endpoint === '/resume/analyze-jd') return analysis as any;
+      return {};
+    });
+
+    const view = render(<ResumePage initialTab="job_description" />);
+    fireEvent.change(await screen.findByPlaceholderText(/Paste the job posting requirements/), {
+      target: { value: 'Junior backend developer. TypeScript, SQL, REST APIs, tests and debugging.' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Resume vs Job Description' }));
+    userId = 'resume-user-b';
+    view.rerender(<ResumePage initialTab="job_description" />);
+    resolveAnalysis({ analysis: { overallMatchPercent: 99, jobRoleDetected: 'Stale Account Role' } });
+
+    await waitFor(() => expect(screen.queryByText('99%')).toBeNull());
+    expect(screen.queryByText('Stale Account Role')).toBeNull();
+  });
+
   it('compares an uploaded resume with a real pasted job description and labels the result as heuristic', async () => {
     vi.mocked(apiClient.api).mockImplementation(async (endpoint: string) => {
       if (endpoint === '/resume') return { resumes: [resume], latestAnalysis: null };
