@@ -8,6 +8,7 @@ import { initDatabase, getDatabase, checkDatabaseHealth } from './db/database.js
 import { errorHandler } from './middleware/error.js';
 import { apiLimiter, expensiveAiLimiter, authLimiter } from './middleware/rateLimit.js';
 import { validateAuthConfig } from './middleware/auth.js';
+import { config } from './config/environment.js';
 import { createCorsOriginCallback } from './config/cors.js';
 import { createSecurityHeaders } from './config/security.js';
 import { aiQueueManager } from './services/aiQueue.service.js';
@@ -34,6 +35,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+// Trust only the explicitly configured reverse-proxy hop count. Never use `true`:
+// that would let clients spoof X-Forwarded-For and bypass IP-based rate limits.
+app.set('trust proxy', config.trustProxyHops);
 const rawPort = process.env.PORT;
 const PORT = rawPort && !isNaN(Number(rawPort)) ? Number(rawPort) : 5000;
 
