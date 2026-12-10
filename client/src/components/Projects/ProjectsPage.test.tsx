@@ -79,6 +79,34 @@ describe('Portfolio project journeys', () => {
     expect(screen.queryByRole('link', { name: 'Live Demo →' })).toBeNull();
   });
 
+  it('ignores a project save response returned after the account changes', async () => {
+    let userId = 'user-a';
+    vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId } } as any));
+    let resolveCreate!: (value: any) => void;
+    const create = new Promise(resolve => { resolveCreate = resolve; });
+    vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string, options?: any) => {
+      if (endpoint === '/projects' && (!options || options.method === 'GET')) {
+        return { projects: userId === 'user-a' ? [] : [{ id: 'project-b', title: 'Account B Project', status: 'in_progress', description: 'Owned by B' }] };
+      }
+      if (endpoint === '/projects' && options?.method === 'POST') return create as any;
+      return {};
+    });
+
+    const view = render(<ProjectsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: '+ New Project' }));
+    fireEvent.change(screen.getByPlaceholderText('Project Title (min 2 characters)'), { target: { value: 'Account A Pending Project' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Project' }));
+
+    userId = 'user-b';
+    view.rerender(<ProjectsPage />);
+    expect(await screen.findByText('Account B Project')).toBeTruthy();
+    resolveCreate({ project: { id: 'project-a', title: 'Account A Pending Project', status: 'in_progress' } });
+
+    await waitFor(() => expect(screen.queryByText('Account A Pending Project')).toBeNull());
+    expect(screen.getByText('Account B Project')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'New Project' })).toBeNull();
+  });
+
   it('clears prior account projects and reloads when the authenticated user changes', async () => {
     let userId = 'user-a';
     vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId } } as any));
