@@ -231,3 +231,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-10 readiness evidence test alignment
 - The phase-3 backend suite treated a completed interview session row as validated interview evidence, contradicting the readiness engine's deliberate rule that deterministic practice indicators and unreviewed sessions cannot substantiate interview readiness. Updated the all-nine-pillar fixture assertion: eight seeded evidence pillars must have evidence; interview must remain confidence 0/evidence empty until a qualified review-backed evidence source exists.
 - This preserves the product's honest readiness semantics rather than adding a false score source. Exact-head CI pending.
+
+
+## 2026-12-10 Android unit assertion correction
+- Android CI now compiles the app and reaches unit execution after the learning-resource DAO ownership fix. The remaining failure was a test-only grammar mismatch: production feedback correctly says "do not establish", while the test expected "does not establish". Updated the assertion to match the user-visible disclosure.
+- Resume PDF/DOCX exporter and AI assistant unit suite are now compiling; exact-head unit result pending.

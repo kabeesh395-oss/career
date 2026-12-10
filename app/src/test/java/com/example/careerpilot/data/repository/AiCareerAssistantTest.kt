@@ -63,7 +63,7 @@ class AiCareerAssistantTest {
         )
         assertTrue(result.first in 0..100)
         assertTrue(result.second.contains("Offline practice indicator only"))
-        assertTrue(result.second.contains("does not establish technical correctness, clarity, or job readiness"))
+        assertTrue(result.second.contains("do not establish technical correctness, clarity, or job readiness"))
         assertTrue(result.third.startsWith("Follow-up:"))
         assertFalse(result.third.contains("celebrity"))
         assertFalse(result.third.contains("10-second"))
