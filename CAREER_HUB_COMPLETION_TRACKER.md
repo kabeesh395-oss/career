@@ -448,3 +448,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - LearningPage supports creating/editing/deleting dated sprints, selecting catalog resources, setting a goal and target hours, and viewing resource-based progress. Deletion requires confirmation; account changes clear sprint state and stale requests are ignored.
 - Added backend HTTP and UI journey regressions for validation, persistence, partial/completed progress, CRUD and deletion confirmation.
 - Status: implementation committed; exact-head CI pending.
+
+
+## 2026-12-10 configurable rate-limit enforcement
+- The production environment example exposed `RATE_LIMIT_MAX` and `AI_RATE_LIMIT_MAX`, but the Express limiters ignored them and hardcoded 100/10; authentication limits were also hardcoded.
+- Added bounded positive-integer parsing for all three environment settings, retaining safe defaults for invalid, zero, negative, fractional or excessive values. Added `AUTH_RATE_LIMIT_MAX=20` to the environment example.
+- Added a pure parsing regression and wired it into backend CI. Exact-head CI pending.
