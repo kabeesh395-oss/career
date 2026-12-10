@@ -104,18 +104,18 @@ class SkillSprintsJourneyTest {
         assertEquals("Kotlin Coroutines", sprint.targetSkill)
         composeRule.onNodeWithTag("generate_sprint_gap_42").assertIsNotEnabled()
 
-        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_0").performClick()
+        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_0").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { database.careerDao().getSkillSprint(sprint.id, userId)?.completedMilestones == 1 }
         }
         assertEquals(1, runBlocking { database.careerDao().getSkillSprint(sprint.id, userId)?.completedMilestones })
 
         // A later milestone cannot be skipped; progress must be sequential.
-        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_2").performClick()
+        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_2").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(1, runBlocking { database.careerDao().getSkillSprint(sprint.id, userId)?.completedMilestones })
 
-        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_1").performClick()
+        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_1").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { database.careerDao().getSkillSprint(sprint.id, userId)?.completedMilestones == 2 }
         }
