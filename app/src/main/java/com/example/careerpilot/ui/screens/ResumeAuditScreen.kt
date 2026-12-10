@@ -66,8 +66,8 @@ fun ResumeAuditScreen(
     val uploadedPdf by viewModel.uploadedPdfInfo.collectAsState()
     val uploadState by viewModel.resumeUploadState.collectAsState()
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: ATS Audit, 1: Job Matcher, 2: X-Y-Z Bullet Rewriter, 3: Import Resume
-    val tabTitles = listOf("ATS Audit", "Job Matcher", "X-Y-Z Rewriter", "PDF Upload", "Resume Builder")
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: Resume Fit, 1: Job Matcher, 2: X-Y-Z Bullet Rewriter, 3: Import Resume
+    val tabTitles = listOf("Resume Fit", "Job Matcher", "X-Y-Z Rewriter", "PDF Upload", "Resume Builder")
 
     var importResumeText by remember { mutableStateOf("") }
 
@@ -194,7 +194,7 @@ fun ResumeAuditScreen(
             }
         }
 
-        // ================= TAB 0: ATS AUDIT & SCORING =================
+        // ================= TAB 0: RESUME FIT ESTIMATE =================
         if (selectedTab == 0) {
             // Empty State if no audit exists yet
             if (latestAudit == null) {
@@ -202,7 +202,7 @@ fun ResumeAuditScreen(
                     EmptyStateCard(
                         icon = Icons.Default.Assessment,
                         title = "No Resume Audit Performed",
-                        description = "Upload your resume PDF or paste resume text below to run an instant ATS compatibility analysis against industry benchmarks.",
+                        description = "Upload a resume PDF or paste resume text to estimate keyword and structure alignment using a deterministic rubric. This is not an employer ATS result.",
                         actionLabel = "Go to PDF Upload",
                         onActionClick = { selectedTab = 3 },
                         modifier = Modifier.fillMaxWidth()
@@ -227,7 +227,7 @@ fun ResumeAuditScreen(
                                 score = latestAudit!!.overallScore,
                                 size = 104.dp,
                                 strokeWidth = 8.dp,
-                                label = "ATS SCORE",
+                                label = "FIT ESTIMATE",
                                 primaryColor = if (latestAudit!!.overallScore >= 80) DesignSystem.Colors.Success else DesignSystem.Colors.Primary
                             )
 
@@ -235,7 +235,7 @@ fun ResumeAuditScreen(
                                 StatusBadge(text = "TARGET: ${latestAudit!!.targetRole}", statusType = "primary")
                                 Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
                                 Text(
-                                    text = "ATS Compatibility Score",
+                                    text = "Resume Fit Estimate",
                                     style = DesignSystem.TypographyTokens.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = DesignSystem.Colors.TextPrimary
@@ -384,7 +384,7 @@ fun ResumeAuditScreen(
                         borderColor = DesignSystem.Colors.Purple.copy(alpha = 0.4f)
                     ) {
                         Text(
-                            text = "Actionable ATS Recommendations",
+                            text = "Resume Improvement Suggestions",
                             style = DesignSystem.TypographyTokens.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = DesignSystem.Colors.TextPrimary
@@ -692,7 +692,7 @@ fun ResumeAuditScreen(
                         // Missing Required Keywords
                         if (activeJobMatch!!.missingRequiredKeywords.isNotEmpty()) {
                             Text(
-                                text = "Missing Required Keywords (${activeJobMatch!!.missingRequiredKeywords.size}): Critical ATS Risk",
+                                text = "Missing Required Keywords (${activeJobMatch!!.missingRequiredKeywords.size}): Skill Alignment Gaps",
                                 style = DesignSystem.TypographyTokens.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = DesignSystem.Colors.Error
@@ -733,7 +733,7 @@ fun ResumeAuditScreen(
                         borderColor = DesignSystem.Colors.PrimaryLight.copy(alpha = 0.3f)
                     ) {
                         Text(
-                            text = "ATS Tailoring Strategy for ${activeJobMatch!!.company}",
+                            text = "Job Match Improvement Suggestions for ${activeJobMatch!!.company}",
                             style = DesignSystem.TypographyTokens.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = DesignSystem.Colors.TextPrimary
