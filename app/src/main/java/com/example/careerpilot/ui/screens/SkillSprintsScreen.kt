@@ -3,6 +3,7 @@ package com.example.careerpilot.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -233,7 +235,7 @@ private fun SprintCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(6.dp))
-                        .clickable(enabled = !sprint.isClaimed) { onToggleMilestone(idx) }
+                        .toggleable(value = isDone, enabled = !sprint.isClaimed, role = Role.Checkbox) { onToggleMilestone(idx) }
                         .testTag("sprint_milestone_${sprint.id}_${idx}")
                         .padding(vertical = 4.dp, horizontal = 4.dp)
                 ) {
