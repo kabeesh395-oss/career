@@ -21,7 +21,7 @@ interface CommandItem {
 const COMMAND_PALETTE_ITEMS: CommandItem[] = [
   { id: 'home', title: 'Home', category: 'Primary', description: 'Career overview, readiness metrics, and recommended next action', page: 'home' },
   { id: 'home-analytics', title: 'Home · Telemetry & Audit', category: 'Home', description: 'Audit event stream and empirical progress metrics', page: 'home/analytics' },
-  { id: 'resume', title: 'Resume', category: 'Primary', description: 'Upload resumes, ATS keyword scoring, and JD matching', page: 'resume' },
+  { id: 'resume', title: 'Resume', category: 'Primary', description: 'Upload resumes, deterministic quality review, and job-description comparison', page: 'resume' },
   { id: 'practice', title: 'Practice · Mock Interview', category: 'Primary', description: 'Technical mock interview rounds with rubric scoring', page: 'practice/interview' },
   { id: 'practice-learning', title: 'Practice · Learning Resources', category: 'Practice', description: 'Verified technical references and progress tracking', page: 'practice/learning' },
   { id: 'skills', title: 'Skills · My Skills', category: 'Primary', description: 'Manage recorded proficiency levels and evidence across the technical catalog', page: 'skills/my-skills' },
@@ -152,7 +152,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
     },
     {
       id: 'notif_resume',
-      title: 'Resume & ATS Workspace',
+      title: 'Resume Review Workspace',
       description: 'Upload a PDF, DOCX, or TXT resume or match against a target job description.',
       actionPage: 'resume',
       statusLabel: 'Workspace',
