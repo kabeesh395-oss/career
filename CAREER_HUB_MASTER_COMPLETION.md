@@ -413,3 +413,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Vercel: confirmed official project `career` owns verified `career-chi-three.vercel.app`; preserved all its domains. Duplicate `career0978` and its domains were preserved. Set `previewDeploymentsDisabled=true` on duplicate project only; the account read endpoint does not expose this flag for read-back, so final setting verification remains pending. This setting is preview-only and does not disable production deployments.
 - No merge, no production data deletion, no domain removal, no paid upgrade, and no secret values read or exposed.
 - Next verification: run the full quality gate on this patch; inspect the new client and Android results, then continue the next unverified application journey. Live Gemini connectivity, physical Android file-save/Keystore, and production cross-origin cookie/CSRF remain unverified.
+
+
+## 2026-12-10 follow-up — Quality Gate #395
+
+- Quality Gate #395 (`48495370835`) on commit `e39b7c3ffc837f437fbd9724edf173a5ba2feca1`: backend, secret scanner and repository inspection passed; client build passed; 5 client tests remained failing (4 test fixture/selector expectations and 1 resume-label expectation). Android JVM tests were still running at the last check; Android emulator software TCG startup fix is included in this commit.
+- Corrected remaining test expectations: resume empty-state label is `No resume reviewed`; account-switch resource/roadmap titles use partial-text matching because the UI appends external-link and progress metadata; learning reload correctly makes two API calls per account (resources and sprints), so the account-switch request count is four.
+- Quality Gate #396 (`48495404103`) is queued for the exact latest head; its outcome remains unverified.

@@ -83,7 +83,7 @@ describe('Career roadmap journey', () => {
       items: []
     });
     await waitFor(() => expect(screen.queryByText(/Stale Account A Result/)).toBeNull());
-    expect(screen.getByText('Account B Roadmap')).toBeTruthy();
+    expect(screen.getByText(/Account B Roadmap/)).toBeTruthy();
   });
 
   it('loads persisted milestones, expands guidance, toggles completion and regenerates from gaps', async () => {

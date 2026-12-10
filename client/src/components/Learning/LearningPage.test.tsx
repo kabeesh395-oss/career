@@ -52,7 +52,7 @@ describe('Learning progress journey', () => {
     view.rerender(<LearningPage />);
     expect(await screen.findByText(/Account B Learning/)).toBeTruthy();
     expect(screen.queryByText(/Account A Learning/)).toBeNull();
-    expect(api).toHaveBeenCalledTimes(2);
+    expect(api).toHaveBeenCalledTimes(4);
   });
 
   it('ignores a progress response returned after the account changes', async () => {
@@ -80,7 +80,7 @@ describe('Learning progress journey', () => {
     resolveProgress({ resource: { user_status: 'started', user_progress: 50 } });
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Start Learning' })).toBeTruthy());
-    expect(screen.getByText('Account B Learning')).toBeTruthy();
+    expect(screen.getByText(/Account B Learning/)).toBeTruthy();
     expect(api).toHaveBeenCalledWith('/learning/progress', expect.objectContaining({ method: 'POST' }));
   });
 

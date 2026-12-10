@@ -176,7 +176,7 @@ describe('Career Hub 5-Section & Data Integrity Regressions', () => {
     expect(navigate).toHaveBeenCalledWith('profile');
 
     expect(screen.getAllByText('Not set').length).toBeGreaterThan(0);
-    expect(screen.getByText('No resume analyzed')).toBeDefined();
+    expect(screen.getByText('No resume reviewed')).toBeDefined();
     expect(screen.queryByText(/undefined%/i)).toBeNull();
   });
 
