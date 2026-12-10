@@ -8,6 +8,10 @@ import { AnalyticsService } from '../services/analytics.service.js';
 
 const router = Router();
 
+// Run the same bcrypt work for unknown accounts to reduce email-enumeration timing leaks.
+// The hash is process-local and deliberately has no corresponding account.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 10);
+
 const SignupSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string()
@@ -99,17 +103,9 @@ router.post('/login', async (req, res, next) => {
     const normalizedEmail = email.toLowerCase().trim();
     const user = db.prepare('SELECT * FROM users WHERE email = ?').get(normalizedEmail) as any;
 
-    if (!user) {
-      return res.status(401).json({
-        error: {
-          code: 'INVALID_CREDENTIALS',
-          message: 'Invalid email or password.'
-        }
-      });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password_hash);
-    if (!isMatch) {
+    const passwordHash = user?.password_hash || DUMMY_PASSWORD_HASH;
+    const isMatch = await bcrypt.compare(password, passwordHash);
+    if (!user || !isMatch) {
       return res.status(401).json({
         error: {
           code: 'INVALID_CREDENTIALS',
