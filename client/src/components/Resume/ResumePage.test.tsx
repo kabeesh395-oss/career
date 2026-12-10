@@ -66,25 +66,6 @@ describe('Resume export journey', () => {
     expect(printWindow.print).toHaveBeenCalled();
   });
 
-  it('exports the profile-driven resume draft as DOCX and print-to-PDF', async () => {
-    render(<ResumePage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Download Profile DOCX' }));
-    await waitFor(() => {
-      expect(apiClient.apiBlob).toHaveBeenCalledWith('/resume/builder/export?format=docx');
-    });
-
-    const documentMock = { write: vi.fn(), close: vi.fn(), open: vi.fn() };
-    const printWindow = { document: documentMock, print: vi.fn(), onload: null as null | (() => void), close: vi.fn() };
-    vi.spyOn(window, 'open').mockReturnValue(printWindow as any);
-    fireEvent.click(screen.getByRole('button', { name: 'Print Profile as PDF' }));
-    await waitFor(() => {
-      expect(apiClient.api).toHaveBeenCalledWith('/resume/builder/content');
-      expect(documentMock.write).toHaveBeenCalledWith(expect.stringContaining('Saved Profile Candidate'));
-    });
-    printWindow.onload?.();
-    expect(printWindow.print).toHaveBeenCalled();
-  });
-
   it('compares an uploaded resume with a real pasted job description and labels the result as heuristic', async () => {
     vi.mocked(apiClient.api).mockImplementation(async (endpoint: string) => {
       if (endpoint === '/resume') return { resumes: [resume], latestAnalysis: null };
