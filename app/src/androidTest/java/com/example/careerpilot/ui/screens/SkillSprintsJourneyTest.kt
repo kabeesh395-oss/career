@@ -70,7 +70,10 @@ class SkillSprintsJourneyTest {
 
     @After
     fun tearDown() {
-        if (::database.isInitialized) database.close()
+        if (::database.isInitialized) {
+            composeRule.setContent { }
+            database.close()
+        }
     }
 
     @Test
