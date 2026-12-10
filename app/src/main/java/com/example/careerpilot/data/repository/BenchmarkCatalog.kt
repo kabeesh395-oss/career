@@ -185,44 +185,8 @@ object BenchmarkCatalog {
 
     val INITIAL_PEER_MATCHES = emptyList<com.example.careerpilot.data.model.PeerMatch>()
 
-    val INITIAL_SKILL_SPRINTS = listOf(
-        com.example.careerpilot.data.model.SkillSprint(
-            id = "sprint_1",
-            sprintTitle = "Distributed Systems & In-Memory Sharding Sprint",
-            targetSkill = "System Design & Concurrency",
-            description = "Build a multi-node distributed key-value store with consistent hashing, heartbeat health checks, and replicate data across partitions.",
-            durationDays = 7,
-            currentDay = 1,
-            milestoneTasks = listOf(
-                "Implement Murmur3 Consistent Hash Ring with virtual nodes",
-                "Build gRPC inter-node sync service with proto definitions",
-                "Add Raft consensus leader election simulation",
-                "Publish your repository and document your own load-test results"
-            ),
-            completedMilestones = 0,
-            badgeName = "Distributed Systems Practice Badge",
-            rewardXp = 500,
-            isClaimed = false
-        ),
-        com.example.careerpilot.data.model.SkillSprint(
-            id = "sprint_2",
-            sprintTitle = "7-Day High-Performance Jetpack Compose Sprint",
-            targetSkill = "Android & Compose Canvas",
-            description = "Master custom layout modifiers, subcomposition, 120 FPS canvas charts, and zero-recomposition state hoisting.",
-            durationDays = 7,
-            currentDay = 1,
-            milestoneTasks = listOf(
-                "Create smooth bezier cubic curve animated sparkline charts",
-                "Audit app layout passes with Android Studio Layout Inspector",
-                "Implement custom drag-to-dismiss bottom sheet with spring physics",
-                "Push complete open-source Compose component library to GitHub"
-            ),
-            completedMilestones = 0,
-            badgeName = "Jetpack Compose Practice Badge",
-            rewardXp = 450,
-            isClaimed = false
-        )
-    )
+    // Do not seed generic, non-personalized sprints. Users create these from saved role-specific skill gaps.
+    val INITIAL_SKILL_SPRINTS = emptyList<com.example.careerpilot.data.model.SkillSprint>()
 
     val INITIAL_OPPORTUNITIES = listOf(
         // === CERTIFICATIONS ===
