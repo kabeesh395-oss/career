@@ -62,6 +62,23 @@ describe('Portfolio project journeys', () => {
     expect(apiClient.api).toHaveBeenCalledWith('/projects/project-1', expect.objectContaining({ method: 'DELETE' }));
   });
 
+  it('does not render unsafe legacy project links', async () => {
+    vi.spyOn(apiClient, 'api').mockResolvedValueOnce({
+      projects: [{
+        id: 'legacy-project',
+        title: 'Legacy Project',
+        status: 'completed',
+        repository_url: 'javascript:alert(1)',
+        live_url: 'data:text/html,<script>alert(1)</script>'
+      }]
+    } as any);
+
+    render(<ProjectsPage />);
+    expect(await screen.findByText('Legacy Project')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Repository →' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Live Demo →' })).toBeNull();
+  });
+
   it('clears prior account projects and reloads when the authenticated user changes', async () => {
     let userId = 'user-a';
     vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId } } as any));
