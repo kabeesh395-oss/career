@@ -148,6 +148,7 @@ jobs:
           npm run test:auth-http
           npm run test:error-security
           npm run test:cors
+          npm run test:rate-limit
 
       - name: Verify Resume Upload Type Validation
         run: npm run test:upload-validation
