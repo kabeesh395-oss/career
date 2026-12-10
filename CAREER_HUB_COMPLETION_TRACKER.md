@@ -432,3 +432,11 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-10 production dependency security gate
 - The workflow previously reported npm advisories but allowed the quality gate to continue regardless of high/critical runtime dependency vulnerabilities. Added explicit `npm audit --omit=dev --audit-level=high` enforcement for both server and client after compatible lockfile remediation.
 - Development-only advisories remain reported separately; production dependency high/critical findings now fail CI instead of being informational only. Exact-head CI required.
+
+
+## 2026-12-10 Android skill sprint UI journey
+- Extracted `SkillSprintsContent` so the Compose UI can be exercised with saved role-gap inputs and real repository callbacks.
+- Added an Android instrumentation journey using an in-memory Room database: create a sprint from a saved active-role gap, verify the owner/source gap, confirm duplicate creation is disabled, persist sequential milestone progress, and reject skipping a later milestone.
+- Added Compose UI test dependencies and an API 35 emulator CI step for `connectedDebugAndroidTest`; instrumentation reports are uploaded separately from JVM unit tests.
+- UI journey and emulator CI are newly added and remain unverified until the exact-head Android instrumentation job passes.
+- Implementation commits: `596f64e14624185470792c0501549ee62728d8e3`, `cc5f5e46ffefbe75449c3a6445d66133b760676e`, `8051daaf6dd1dfa6010c877b5ddf2f5ecc3469f7`, `475eedd82573c7a2cb635b09fe377e84e4d9dce9`, `4419e2e48be46e410a7c31ab01a799b4974a8d39`, `32e4f89c8cc5450f951e0a54ea9a504ff8b95f8a`.
