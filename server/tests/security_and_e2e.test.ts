@@ -225,6 +225,20 @@ async function runSecurityAndE2ETests() {
 
   console.log(`✅ PROJECT-ONLY DASHBOARD DATA VERIFIED: ${projectOnlyAnalytics.projects.total} saved project is reflected.`);
 
+  const emptyProfileUserId = `usr_empty_profile_${Date.now()}`;
+  const emptyProfileEmail = `empty_profile_${Date.now()}@careerpilot.io`;
+  db.prepare('INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, ?)')
+    .run(emptyProfileUserId, emptyProfileEmail, hash, 'Empty Profile User', 'user');
+  db.prepare('INSERT INTO profiles (id, user_id, headline, bio, experience_years, target_role, onboarding_completed) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(`prf_${emptyProfileUserId}`, emptyProfileUserId, '', '', 0, null, 0);
+  const emptyProfileReadiness = ReadinessService.calculateAndPersist(emptyProfileUserId);
+  if (emptyProfileReadiness.pillars.profile.confidence !== 0 ||
+      emptyProfileReadiness.pillars.profile.evidence.length !== 0 ||
+      emptyProfileReadiness.overallConfidence !== 0) {
+    throw new Error('❌ READINESS CALIBRATION FAILED: An empty default profile must not count as career evidence.');
+  }
+  console.log('✅ EMPTY PROFILE CALIBRATION VERIFIED: Default profile rows contribute no readiness evidence.');
+
   const readinessSnapshot = ReadinessService.calculateAndPersist(userAId);
   if (readinessSnapshot.pillars.interview.score !== 0 ||
       readinessSnapshot.pillars.interview.confidence !== 0 ||

@@ -210,7 +210,21 @@ export class ReadinessService {
       // Current mock-interview values are deterministic keyword/length practice indicators, not validated interview evidence.
       interview: emptyPillar('Complete interview practice and obtain qualified human review; the application practice indicator is not evidence of interview readiness.'),
       profile: profile
-        ? { score: clamp((profile.target_role ? 40 : 0) + (profile.onboarding_completed ? 30 : 0) + (profile.education ? 10 : 0) + (profile.experience_years ? 10 : 0) + (profile.headline ? 10 : 0)), confidence: 0.8, evidence: [`profile:${profile.id}`], gaps: profile.onboarding_completed ? [] : ['Onboarding profile is incomplete.'], nextActions: profile.onboarding_completed ? ['Keep your target role and experience current.'] : ['Complete the career profile.'] }
+        ? (() => {
+            const evidence: string[] = [];
+            if (typeof profile.target_role === 'string' && profile.target_role.trim()) evidence.push(`profile:${profile.id}:target_role`);
+            if (profile.onboarding_completed) evidence.push(`profile:${profile.id}:onboarding`);
+            if (typeof profile.education === 'string' && profile.education.trim()) evidence.push(`profile:${profile.id}:education`);
+            if (Number(profile.experience_years) > 0) evidence.push(`profile:${profile.id}:experience`);
+            if (typeof profile.headline === 'string' && profile.headline.trim()) evidence.push(`profile:${profile.id}:headline`);
+            return {
+              score: clamp((profile.target_role ? 40 : 0) + (profile.onboarding_completed ? 30 : 0) + (profile.education ? 10 : 0) + (profile.experience_years ? 10 : 0) + (profile.headline ? 10 : 0)),
+              confidence: Math.min(0.8, (evidence.length / 5) * 0.8),
+              evidence,
+              gaps: profile.onboarding_completed ? [] : ['Onboarding profile is incomplete.'],
+              nextActions: profile.onboarding_completed ? ['Keep your target role and experience current.'] : ['Complete the career profile.']
+            };
+          })()
         : emptyPillar('Complete your career profile.'),
       job_alignment: this.evidencePillar(db, userId, 'job_alignment', 'Analyze a target job description.'),
       learning_consistency: learning.length > 0

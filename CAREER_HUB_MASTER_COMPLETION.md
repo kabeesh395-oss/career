@@ -8,8 +8,8 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## Mission state
 
-- PR #11 is open and unmerged at `146e9fb5929fbf4de1e922742150e2c16db4273b`; PR #12 remains open and unmerged. `main` has not been modified.
-- Exact-head Quality Gate #397 (`48495725425`) is pending with no jobs reported at the latest inspection; no complete green gate is claimed. Previous run #395 (`48495370835`) on older commit `e39b7c3` had backend, secret scan and repository inspection pass, client build pass but client tests fail, and Android Compose journey remain in progress. Earlier exact-head runs verified backend + Android on commit `1212bcc7937967d07475b57bac2cf9e21632c526`, while client tests were still running. Failures found after that were fixed and rerun: analytics test fixture (50% from 1/2 tasks), interview evidence fixture (unreviewed sessions must remain unscored), Helmet frameguard assertion, and Android Gemini JSON import.
+- PR #11 is open and unmerged at `4ea4114f34e4bb8e0ac95cdc406fa24995fced9f`; PR #12 remains open and unmerged. `main` has not been modified.
+- Exact-head Quality Gate #399 (`48498008149`) is pending behind older run #395; no complete green gate is claimed. Previous run #395 (`48495370835`) on older commit `e39b7c3` had backend, secret scan and repository inspection pass, client build pass but client tests fail, and Android Compose journey remain in progress. Earlier exact-head runs verified backend + Android on commit `1212bcc7937967d07475b57bac2cf9e21632c526`, while client tests were still running. Failures found after that were fixed and rerun: analytics test fixture (50% from 1/2 tasks), interview evidence fixture (unreviewed sessions must remain unscored), Helmet frameguard assertion, and Android Gemini JSON import.
 - Vercel preview checks have returned build-rate-limit responses on prior runs. No production deployment or preview runtime verification is claimed; no paid plan change is authorized.
 - Android Gemini now has a user-triggered live connectivity probe and no longer exposes the decrypted saved key to UI state; a successful real provider response is not yet claimed. Physical Android file-save and Keystore instrumentation runs remain unverified.
 
@@ -82,6 +82,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 6. Verify cross-origin HTTPS cookie/CORS behavior on an actual deployment when Vercel build quota permits.
 7. Verify production deployment only when deployment access and build quota are available.
 8. Obtain explicit merge approval for PR #11 and PR #12. Neither is merged.
+
+## 2026-12-10 readiness evidence correction
+
+- Readiness profile confidence previously defaulted to 0.8 for any profile row, including an empty account-created profile. It now derives confidence and evidence references from actual profile fields and onboarding state; empty default profiles contribute zero confidence. Added an end-to-end regression for an empty profile. Exact-head backend CI is pending.
 
 ## 2026-12-10 Android APK CI gate
 
