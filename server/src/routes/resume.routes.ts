@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { z } from 'zod';
 import fs from 'fs';
 import crypto from 'crypto';
 import { getDatabase } from '../db/database.js';
@@ -327,22 +328,30 @@ router.post('/upload', uploadResume.single('resume'), async (req: AuthenticatedR
 router.post('/analyze-jd', async (req: AuthenticatedRequest, res: Response, next) => {
   try {
     const userId = req.user!.id;
-    const { jobDescription, resumeId } = req.body;
-
-    if (!jobDescription || typeof jobDescription !== 'string' || !jobDescription.trim()) {
-      return res.status(400).json({
-        error: { code: 'INVALID_INPUT', message: 'Please provide a valid Job Description text to analyze.' }
+    const input = z.object({
+      jobDescription: z.string().trim().min(1).max(30000),
+      resumeId: z.string().trim().min(1).max(100).optional()
+    }).safeParse(req.body);
+    if (!input.success) {
+      return res.status(422).json({
+        error: { code: 'INVALID_INPUT', message: 'Provide a job description between 1 and 30,000 characters and a valid optional resume ID.' }
       });
     }
-
+    const { jobDescription, resumeId } = input.data;
     const db = getDatabase();
 
-    // Find resume text
+    // A caller-supplied resume ID must resolve to this authenticated account.
     let resumeText = '';
     let usedResumeId = resumeId || null;
     if (resumeId) {
-      const resume = db.prepare('SELECT extracted_text FROM resumes WHERE id = ? AND user_id = ?').get(resumeId, userId) as any;
-      if (resume) resumeText = resume.extracted_text || '';
+      const resume = db.prepare('SELECT extracted_text FROM resumes WHERE id = ? AND user_id = ?').get(resumeId, userId) as { extracted_text: string | null } | undefined;
+      if (!resume) {
+        return res.status(404).json({ error: { code: 'RESUME_NOT_FOUND', message: 'Resume not found.' } });
+      }
+      if (!resume.extracted_text?.trim()) {
+        return res.status(422).json({ error: { code: 'RESUME_TEXT_UNAVAILABLE', message: 'The selected resume has no extracted text to compare.' } });
+      }
+      resumeText = resume.extracted_text;
     } else {
       const latestResume = db.prepare('SELECT id, extracted_text FROM resumes WHERE user_id = ? ORDER BY created_at DESC LIMIT 1').get(userId) as any;
       if (latestResume) {
