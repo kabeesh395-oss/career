@@ -220,6 +220,7 @@ describe('AuthContext & AuthProvider', () => {
     await waitFor(() => {
       expect(result.current.user).toEqual(nextUser);
       expect(result.current.profile).toBeNull();
+      expect(result.current.loading).toBe(true);
       expect(resolveNextProfile).toBeTypeOf('function');
     });
 
