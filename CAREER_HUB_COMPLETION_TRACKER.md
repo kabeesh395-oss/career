@@ -302,3 +302,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Implementation committed as `242d59ef894123d2d5de4001785435f5a26b95a9` and test as `c411285132ad0ba34c975b3778200edf79a50321`. Exact-head CI has not yet been observed; do not mark verified until the latest branch head passes.
 
 - Gemini connectivity response parsing now tolerates a JSON code fence but accepts only the exact `{status: ok}` probe response; malformed or unexpected payloads remain unreachable. Added pure contract tests for valid, fenced, unexpected and malformed responses.
+
+
+## 2026-12-10 portfolio project journey hardening
+- ProjectsPage now reloads user-owned project records when the authenticated user ID changes, clears prior account state before fetching, and ignores stale responses after cleanup.
+- Project deletion now requires a second explicit confirmation in the project card; cancel leaves the record untouched.
+- Added component regressions for create/edit/delete confirmation and account-switch isolation.
+- Exact-head CI pending.

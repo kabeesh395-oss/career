@@ -1,0 +1,85 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import ProjectsPage from './ProjectsPage';
+import * as apiClient from '../../api/client';
+import * as AuthContextModule from '../../context/AuthContext';
+
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+
+describe('Portfolio project journeys', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  beforeEach(() => {
+    vi.mocked(AuthContextModule.useAuth).mockReturnValue({ user: { id: 'user-a' } } as any);
+  });
+
+  it('creates, edits and confirms deletion of a saved project', async () => {
+    let projects: any[] = [];
+    vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string, options?: any) => {
+      if (endpoint === '/projects' && (!options || options.method === 'GET')) return { projects };
+      if (endpoint === '/projects' && options?.method === 'POST') {
+        const project = { id: 'project-1', ...JSON.parse(options.body) };
+        projects = [project];
+        return { project };
+      }
+      if (endpoint === '/projects/project-1' && options?.method === 'PUT') {
+        const project = { id: 'project-1', ...JSON.parse(options.body) };
+        projects = [project];
+        return { project };
+      }
+      if (endpoint === '/projects/project-1' && options?.method === 'DELETE') {
+        projects = [];
+        return { success: true };
+      }
+      return {};
+    });
+
+    render(<ProjectsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: '+ New Project' }));
+    fireEvent.change(screen.getByPlaceholderText('Project Title (min 2 characters)'), { target: { value: 'Career API' } });
+    fireEvent.change(screen.getByPlaceholderText('Description'), { target: { value: 'A tested REST API.' } });
+    fireEvent.change(screen.getByPlaceholderText('Technologies (e.g. React, Node.js, PostgreSQL)'), { target: { value: 'TypeScript, SQLite' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Project' }));
+
+    expect(await screen.findByText('Career API')).toBeTruthy();
+    expect(apiClient.api).toHaveBeenCalledWith('/projects', expect.objectContaining({ method: 'POST' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByPlaceholderText('Description'), { target: { value: 'A tested and documented REST API.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Project' }));
+    await waitFor(() => expect(apiClient.api).toHaveBeenCalledWith('/projects/project-1', expect.objectContaining({ method: 'PUT' })));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('group', { name: 'Confirm deletion of Career API' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText('Career API')).toBeTruthy();
+    expect(apiClient.api).not.toHaveBeenCalledWith('/projects/project-1', expect.objectContaining({ method: 'DELETE' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+    await waitFor(() => expect(screen.getByText(/No portfolio projects yet/)).toBeTruthy());
+    expect(apiClient.api).toHaveBeenCalledWith('/projects/project-1', expect.objectContaining({ method: 'DELETE' }));
+  });
+
+  it('clears prior account projects and reloads when the authenticated user changes', async () => {
+    let userId = 'user-a';
+    vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId } } as any));
+    const api = vi.spyOn(apiClient, 'api').mockImplementation(async () => ({
+      projects: [{
+        id: `project-${userId}`,
+        title: userId === 'user-a' ? 'Account A Project' : 'Account B Project',
+        status: 'in_progress',
+        description: 'Account-scoped project'
+      }]
+    }));
+
+    const view = render(<ProjectsPage />);
+    expect(await screen.findByText('Account A Project')).toBeTruthy();
+    userId = 'user-b';
+    view.rerender(<ProjectsPage />);
+
+    expect(await screen.findByText('Account B Project')).toBeTruthy();
+    expect(screen.queryByText('Account A Project')).toBeNull();
+    expect(api).toHaveBeenCalledTimes(2);
+  });
+});

@@ -349,3 +349,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Commit `76c625f476f5ab7689b6a84acf24e2b504b83d57` Quality Gate #230 failed backend verification due to an escaped template literal in the newly added resume target-role HTTP test.
 - Corrected the URL expression in `server/tests/auth_http_flow.test.ts`; this correction and the updated tracker are committed together.
 - Do not mark resume target-role provenance verified until the new commit's backend and full quality gate pass.
+
+
+## 2026-12-10 portfolio project journey hardening
+- Updated `client/src/components/Projects/ProjectsPage.tsx` to clear/reload project state on authenticated user changes and ignore stale responses.
+- Added an inline delete confirmation step; no destructive API request is sent until the user confirms.
+- Added UI tests for create/edit, cancel-delete, confirmed delete and account-switch isolation.
+- Exact-head CI pending.
