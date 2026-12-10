@@ -192,9 +192,23 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
       >
         {/* Left: Brand Logo */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={() => onNavigate('home')}>
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            aria-label="Go to Home"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              cursor: 'pointer',
+              padding: 0,
+              border: 0,
+              background: 'transparent',
+              color: 'inherit',
+              font: 'inherit'
+            }}
+          >
             <CareerHubLogo size={34} showSubtitle={false} />
-          </div>
+          </button>
         </div>
 
         {/* Right: Search, Sync, Notifications & Profile */}
