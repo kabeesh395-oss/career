@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { api, apiBlob } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 
 type ProcessingStep = 'idle' | 'uploading' | 'success' | 'error';
 
@@ -8,6 +9,7 @@ interface ResumePageProps {
 }
 
 export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'resume' | 'job_description'>(initialTab);
   const [resumes, setResumes] = useState<any[]>([]);
   const [latestAnalysis, setLatestAnalysis] = useState<any>(null);
@@ -41,20 +43,23 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  const loadResumes = async () => {
+  const loadResumes = async (isCurrent: () => boolean = () => true) => {
     setLoading(true);
     setLoadError('');
     try {
       const data = await api('/resume');
+      if (!isCurrent()) return;
       const list = data.resumes || [];
       setResumes(list);
       setLatestAnalysis(data.latestAnalysis || null);
       try {
         const builder = await api('/resume/builder');
+        if (!isCurrent()) return;
         setBuilderText(builder.resumeText || '');
         setWorkExperiences(builder.workExperiences || []);
         setBuilderError('');
       } catch (builderLoadError: any) {
+        if (!isCurrent()) return;
         setBuilderError(builderLoadError?.message || 'Could not load the profile-based resume draft.');
       }
       if (list[0]?.id) {
@@ -63,15 +68,43 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
         setSelectedResumeId('');
       }
     } catch (err: any) {
-      setLoadError(err?.message || 'Failed to load uploaded resumes.');
+      if (isCurrent()) setLoadError(err?.message || 'Failed to load uploaded resumes.');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadResumes();
-  }, []);
+    let active = true;
+    setLoading(true);
+    setResumes([]);
+    setLatestAnalysis(null);
+    setBuilderText('');
+    setBuilderError('');
+    setWorkExperiences([]);
+    setEditingWorkExperienceId('');
+    setWorkExperienceError('');
+    setWorkExperienceSaving(false);
+    setWorkExperienceForm({
+      companyName: '', jobTitle: '', employmentType: 'full_time', location: '',
+      startDate: '', endDate: '', isCurrent: false, description: ''
+    });
+    setLoadError('');
+    setError('');
+    setProcessingStep('idle');
+    setLastUploadedFile(null);
+    setSelectedResumeId('');
+    setJdText('');
+    setJdAnalyzing(false);
+    setJdAnalysisResult(null);
+    setJdError('');
+    if (!user?.id) {
+      setLoading(false);
+      return () => { active = false; };
+    }
+    void loadResumes(() => active);
+    return () => { active = false; };
+  }, [user?.id]);
 
   const handleFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
