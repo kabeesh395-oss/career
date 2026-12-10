@@ -164,7 +164,7 @@ object JobMatcherEngine {
         val prefRatio = matchedPreferred.size.toFloat() / totalPref
 
         // 4. Experience delta
-        val userExp = userProfile?.experienceYears ?: 1.0f
+        val userExp = userProfile?.experienceYears ?: 0.0f
         val expRatio = (userExp / jobPosting.minYearsExperience.coerceAtLeast(1.0f)).coerceAtMost(1.2f)
 
         // 5. Verified skills boost
@@ -172,11 +172,11 @@ object JobMatcherEngine {
         val verifiedBonus = (verifiedCount * 2).coerceAtMost(10)
 
         // 6. Resume presence boost
-        val resumeScore = latestResume?.overallScore ?: 60
+        val resumeScore = latestResume?.overallScore ?: 0
 
         // Composite match score: 45% Required Keywords, 20% Preferred, 15% Experience, 10% Verified Bonus, 10% resume text quality
         val rawScore = (reqRatio * 45f) + (prefRatio * 20f) + (expRatio * 15f) + verifiedBonus + ((resumeScore / 100f) * 10f)
-        val finalScore = rawScore.toInt().coerceIn(15, 98)
+        val finalScore = rawScore.toInt().coerceIn(0, 100)
 
         // Key Gaps
         val keyGaps = mutableListOf<String>()
@@ -205,10 +205,10 @@ object JobMatcherEngine {
         atsRecommendations.add("Ensure bullet points follow the Google X-Y-Z formula: 'Accomplished [X] as measured by [Y] by doing [Z]'")
 
         val fitSummary = when {
-            finalScore >= 85 -> "Outstanding Match! Your technical stack and project history strongly align with ${jobPosting.company}'s requirements."
+            finalScore >= 85 -> "Strong recorded evidence alignment. Your saved skills, projects and resume text contain many of this role's listed terms; this is not a hiring prediction."
             finalScore >= 70 -> "Strong keyword alignment. You satisfy many listed requirements; addressing ${missingRequired.size} missing terms may improve how clearly your resume reflects this role."
             finalScore >= 50 -> "Moderate keyword alignment. Review the missing requirements and add truthful evidence where you have it; this score does not predict screening outcomes."
-            else -> "High Keyword Gap. Tailor your resume experience and portfolio projects specifically to ${jobPosting.title} requirements before applying."
+            else -> "Limited keyword overlap. Review the listed requirements and add truthful evidence where you have it; this indicator does not predict hiring or screening outcomes."
         }
 
         return JobMatchResult(
