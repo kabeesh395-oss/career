@@ -152,7 +152,7 @@ export default function IntegrationsPage() {
         </div>
 
         <p style={{ color: 'hsl(var(--text-secondary))', fontSize: 12.5, marginBottom: 14, lineHeight: 1.5 }}>
-          Retrieves publicly accessible repositories, stars, and language counts from GitHub without claiming OAuth account ownership.
+          Retrieves public GitHub profile metadata and analyzes up to the 100 most recently updated repositories. Star and fork totals cover only the analyzed repositories, not every public repository.
         </p>
 
         {!github?.isConnected ? (
@@ -185,9 +185,9 @@ export default function IntegrationsPage() {
                 marginBottom: 16,
               }}
             >
-              <MiniStat label="Public Repos" value={github.data.publicRepoCount ?? 0} />
-              <MiniStat label="Total Stars" value={github.data.totalStars ?? 0} />
-              <MiniStat label="Total Forks" value={github.data.totalForks ?? 0} />
+              <MiniStat label="Public Repos (all)" value={github.data.publicRepoCount ?? 0} />
+              <MiniStat label={`Stars (latest ${github.data.repositoriesAnalyzed ?? 0})`} value={github.data.totalStars ?? 0} />
+              <MiniStat label={`Forks (latest ${github.data.repositoriesAnalyzed ?? 0})`} value={github.data.totalForks ?? 0} />
             </div>
 
             {github.data.topLanguages?.length > 0 && (
