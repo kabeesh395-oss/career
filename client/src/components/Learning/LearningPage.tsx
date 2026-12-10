@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 
 export default function LearningPage() {
   const { user } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
   const [resources, setResources] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -38,6 +40,9 @@ export default function LearningPage() {
   }, [user?.id]);
 
   const updateProgress = async (resourceId: string, status: string) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setUpdatingId(resourceId);
     setError('');
     try {
@@ -45,17 +50,19 @@ export default function LearningPage() {
         method: 'POST',
         body: JSON.stringify({ resourceId, status }),
       });
-      setResources(prev =>
-        prev.map(r =>
-          r.id === resourceId
-            ? { ...r, user_status: data.resource.user_status, user_progress: data.resource.user_progress }
-            : r
-        )
-      );
+      if (isCurrentUser()) {
+        setResources(prev =>
+          prev.map(r =>
+            r.id === resourceId
+              ? { ...r, user_status: data.resource.user_status, user_progress: data.resource.user_progress }
+              : r
+          )
+        );
+      }
     } catch (err: any) {
-      setError(err?.message || 'Failed to update learning progress.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to update learning progress.');
     } finally {
-      setUpdatingId(null);
+      if (isCurrentUser()) setUpdatingId(null);
     }
   };
 
