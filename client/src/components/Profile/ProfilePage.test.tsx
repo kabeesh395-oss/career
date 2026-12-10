@@ -29,6 +29,24 @@ describe('Profile editing journey', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('requires the current password and DELETE phrase before account erasure', async () => {
+    const api = vi.spyOn(apiClient, 'api').mockResolvedValue({ success: true });
+    render(<ProfilePage />);
+    fireEvent.click(screen.getByRole('button', { name: /Delete Account/ }));
+
+    const confirm = screen.getByRole('button', { name: 'Permanently Delete Everything' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByPlaceholderText('Current account password'), { target: { value: 'SecurePassword123' } });
+    fireEvent.change(screen.getByPlaceholderText('Type DELETE'), { target: { value: 'DELETE' } });
+    expect(confirm.disabled).toBe(false);
+
+    fireEvent.click(confirm);
+    await waitFor(() => expect(api).toHaveBeenCalledWith('/user/delete', {
+      method: 'DELETE',
+      body: JSON.stringify({ password: 'SecurePassword123' })
+    }));
+  });
+
   it('applies a role preset without erasing user data and persists the full profile', async () => {
     render(<ProfilePage />);
     fireEvent.click(screen.getByRole('button', { name: /AI \/ Machine Learning Engineer/ }));
