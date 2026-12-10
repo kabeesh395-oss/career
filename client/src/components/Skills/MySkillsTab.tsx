@@ -162,7 +162,7 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
           }}
         >
           <span>{error}</span>
-          <button type="button" className="btn-secondary" style={{ fontSize: 12, padding: '4px 10px' }} onClick={loadSkills}>
+          <button type="button" className="btn-secondary" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => { void loadSkills(); }}>
             Retry
           </button>
         </div>
