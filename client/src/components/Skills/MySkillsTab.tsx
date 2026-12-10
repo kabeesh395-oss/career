@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 
@@ -29,6 +29,8 @@ const PROFICIENCY_LABELS: Record<number, string> = {
 
 export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string) => void }) {
   const { user, refreshProfile } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
   const [catalog, setCatalog] = useState<CatalogSkill[]>([]);
   const [userSkills, setUserSkills] = useState<UserSkill[]>([]);
   const [loading, setLoading] = useState(true);
@@ -95,6 +97,9 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
   }, [catalog, search, selectedCategory]);
 
   const upsertSkill = async (skillId: string, level: number) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setSavingId(skillId);
     setError('');
     try {
@@ -102,26 +107,33 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
         method: 'POST',
         body: JSON.stringify({ skillId, proficiencyLevel: level }),
       });
-      setUserSkills(data.skills || []);
-      await refreshProfile();
+      if (isCurrentUser()) {
+        setUserSkills(data.skills || []);
+        await refreshProfile();
+      }
     } catch (err: any) {
-      setError(err?.message || 'Failed to save skill proficiency.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to save skill proficiency.');
     } finally {
-      setSavingId(null);
+      if (isCurrentUser()) setSavingId(null);
     }
   };
 
   const removeSkill = async (skillId: string) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setSavingId(skillId);
     setError('');
     try {
       const data = await api(`/profile/skills/${skillId}`, { method: 'DELETE' });
-      setUserSkills(data.skills || []);
-      await refreshProfile();
+      if (isCurrentUser()) {
+        setUserSkills(data.skills || []);
+        await refreshProfile();
+      }
     } catch (err: any) {
-      setError(err?.message || 'Failed to remove skill.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to remove skill.');
     } finally {
-      setSavingId(null);
+      if (isCurrentUser()) setSavingId(null);
     }
   };
 
