@@ -381,3 +381,14 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## 2026-12-10 privacy documentation accuracy
 - Rewrote `docs/PRIVACY.md` to remove unsupported zero-cloud and GDPR-compliance guarantees. It now documents actual web/server SQLite and resume-file processing, Android Room with optional Firebase/Firestore sync, Gemini cloud text flows, browser cookie+CSRF and native bearer sessions, deletion's filesystem/SQLite atomicity limitation, heuristic evidence boundaries, and deployment-dependent controls. Exact-head CI pending.
+
+
+## 2026-12-10 continued execution checkpoint
+- Existing PR: #11. At checkpoint, branch head was `cc5f5e46ffefbe75449c3a6445d66133b760676e`; re-read the live PR head before further writes because the maintenance branch is receiving concurrent commits.
+- Exact requested commit `98d42491804e58b88ca23569d3a198b1f62635ea` Quality Gate run `48487878358`: secret scan, repository inspection, backend verification and Android unit tests passed; client build passed; client test step remained in progress. Do not call this run a pass until it completes.
+- Latest-head Quality Gate run was pending. Vercel status checks were failing with the provider's build-rate-limit response, not a reported source compilation error. Do not merge while required checks are not green.
+- Added cross-account stale-response/state cleanup for Resume, Learning, Roadmap, Interview, Assessments, Skills, Profile, Analytics, Projects and Career views, with focused regressions. Authentication login/signup now clear the previous profile and hold the authenticated shell in loading state until the new profile is restored; session epoch guards remain in place.
+- Added bounded trimmed signup-name validation and HTTP regression coverage; portfolio URL schemes and field lengths are validated server-side; project UI rejects unsafe legacy URLs and confirms deletion.
+- Android Export Center now builds resume text from `draftProfile`, so edits shown in the builder are reflected in the copied/exported draft. The earlier Android unit suite passed; this latest correction still needs exact-head CI/device verification.
+- Profile form hydration now depends on profile field values and user ID rather than profile object identity, avoiding repeated form resets when hooks return fresh wrapper objects.
+- Continue on PR #11 only. Re-check latest head and exact-head Actions run; fix failures and wait for the latest run to pass before merge. Physical Android save/share and live Gemini connectivity remain device/credential-dependent and are not claimed verified here.
