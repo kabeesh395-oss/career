@@ -410,3 +410,6 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - The AppHeader brand logo was a clickable div; converted it to a named native button so it is keyboard accessible.
 - Updated Sidebar tests and added an AppHeader brand-navigation regression. Exact-head client CI pending.
 - Commits: `d417d786b79f181f1c0a5c8cfd9795cb973d0e48`, `1b3742b54ad054e6a55a57104a14a8f669a32341`, `0ee9d3d0010a265ce72d98cf8ac072716126b16e`, `0a0223c9422ddbf9ebf66b03aa63a8b92237620c`.
+
+
+- Follow-up header audit found additional clickable notification cards, profile shortcut and command-palette results implemented as non-semantic divs. Added button roles, tab focus and Enter/Space activation for these controls; extended AppHeader keyboard regressions. Exact-head client CI pending.
