@@ -568,9 +568,10 @@ fun IntegrationsScreen(
         // GOOGLE AI STUDIO (GEMINI 1.5 FLASH) CARD
         // ==========================================
         item {
-            val customApiKey by viewModel.customGeminiApiKey.collectAsState()
-            var apiKeyInput by remember(customApiKey) { mutableStateOf(customApiKey) }
-            val hasCustomKey = customApiKey.isNotBlank()
+            val hasCustomKey by viewModel.hasCustomGeminiApiKey.collectAsState()
+            val connectivity by viewModel.geminiConnectivityResult.collectAsState()
+            val isCheckingConnectivity by viewModel.isCheckingGeminiConnectivity.collectAsState()
+            var apiKeyInput by remember { mutableStateOf("") }
 
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -616,8 +617,18 @@ fun IntegrationsScreen(
                         }
 
                         StatusBadge(
-                            text = if (hasCustomKey) "USER KEY" else "NOT CONFIGURED",
-                            statusType = if (hasCustomKey) "primary" else "neutral"
+                            text = when {
+                                connectivity?.reachable == true -> "CONNECTED"
+                                connectivity?.configured == true -> "CONNECTION FAILED"
+                                hasCustomKey -> "KEY SAVED"
+                                else -> "NOT CONFIGURED"
+                            },
+                            statusType = when {
+                                connectivity?.reachable == true -> "success"
+                                connectivity?.configured == true -> "error"
+                                hasCustomKey -> "primary"
+                                else -> "neutral"
+                            }
                         )
                     }
 
@@ -650,7 +661,9 @@ fun IntegrationsScreen(
                     Button(
                         onClick = {
                             viewModel.saveCustomGeminiApiKey(apiKeyInput)
+                            apiKeyInput = ""
                         },
+                        enabled = apiKeyInput.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -665,6 +678,26 @@ fun IntegrationsScreen(
                     }
 
                     if (hasCustomKey) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { viewModel.verifyGeminiConnection() },
+                            enabled = !isCheckingConnectivity,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (isCheckingConnectivity) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text(if (isCheckingConnectivity) "Testing Gemini connection…" else "Test Gemini connection")
+                        }
+                        connectivity?.let { result ->
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = result.message + (result.latencyMs?.let { " (" + it + " ms, " + result.model + ")" } ?: ""),
+                                color = if (result.reachable) SuccessGreen else DangerRed,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(
                             onClick = {

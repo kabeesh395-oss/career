@@ -16,6 +16,8 @@ import retrofit2.http.POST
 import retrofit2.http.Header
 import java.util.concurrent.TimeUnit
 
+data class GeminiConnectivityResult(val configured:Boolean,val reachable:Boolean,val model:String,val latencyMs:Long?,val message:String)
+
 interface GeminiApiService {
     @POST("v1beta/models/gemini-2.5-flash:generateContent")
     suspend fun generateContent(
@@ -26,6 +28,7 @@ interface GeminiApiService {
 
 object GeminiClient {
     private const val BASE_URL = "https://generativelanguage.googleapis.com/"
+    private const val MODEL_NAME = "gemini-2.5-flash"
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -76,6 +79,25 @@ object GeminiClient {
         return key.isNotBlank() && key != "YOUR_GEMINI_API_KEY_HERE"
     }
 
+    suspend fun verifyConnectivity(): GeminiConnectivityResult {
+        if (!hasValidApiKey()) return GeminiConnectivityResult(false, false, MODEL_NAME, null, "No Gemini API key is configured on this device.")
+        val startedAt = System.currentTimeMillis()
+        val raw = generateText(
+            prompt = "Return exactly this JSON object: {\"status\":\"ok\"}",
+            systemPrompt = "Connectivity probe only. Return the JSON object {\"status\":\"ok\"} and no other content."
+        )
+        val reachable = raw?.let { response ->
+            runCatching { JSONObject(response).optString("status") == "ok" }.getOrDefault(false)
+        } ?: false
+        return GeminiConnectivityResult(
+            configured = true,
+            reachable = reachable,
+            model = MODEL_NAME,
+            latencyMs = System.currentTimeMillis() - startedAt,
+            message = if (reachable) "Gemini connection verified." else "Gemini key is saved, but the provider did not return a valid connectivity response. Check the key, model access, network and quota."
+        )
+    }
+
     suspend fun generateText(prompt: String, systemPrompt: String? = null): String? = withContext(Dispatchers.IO) {
         if (!hasValidApiKey()) return@withContext null
         try {
@@ -109,7 +131,7 @@ object GeminiClient {
             val body = completed.body()
             body?.candidates?.firstOrNull()?.content?.parts?.joinToString("\n") { it.text ?: "" }
         } catch (e: Exception) {
-            Log.e("GeminiClient", "generateText exception: ${e.message}")
+            Log.e("GeminiClient", "Gemini request failed (${e.javaClass.simpleName}); response details omitted.")
             null
         }
     }

@@ -248,3 +248,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - The Vercel frontend already ships a CSP, but the Express API had explicitly disabled Helmet's CSP. Added a shared Helmet security middleware with a restrictive default/script policy, no objects/frames, same-origin base/forms, and explicit style/image/font/connect directives. Kept inline styles only because the existing React UI uses inline style attributes; script inline/eval remain disallowed.
 - Extended the existing CORS/security CI test to make a real local HTTP request and assert CSP, `nosniff`, and anti-framing headers. Frontend CSP remains independently configured in `client/vercel.json`.
 - Exact-head CI pending.
+
+
+## 2026-12-10 Android Gemini connection verification and key exposure reduction
+- Added an explicit Android Gemini connectivity probe that sends a minimal JSON request using the saved key and validates the returned `status: ok` response. It reports configured/reachable/model/latency separately and never logs provider response details or the key.
+- The Integrations screen now distinguishes KEY SAVED, CONNECTED and CONNECTION FAILED, exposes a test-connection action with loading/result states, and no longer repopulates the decrypted API key into the password field after loading. The ViewModel exposes only a configured boolean to the UI while retaining the key internally for provider requests.
+- Added a no-key test proving the probe exits without making a network call. A real live provider check still requires the user-supplied key and network access on an Android device.
+- Exact-head CI pending.

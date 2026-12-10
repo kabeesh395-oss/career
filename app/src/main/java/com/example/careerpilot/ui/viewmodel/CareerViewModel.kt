@@ -11,6 +11,7 @@ import com.example.careerpilot.data.firebase.FirestoreSyncManager
 import com.example.careerpilot.data.local.AppDatabase
 import com.example.careerpilot.data.model.*
 import com.example.careerpilot.data.remote.gemini.GeminiClient
+import com.example.careerpilot.data.remote.gemini.GeminiConnectivityResult
 import com.example.careerpilot.data.remote.gemini.SearchGroundedResult
 import com.example.careerpilot.data.remote.gemini.SearchGroundingService
 import com.example.careerpilot.data.remote.github.GitHubRepoItem
@@ -64,11 +65,18 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     val authUserState: StateFlow<AuthUserState> = authManager.userState
     fun isFirebaseConfigured(): Boolean = authManager.isFirebaseConfigured()
-    val customGeminiApiKey: StateFlow<String> = userPreferencesManager.customGeminiApiKey.stateIn(
+    private val customGeminiApiKeyValue: StateFlow<String> = userPreferencesManager.customGeminiApiKey.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.Eagerly,
         initialValue = ""
     )
+    val hasCustomGeminiApiKey: StateFlow<Boolean> = customGeminiApiKeyValue
+        .map { it.isNotBlank() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val _geminiConnectivityResult = MutableStateFlow<GeminiConnectivityResult?>(null)
+    val geminiConnectivityResult: StateFlow<GeminiConnectivityResult?> = _geminiConnectivityResult.asStateFlow()
+    private val _isCheckingGeminiConnectivity = MutableStateFlow(false)
+    val isCheckingGeminiConnectivity: StateFlow<Boolean> = _isCheckingGeminiConnectivity.asStateFlow()
     
     private val _cloudSyncStatus = MutableStateFlow(CloudSyncStatus())
     val cloudSyncStatus: StateFlow<CloudSyncStatus> = _cloudSyncStatus.asStateFlow()
@@ -351,7 +359,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         viewModelScope.launch {
-            customGeminiApiKey.collect { key ->
+            customGeminiApiKeyValue.collect { key ->
                 GeminiClient.setCustomApiKey(key)
             }
         }
@@ -1351,10 +1359,30 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     fun saveCustomGeminiApiKey(apiKey: String) {
         viewModelScope.launch {
             userPreferencesManager.setCustomGeminiApiKey(apiKey)
+            _geminiConnectivityResult.value = null
             _userMessage.value = if (apiKey.isBlank()) {
                 "Saved Gemini key cleared. AI features will use their documented offline fallback."
             } else {
-                "User-supplied Gemini key saved encrypted on this device."
+                "User-supplied Gemini key saved encrypted on this device. Run the connection test to verify provider access."
+            }
+        }
+    }
+
+    fun verifyGeminiConnection() {
+        viewModelScope.launch {
+            _isCheckingGeminiConnectivity.value = true
+            try {
+                _geminiConnectivityResult.value = GeminiClient.verifyConnectivity()
+            } catch (_: Exception) {
+                _geminiConnectivityResult.value = GeminiConnectivityResult(
+                    configured = hasCustomGeminiApiKey.value,
+                    reachable = false,
+                    model = "gemini-2.5-flash",
+                    latencyMs = null,
+                    message = "Gemini connectivity could not be verified. Check the network and saved API key."
+                )
+            } finally {
+                _isCheckingGeminiConnectivity.value = false
             }
         }
     }

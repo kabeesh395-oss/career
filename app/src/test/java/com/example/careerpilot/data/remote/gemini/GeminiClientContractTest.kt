@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
 import retrofit2.http.Header
 import retrofit2.http.Query
 
@@ -16,6 +17,17 @@ class GeminiClientContractTest {
         assertTrue(GeminiClient.hasValidApiKey())
         assertEquals("user-supplied-test-key", GeminiClient.getApiKey())
         GeminiClient.setCustomApiKey("")
+    }
+
+    @Test
+    fun connectivityProbeReportsMissingKeyWithoutSendingARequest() = runBlocking {
+        GeminiClient.setCustomApiKey("")
+        val result = GeminiClient.verifyConnectivity()
+        assertFalse(result.configured)
+        assertFalse(result.reachable)
+        assertEquals("gemini-2.5-flash", result.model)
+        assertEquals(null, result.latencyMs)
+        assertTrue(result.message.contains("No Gemini API key"))
     }
 
     @Test
