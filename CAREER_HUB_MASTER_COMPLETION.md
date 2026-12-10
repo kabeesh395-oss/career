@@ -356,3 +356,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Added an inline delete confirmation step; no destructive API request is sent until the user confirms.
 - Added UI tests for create/edit, cancel-delete, confirmed delete and account-switch isolation.
 - Exact-head CI pending.
+
+
+## 2026-12-10 portfolio and navigation safety
+- Portfolio project UI now isolates account changes and requires a separate delete confirmation. Added CRUD and account-switch UI tests.
+- Sidebar logo action is a semantic button with an accessible name; navigation tests cover the brand action and mobile drawer close behavior.
+- Exact-head CI pending.

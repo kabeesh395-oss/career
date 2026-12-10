@@ -309,3 +309,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Project deletion now requires a second explicit confirmation in the project card; cancel leaves the record untouched.
 - Added component regressions for create/edit/delete confirmation and account-switch isolation.
 - Exact-head CI pending.
+
+
+## 2026-12-10 portfolio and navigation safety
+- ProjectsPage reloads user-owned records on authenticated account changes, clears previous account state, ignores stale requests, and requires an explicit second confirmation before deleting a project.
+- Added ProjectsPage regressions for create/edit, cancel-delete, confirmed delete and account-switch isolation.
+- Sidebar brand navigation is now a semantic, keyboard-focusable button rather than a clickable div; mobile drawer navigation regression added.
+- Exact-head CI pending.
