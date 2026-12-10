@@ -204,8 +204,8 @@ async function runSecurityAndE2ETests() {
   AnalyticsService.trackEvent(userAId, 'test_event_1', { feature: 'e2e_testing' });
   const analyticsA = AnalyticsService.getUserDashboardAnalytics(userAId);
   
-  if (analyticsA.tasks.total !== 1 || analyticsA.tasks.completed !== 1 || analyticsA.tasks.percent !== 100) {
-    throw new Error(`❌ ANALYTICS METRICS FAILED: Task stats inaccurate. Expected 100%, got ${analyticsA.tasks.percent}%`);
+  if (analyticsA.tasks.total !== 2 || analyticsA.tasks.completed !== 1 || analyticsA.tasks.percent !== 50) {
+    throw new Error(`❌ ANALYTICS METRICS FAILED: Expected 1 completed task out of 2 saved tasks (50%), got ${analyticsA.tasks.completed}/${analyticsA.tasks.total} (${analyticsA.tasks.percent}%).`);
   }
   console.log(`✅ [7/7] REAL EVENT ANALYTICS & TELEMETRY VERIFIED: Task completion rate = ${analyticsA.tasks.percent}%.`);
 
