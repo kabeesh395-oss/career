@@ -366,3 +366,8 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## 2026-12-10 login timing-protection correction
 - A source audit found a duplicate declaration of the process-local dummy bcrypt hash after overlapping auth edits. Removed the duplicate while retaining constant-work password verification for unknown email addresses. Commit `a00f21b24b41402334897f7ddb12eb711a30d8eb`; exact-head CI is pending.
+
+
+## 2026-12-10 authentication lifecycle race guard
+- Session restoration, profile refresh, login/signup and logout now use an epoch guard to prevent stale asynchronous responses from overwriting newer authentication state. Logout-pending localStorage writes are also guarded against late failed logout responses.
+- Added two race regressions. Exact-head CI pending; no verification claim until all required jobs pass.
