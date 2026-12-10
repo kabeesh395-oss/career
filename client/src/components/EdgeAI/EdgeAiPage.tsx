@@ -164,7 +164,7 @@ export default function EdgeAiPage() {
           </div>
           <div style={{ fontSize: 12, color: '#94a3b8' }}>Target Quantization: INT8 / W8A8</div>
           <div style={{ marginTop: 10, fontSize: 11.5, color: '#94a3b8' }}>
-            Native QNN execution applies on Android/Qualcomm reference builds.
+            Reference target only. This client does not execute a local model; QNN/NPU runtime is not implemented or validated.
           </div>
         </div>
       </div>
