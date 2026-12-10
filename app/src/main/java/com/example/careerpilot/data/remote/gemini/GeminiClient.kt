@@ -70,14 +70,23 @@ object GeminiClient {
         if (customApiKey.isNotBlank()) {
             return customApiKey
         }
-        // Never bundle a provider API key in an APK. A future native backend integration
-        // must supply a short-lived/user-owned key explicitly through this in-memory setter.
+        // Never bundle a provider API key in the APK. The saved user-owned key is decrypted
+        // by the preferences layer and held only in memory for the duration of app use.
         return ""
     }
 
     fun hasValidApiKey(): Boolean {
         val key = getApiKey()
         return key.isNotBlank() && key != "YOUR_GEMINI_API_KEY_HERE"
+    }
+
+    internal fun isValidConnectivityResponse(raw: String): Boolean {
+        val cleaned = raw.trim()
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+        return runCatching { JSONObject(cleaned).optString("status") == "ok" }.getOrDefault(false)
     }
 
     suspend fun verifyConnectivity(): GeminiConnectivityResult {
@@ -87,9 +96,7 @@ object GeminiClient {
             prompt = "Return exactly this JSON object: {\"status\":\"ok\"}",
             systemPrompt = "Connectivity probe only. Return the JSON object {\"status\":\"ok\"} and no other content."
         )
-        val reachable = raw?.let { response ->
-            runCatching { JSONObject(response).optString("status") == "ok" }.getOrDefault(false)
-        } ?: false
+        val reachable = raw?.let(::isValidConnectivityResponse) ?: false
         return GeminiConnectivityResult(
             configured = true,
             reachable = reachable,

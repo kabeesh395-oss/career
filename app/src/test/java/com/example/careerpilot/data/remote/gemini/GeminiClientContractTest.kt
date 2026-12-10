@@ -20,6 +20,14 @@ class GeminiClientContractTest {
     }
 
     @Test
+    fun connectivityResponseValidationRejectsMalformedOrUnexpectedPayloads() {
+        assertTrue(GeminiClient.isValidConnectivityResponse("""{"status":"ok"}"""))
+        assertTrue(GeminiClient.isValidConnectivityResponse(" ```json\n{\"status\":\"ok\"}\n``` "))
+        assertFalse(GeminiClient.isValidConnectivityResponse("""{"status":"unexpected"}"""))
+        assertFalse(GeminiClient.isValidConnectivityResponse("not-json"))
+    }
+
+    @Test
     fun connectivityProbeReportsMissingKeyWithoutSendingARequest() = runBlocking {
         GeminiClient.setCustomApiKey("")
         val result = GeminiClient.verifyConnectivity()

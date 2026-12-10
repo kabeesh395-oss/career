@@ -300,3 +300,5 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Updated AnalyticsPage to call the value a deterministic resume indicator, removed ATS-score/ATS-metrics wording, and clarified the component values as heuristic inputs.
 - Added a frontend regression that requires the honest label and rejects ATS-score wording.
 - Implementation committed as `242d59ef894123d2d5de4001785435f5a26b95a9` and test as `c411285132ad0ba34c975b3778200edf79a50321`. Exact-head CI has not yet been observed; do not mark verified until the latest branch head passes.
+
+- Gemini connectivity response parsing now tolerates a JSON code fence but accepts only the exact `{status: ok}` probe response; malformed or unexpected payloads remain unreachable. Added pure contract tests for valid, fenced, unexpected and malformed responses.
