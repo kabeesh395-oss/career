@@ -176,8 +176,8 @@ export class ReadinessService {
           }
         : emptyPillar('Add skills and run a target-role skill-gap calibration.'),
       resume_ats: latestResume
-        ? { score: clamp(latestResume.overall_score), confidence: 0.85, evidence: [`resume_analysis:${latestResume.id}`], gaps: latestResume.overall_score < 80 ? ['Resume ATS score is below the 80-point target.'] : [], nextActions: latestResume.overall_score < 80 ? ['Upload an improved resume version.'] : ['Match the resume against a target job.'] }
-        : emptyPillar('Upload a resume for ATS analysis.'),
+        ? { score: clamp(latestResume.overall_score), confidence: 0.5, evidence: [`resume_analysis:${latestResume.id}`], gaps: latestResume.overall_score < 80 ? ['Resume quality indicator is below the internal 80-point review threshold.'] : [], nextActions: latestResume.overall_score < 80 ? ['Review the deterministic resume-quality suggestions.'] : ['Compare the resume against a real target job description.'] }
+        : emptyPillar('Upload a resume for a deterministic text-quality review.'),
       projects_github: projects.length > 0
         ? (() => {
             const linkedProjects = projects.filter(project =>
