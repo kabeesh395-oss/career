@@ -293,3 +293,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Correction blob prepared for `server/tests/auth_http_flow.test.ts`; exact-head CI must rerun before marking the resume target-role regression verified.
 
 - Hardened `AIService.analyzeResumeAgainstRole` itself so unsupported roles cannot fall back to the Full Stack Engineer skill matrix even if a future caller bypasses route validation; a direct service regression covers the rejection.
+
+
+## 2026-12-10 resume analytics metric honesty
+- Source review confirmed `AIService.analyzeResumeAgainstRole` is a deterministic weighted heuristic (skill-name overlap, metric keyword presence, word-count bands, and education/experience keyword presence), not an employer ATS evaluation.
+- Updated AnalyticsPage to call the value a deterministic resume indicator, removed ATS-score/ATS-metrics wording, and clarified the component values as heuristic inputs.
+- Added a frontend regression that requires the honest label and rejects ATS-score wording.
+- Implementation committed as `242d59ef894123d2d5de4001785435f5a26b95a9` and test as `c411285132ad0ba34c975b3778200edf79a50321`. Exact-head CI has not yet been observed; do not mark verified until the latest branch head passes.
