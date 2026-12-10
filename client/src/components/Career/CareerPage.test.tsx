@@ -52,7 +52,7 @@ describe('Career gap analysis account and role provenance', () => {
     render(<CareerPage onNavigate={onNavigate} />);
     expect(await screen.findByText(/Target role not configured/)).toBeTruthy();
     const runButton = screen.getByRole('button', { name: 'Run Gap Analysis' });
-    expect(runButton).toBeDisabled();
+    expect((runButton as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Set target role in Profile' }));
     expect(onNavigate).toHaveBeenCalledWith('profile/general');
     expect(api).toHaveBeenCalledTimes(1);
