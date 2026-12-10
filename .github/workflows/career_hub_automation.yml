@@ -227,6 +227,17 @@ jobs:
       - name: Run Android Unit Tests
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
 
+      - name: Build Android debug APK
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: career-hub-android-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Run Android Compose UI journey tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -237,15 +248,24 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            adb wait-for-device
+            timeout 60s adb wait-for-device
+            package_manager_ready=false
+            package_check_output=""
             for attempt in $(seq 1 24); do
-              if adb shell cmd package list packages >/dev/null 2>&1; then
+              package_check_output="$(timeout 10s adb shell service check package 2>&1 || true)"
+              if grep -q "Service package: found" <<< "$package_check_output"; then
+                package_manager_ready=true
                 break
               fi
               sleep 5
             done
-            # Fail explicitly if Android's package manager is still unavailable;
-            # avoid reporting a misleading app-test failure during emulator boot.
+            # Bound each adb probe and require the actual Android package service,
+            # rather than trusting emulator boot-complete alone.
+            if [[ "$package_manager_ready" != "true" ]]; then
+              echo "Android package manager did not become ready after 24 bounded checks."
+              printf '%s\n' "$package_check_output"
+              exit 1
+            fi
             adb shell cmd package list packages >/dev/null
             ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace
 

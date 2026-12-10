@@ -10,7 +10,7 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 ## Current verification checkpoint
 
-- PR #11 head verified: `59c276b05ff4fe86dde4fb00104b8e32ba5d5aff`; open and unmerged.
+- PR #11 head before current corrections: `34807f3b0e013f9d5e79307bd845e115fc85279d`; open and unmerged.
 - Exact-head Quality Gate #399 (`48498008149`) is pending with no jobs reported at the last check. Earlier run #395 failed client tests and had an Android Compose journey still running; do not infer success for later commits until a complete exact-head run finishes.
 - No inline review threads or review submissions were returned. Requested CodeRabbit review with PR comment `7578906371`; findings remain pending.
 - Resume upload UI corrected to advertise only PDF, TXT and DOCX because the server rejects legacy binary DOC. Added a frontend regression; CI verification pending.
@@ -26,6 +26,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Production smoke test: official Vercel root and `/api/v1/health` returned HTTP 404; aliases also returned 404. Build logs show empty output at repo root (`.`), no root `vercel.json` or build script, and only `client/vercel.json` exists. Vercel env names (decrypt=false) show only `GEMINI_API_KEY`; backend production requires `JWT_SECRET` and explicit `CORS_ORIGIN`. No production deploy/config change was made because backend API and persistent SQLite/uploads hosting are not configured.
 - CodeRabbit: review requested on current PR head, but no bot response. Reviewer request for `coderabbitai` was rejected by GitHub as non-collaborator; CLI is unavailable in current container (not installed; network cannot resolve GitHub). Review remains blocked/unverified.
 - Added PR-only workflow concurrency cancellation so new PR commits supersede older PR runs; main-branch runs remain uncancelled.
+
+- Fixed readiness display fallback: activity presence no longer qualifies as calibrated readiness; only a persisted snapshot with positive evidence confidence can show a numeric score. Added a dashboard regression for project activity with zero readiness confidence.
+- Restored Android `assembleDebug` and debug APK artifact upload (14-day retention) in the current workflow.
+- Replaced unbounded package-manager probing with bounded `adb` timeouts and explicit Android package-service readiness before Compose instrumentation.
 
 ## Product status
 
