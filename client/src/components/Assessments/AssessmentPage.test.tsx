@@ -53,6 +53,32 @@ describe('Career evidence assessment journeys', () => {
     expect(api).toHaveBeenCalledTimes(4);
   });
 
+  it('does not show an assessment result returned after the account changes', async () => {
+    let userId = 'assessment-user-a';
+    vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId } } as any));
+    let resolveSubmission!: (value: any) => void;
+    const submission = new Promise(resolve => { resolveSubmission = resolve; });
+    vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/assessments/aptitude/questions') return { questions: Array.from({ length: 5 }, (_, index) => ({
+        id: `q${index + 1}`, prompt: `Question ${index + 1}`, options: ['A', 'B']
+      })) };
+      if (endpoint === '/assessments/history') return { attempts: [] };
+      if (endpoint === '/assessments/aptitude') return submission as any;
+      return {};
+    });
+
+    const view = render(<AssessmentPage />);
+    for (let index = 1; index <= 5; index += 1) {
+      fireEvent.click(await screen.findByLabelText('A', { selector: 'input' }).catch(() => screen.getAllByLabelText('A')[index - 1]));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Submit aptitude assessment' }));
+    userId = 'assessment-user-b';
+    view.rerender(<AssessmentPage />);
+    resolveSubmission({ score: 100, evidence: { correct: 5, total: 5 } });
+    await waitFor(() => expect(screen.queryByText('Latest result: Aptitude')).toBeNull());
+    expect(screen.queryByText('100%')).toBeNull();
+  });
+
   it('submits aptitude, communication and real job-description alignment inputs', async () => {
     render(<AssessmentPage />);
 
