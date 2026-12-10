@@ -323,3 +323,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Added authenticated HTTP-flow setup regressions for whitespace-only and oversized names; both must return 422.
 - Removed a duplicate identical profile-resume DOCX/print-PDF frontend test so the suite has one authoritative case rather than running the same journey twice.
 - Commits: `9e7dad25810e5bd747e70a751c274a65dff6a379`, `4f4519f00f88565f93de0309f7a7f6f7135fb222`, `426c9cd56992b3a34fecf6155aa0975c81925370`. Exact-head CI pending.
+
+
+## 2026-12-10 project editor account-switch cleanup
+- Account changes now clear any open project editor, edit target, pending delete confirmation and unsaved form fields before loading the new account's projects. A missing authenticated user ID also prevents an unnecessary protected API request.
+- Extended the account-switch regression to open an edit form for account A, switch to account B, and assert the prior edit form is no longer rendered.
+- Exact-head client CI pending.
