@@ -301,6 +301,15 @@ class ComprehensiveAppTestSuite {
         assertTrue(matchResult.matchedKeywords.contains("Docker"))
         assertTrue(matchResult.matchedKeywords.contains("Kubernetes"))
         assertTrue(matchResult.atsRecommendations.isNotEmpty())
+
+        val emptyCandidateMatch = JobMatcherEngine.evaluateJobMatch(
+            jobPosting = targetPosting,
+            userProfile = UserProfile(id = "empty_job_match_user", fullName = "", experienceYears = 0f),
+            skills = emptyList(),
+            projects = emptyList(),
+            latestResume = null
+        )
+        assertEquals("No saved evidence must not receive a fabricated baseline match score", 0, emptyCandidateMatch.matchScore)
     }
 
     // =========================================================================
