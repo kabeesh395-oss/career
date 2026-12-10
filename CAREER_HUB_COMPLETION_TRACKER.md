@@ -336,3 +336,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Added a Project Portfolio analytics card with saved total/completed counts and a no-data state.
 - Added a frontend regression for the populated project metrics.
 - Implementation commit: `960ee5efcf718901d1dfb5474e105ee07ae25f32`; regression commit: `52eea8c8e9b3c2bb1a17a7f6d42517645dc9cc17`. Exact-head CI pending.
+
+
+## 2026-12-10 login account-enumeration timing hardening
+- Login previously returned immediately for an unknown email, while an existing account always incurred bcrypt verification. This exposed an account-enumeration timing difference even though both paths used the same error text.
+- Added a process-local dummy bcrypt hash and now perform bcrypt comparison for unknown accounts as well as existing accounts. Both failure cases share the same 401 response.
+- Extended the authenticated HTTP flow to assert unknown-account and wrong-password responses are identical. This reduces timing leakage but is not a formal constant-time guarantee. Exact-head CI required before verification.
+- Commits: `e4022731aa0c43c67ef550531bd88993244c0a5e` and `7c6358d2ebfbbc5cf58ce2e2cc1ac7b24a2363ec`.
