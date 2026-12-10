@@ -27,6 +27,17 @@ async function request(pathname: string, options: RequestInit = {}) {
 }
 
 try {
+  const edgeStatus = await request('/api/edge-ai/status');
+  assert.equal(edgeStatus.status, 200, 'runtime capability status should be publicly readable without exposing user data');
+  const edgeStatusBody = await edgeStatus.json() as {
+    competitionMetadata?: { edgeAiConcept?: string; supportedWorkloads?: Array<{ name: string; targetNpu: string; format: string; status: string }> }
+  };
+  const workloads = edgeStatusBody.competitionMetadata?.supportedWorkloads || [];
+  assert.ok(workloads.length >= 4, 'runtime capability status should enumerate supported product workflows');
+  assert.ok(workloads.every(workload => workload.targetNpu === 'No NPU integration'), 'unimplemented NPU execution must not be presented as active');
+  assert.ok(workloads.every(workload => !/active \(local\)|qualcomm ai hub|qnn quantized/i.test(workload.format + ' ' + workload.status)), 'unvalidated hardware workloads must not be claimed');
+  assert.match(edgeStatusBody.competitionMetadata?.edgeAiConcept || '', /not implemented or validated/i, 'hardware inference limitation must be explicit');
+
   const invalidBlankName = await request('/api/auth/signup', {
     method: 'POST',
     body: JSON.stringify({ email: `blank_name_${Date.now()}@example.test`, password: 'SecurePassword123', fullName: '   ' })
