@@ -32,6 +32,28 @@ router.delete('/delete', authenticate, async (req: AuthenticatedRequest, res: Re
 
     const resumeFiles = db.prepare('SELECT file_path FROM resumes WHERE user_id = ?').all(userId) as Array<{ file_path: string }>;
 
+    // Validate every stored path before touching the filesystem. If any path is
+    // unexpected, preserve the account and all remaining files for investigation.
+    const filesToDelete = resumeFiles.map(({ file_path }) => {
+      const resolvedPath = path.resolve(file_path);
+      if (path.dirname(resolvedPath) !== UPLOAD_DIR) {
+        throw new Error('Resume path is outside the configured upload directory.');
+      }
+      return resolvedPath;
+    });
+
+    // Remove files before deleting their database metadata. ENOENT is safe:
+    // it means a previous interrupted deletion already removed that file.
+    // Any other filesystem error aborts the request, leaving account records
+    // and resume rows intact so cleanup can be retried.
+    for (const filePath of filesToDelete) {
+      try {
+        fs.unlinkSync(filePath);
+      } catch (fileError: any) {
+        if (fileError?.code !== 'ENOENT') throw fileError;
+      }
+    }
+
     const deleteTransaction = db.transaction((uid: string) => {
       // Cascading deletion
       db.prepare('DELETE FROM resume_analysis WHERE user_id = ?').run(uid);
@@ -60,31 +82,16 @@ router.delete('/delete', authenticate, async (req: AuthenticatedRequest, res: Re
       return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'User account not found.' } });
     }
 
-    for (const resume of resumeFiles) {
-      const filePath = path.resolve(resume.file_path);
-      if (path.dirname(filePath) !== UPLOAD_DIR) {
-        console.error(`[Privacy] Refusing to delete resume outside upload directory for user ${userId}.`);
-        continue;
-      }
-      try {
-        fs.unlinkSync(filePath);
-      } catch (fileError: any) {
-        if (fileError?.code !== 'ENOENT') {
-          console.error(`[Privacy] Failed to delete resume file for user ${userId}.`);
-        }
-      }
-    }
-
     console.log(`[Privacy] User ${userId} and all associated data permanently erased.`);
     return res.json({
       success: true,
       deletedUserId: userId,
-      message: 'User account and all associated career records permanently deleted.',
+      message: 'User account, associated career records, and resume files permanently deleted.',
       timestamp: new Date().toISOString()
     });
   } catch (err: any) {
     console.error('[Privacy] Account deletion failed:', err);
-    return res.status(500).json({ error: { code: 'DELETION_FAILED', message: 'Unable to delete the account at this time.' } });
+    return res.status(500).json({ error: { code: 'DELETION_FAILED', message: 'Unable to complete account deletion. No account records were intentionally removed; retry after resolving the file cleanup issue.' } });
   }
 });
 
