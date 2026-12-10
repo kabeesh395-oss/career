@@ -972,7 +972,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 if (result.isSuccess && result.rawText.isNotBlank()) {
                     _resumeUploadState.value = ResumeUploadState.Processing(
                         fileName = result.fileName,
-                        step = "Gemini AI ATS parsing skills, roles & experience...",
+                        step = "Extracting resume skills, roles and experience...",
                         progress = 0.65f,
                         details = "Recognizing technical competencies & career metrics"
                     )
@@ -981,7 +981,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     
                     _resumeUploadState.value = ResumeUploadState.Processing(
                         fileName = result.fileName,
-                        step = "Calibrating ATS benchmark score & skill matrix...",
+                        step = "Calculating resume fit estimate and skill matrix...",
                         progress = 0.90f,
                         details = "Running keyword density and readability audits"
                     )
@@ -1030,9 +1030,9 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     
                     _resumeUploadState.value = ResumeUploadState.Success(
                         info = pdfInfo,
-                        message = "PDF '${result.fileName}' parsed. ATS Audit calibrated."
+                        message = "PDF '${result.fileName}' parsed. Resume fit estimate updated."
                     )
-                    _userMessage.value = "PDF '${result.fileName}' uploaded and parsed successfully. ATS Audit score updated."
+                    _userMessage.value = "PDF '${result.fileName}' uploaded and parsed successfully. Resume fit estimate updated."
                 } else {
                     val errMsg = result.errorMessage ?: "Could not extract text. Ensure file is not scanned-image only."
                     _resumeUploadState.value = ResumeUploadState.Error(
@@ -1112,7 +1112,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     info = pdfInfo,
                     message = "Sample candidate '${sample.fileName}' loaded successfully."
                 )
-                _userMessage.value = "Sample PDF '${sample.fileName}' loaded and analyzed. ATS Audit calibrated."
+                _userMessage.value = "Sample PDF '${sample.fileName}' loaded and analyzed. Resume fit estimate updated."
             } catch (e: Exception) {
                 _resumeUploadState.value = ResumeUploadState.Error(
                     errorMessage = e.localizedMessage ?: "Failed to parse sample PDF",
