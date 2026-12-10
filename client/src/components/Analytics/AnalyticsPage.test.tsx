@@ -38,6 +38,27 @@ describe('Career analytics availability states', () => {
     expect(screen.queryByText('80%')).toBeNull();
   });
 
+  it('labels the deterministic resume heuristic without claiming an ATS score', async () => {
+    vi.spyOn(apiClient, 'api').mockResolvedValueOnce({
+      analytics: {
+        hasSufficientData: true,
+        activityEventCount: 0,
+        recentActivity: [],
+        resume: { hasData: true, overallScore: 63, totalUploaded: 1, impactScore: 45, brevityScore: 80 },
+        tasks: { hasData: false, total: 0, completed: 0, percent: 0 },
+        interviews: { hasData: false },
+        skills: { hasData: false },
+        projects: { hasData: false },
+        learning: { hasData: false }
+      }
+    });
+    render(<AnalyticsPage />);
+    expect(await screen.findByText('63%')).toBeTruthy();
+    expect(screen.getByText(/Deterministic resume indicator/)).toBeTruthy();
+    expect(screen.queryByText(/ATS Score/)).toBeNull();
+    expect(screen.queryByText(/ATS metrics/)).toBeNull();
+  });
+
   it('shows an unavailable state instead of presenting a failed request as empty analytics', async () => {
     vi.spyOn(apiClient, 'api').mockRejectedValueOnce(new Error('Network unavailable'));
 
