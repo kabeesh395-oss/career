@@ -106,7 +106,7 @@ class SkillSprintsJourneyTest {
         assertEquals("Kotlin Coroutines", sprint.targetSkill)
         composeRule.onNodeWithTag("generate_sprint_gap_42").assertIsNotEnabled()
 
-        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_0").assertIsOff().performScrollTo().performClick()
+        composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_0").performScrollTo().assertIsOff().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { database.careerDao().getSkillSprint(sprint.id, userId)?.completedMilestones == 1 }
         }
