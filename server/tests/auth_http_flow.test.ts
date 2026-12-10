@@ -50,6 +50,18 @@ try {
   assert.equal(signupBody.user.email, email);
   assert.ok(signupBody.token);
 
+  const unknownAccountLogin = await request('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email: `missing_${Date.now()}@example.test`, password })
+  });
+  const wrongPasswordLogin = await request('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password: 'IncorrectPassword123' })
+  });
+  assert.equal(unknownAccountLogin.status, 401);
+  assert.equal(wrongPasswordLogin.status, 401);
+  assert.deepEqual(await unknownAccountLogin.json(), await wrongPasswordLogin.json(), 'unknown accounts and incorrect passwords must have indistinguishable login responses');
+
   const nativeEmail = `native_cookie_${Date.now()}@example.test`;
   const nativeSignup = await request('/api/auth/signup', {
     method: 'POST',
