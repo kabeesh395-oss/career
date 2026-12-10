@@ -274,3 +274,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - AnalyticsPage previously fetched once on mount and could retain the prior account's saved metrics if the authenticated user changed while the route remained mounted. It now clears prior analytics, reloads on `user.id` changes, and ignores stale responses after cleanup; retry uses the same reload path.
 - Added a regression that switches user IDs and verifies the first user's resume indicator disappears and the second user's value is rendered.
 - Exact-head CI pending.
+
+
+## 2026-12-10 roadmap status validation
+- The roadmap PATCH route previously passed arbitrary client-supplied state values directly to SQLite. Added Zod enum validation for the supported states; invalid values return 422 without changing the stored task.
+- Extended the authenticated HTTP journey to verify an invalid state is rejected without persistence and a valid completion updates the item and parent progress transactionally.
+- Exact-head backend CI pending.

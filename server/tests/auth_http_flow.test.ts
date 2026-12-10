@@ -276,6 +276,29 @@ try {
   assert.ok(firstRoadmapBody.items.length > 0);
   const firstRoadmapItemId = firstRoadmapBody.items[0].id;
 
+
+  const invalidRoadmapStatus = await request(`/api/roadmap/items/${firstRoadmapItemId}`, {
+    method: 'PATCH',
+    headers: authHeaders,
+    body: JSON.stringify({ status: 'done' })
+  });
+  assert.equal(invalidRoadmapStatus.status, 422, 'roadmap item status must use the supported state enum');
+  assert.equal(
+    (database.prepare('SELECT status FROM roadmap_items WHERE id = ? AND user_id = ?').get(firstRoadmapItemId, signupBody.user.id) as { status: string }).status,
+    'pending',
+    'invalid status must not mutate roadmap persistence'
+  );
+  const completedRoadmapItem = await request(`/api/roadmap/items/${firstRoadmapItemId}`, {
+    method: 'PATCH',
+    headers: authHeaders,
+    body: JSON.stringify({ status: 'completed' })
+  });
+  assert.equal(completedRoadmapItem.status, 200, 'valid roadmap completion should persist');
+  const completedRoadmapItemBody = await completedRoadmapItem.json() as { item: { status: string }; roadmap: { completed_tasks: number; progress_percent: number } };
+  assert.equal(completedRoadmapItemBody.item.status, 'completed');
+  assert.equal(completedRoadmapItemBody.roadmap.completed_tasks, 1);
+  assert.ok(completedRoadmapItemBody.roadmap.progress_percent > 0);
+
   const secondRoadmapResponse = await request('/api/roadmap/generate', {
     method: 'POST',
     headers: authHeaders,

@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { z } from 'zod';
 import crypto from 'crypto';
 import { getDatabase } from '../db/database.js';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth.js';
@@ -6,6 +7,7 @@ import { AIService } from '../services/ai.service.js';
 import { AnalyticsService } from '../services/analytics.service.js';
 
 const router = Router();
+const RoadmapStatusSchema = z.object({ status: z.enum(['completed', 'pending', 'in_progress']).optional() });
 router.use(authenticate);
 
 // GET /api/roadmap
@@ -170,7 +172,13 @@ router.patch('/items/:itemId', (req: AuthenticatedRequest, res: Response, next) 
   try {
     const userId = req.user!.id;
     const { itemId } = req.params;
-    const { status } = req.body; // 'completed' | 'pending' | 'in_progress'
+    const parsedStatus = RoadmapStatusSchema.safeParse(req.body ?? {});
+    if (!parsedStatus.success) {
+      return res.status(422).json({
+        error: { code: 'VALIDATION_ERROR', message: parsedStatus.error.issues.map(issue => issue.message).join(', ') }
+      });
+    }
+    const { status } = parsedStatus.data;
     const db = getDatabase();
 
     // Verify ownership
