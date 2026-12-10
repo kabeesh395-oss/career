@@ -424,7 +424,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
           }}
         >
           <span>{loadError}</span>
-          <button type="button" onClick={loadResumes} className="btn-secondary" style={{ fontSize: 12, padding: '5px 12px' }}>
+          <button type="button" onClick={() => { void loadResumes(); }} className="btn-secondary" style={{ fontSize: 12, padding: '5px 12px' }}>
             Retry
           </button>
         </div>
