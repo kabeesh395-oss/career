@@ -597,6 +597,36 @@ try {
   });
   assert.equal(forbiddenResumeExport.status, 404, 'resume export must not disclose another user\'s stored content');
 
+  const deletionEmail = `delete_reauth_${Date.now()}@example.test`;
+  const deletionSignup = await request('/api/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify({ email: deletionEmail, password, fullName: 'Deletion Reauth User' })
+  });
+  assert.equal(deletionSignup.status, 201);
+  const deletionSignupBody = await deletionSignup.json() as { token: string; user: { id: string } };
+  const deletionUserId = deletionSignupBody.user.id;
+  const deletionHeaders = { Authorization: `Bearer ${deletionSignupBody.token}` };
+  const deletionWorkId = `work_delete_${Date.now()}`;
+  database.prepare('INSERT INTO work_experiences (id, user_id, company_name, job_title, start_date) VALUES (?, ?, ?, ?, ?)').run(
+    deletionWorkId, deletionUserId, 'Private Company', 'Private Role', '2024-01'
+  );
+
+  const deletionWithoutPassword = await request('/api/user/delete', {
+    method: 'DELETE', headers: deletionHeaders, body: JSON.stringify({})
+  });
+  assert.equal(deletionWithoutPassword.status, 422, 'account deletion must require current-password reauthentication');
+  const deletionWithWrongPassword = await request('/api/user/delete', {
+    method: 'DELETE', headers: deletionHeaders, body: JSON.stringify({ password: 'WrongPassword123' })
+  });
+  assert.equal(deletionWithWrongPassword.status, 401);
+  assert.ok(database.prepare('SELECT id FROM users WHERE id = ?').get(deletionUserId), 'failed reauthentication must preserve the account');
+  const deletionWithCorrectPassword = await request('/api/user/delete', {
+    method: 'DELETE', headers: deletionHeaders, body: JSON.stringify({ password })
+  });
+  assert.equal(deletionWithCorrectPassword.status, 200);
+  assert.equal(database.prepare('SELECT id FROM users WHERE id = ?').get(deletionUserId), undefined);
+  assert.equal(database.prepare('SELECT id FROM work_experiences WHERE id = ?').get(deletionWorkId), undefined, 'account deletion must cascade to work history');
+
   const logout = await request('/api/v1/auth/logout', { method: 'POST', headers: authHeaders });
   assert.equal(logout.status, 200);
 
