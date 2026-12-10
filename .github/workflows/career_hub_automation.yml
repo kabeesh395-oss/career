@@ -308,7 +308,6 @@ jobs:
 
   # Client verification for the Vite/TypeScript web application
   client-verification:
-    timeout-minutes: 20
     name: "Client Build & Tests"
     runs-on: ubuntu-latest
     timeout-minutes: 30
