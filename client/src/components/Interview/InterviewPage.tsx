@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 
@@ -6,6 +6,8 @@ type Difficulty = 'junior' | 'intermediate' | 'advanced' | 'expert';
 
 export default function InterviewPage() {
   const { user, profile } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
   const [interviews, setInterviews] = useState<any[]>([]);
   const [activeInterview, setActiveInterview] = useState<any>(null);
   const [questions, setQuestions] = useState<any[]>([]);
@@ -53,6 +55,9 @@ export default function InterviewPage() {
   }, [user?.id]);
 
   const startInterview = async () => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setStarting(true);
     setError('');
     try {
@@ -61,29 +66,36 @@ export default function InterviewPage() {
         payload.targetRole = profile.target_role;
       }
       const data = await api('/interview/start', { method: 'POST', body: JSON.stringify(payload) });
-      setActiveInterview(data.interview);
-      setQuestions(data.questions || []);
-      setAnswers([]);
-      setCurrentQ(0);
-      setLastEval(null);
+      if (isCurrentUser()) {
+        setActiveInterview(data.interview);
+        setQuestions(data.questions || []);
+        setAnswers([]);
+        setCurrentQ(0);
+        setLastEval(null);
+      }
     } catch (err: any) {
-      setError(err?.message || 'Failed to start interview.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to start interview.');
     } finally {
-      setStarting(false);
+      if (isCurrentUser()) setStarting(false);
     }
   };
 
   const loadInterview = async (id: string) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setError('');
     try {
       const data = await api(`/interview/${id}`);
-      setActiveInterview(data.interview);
-      setQuestions(data.questions || []);
-      setAnswers(data.answers || []);
-      setCurrentQ(data.answers?.length || 0);
-      setLastEval(null);
+      if (isCurrentUser()) {
+        setActiveInterview(data.interview);
+        setQuestions(data.questions || []);
+        setAnswers(data.answers || []);
+        setCurrentQ(data.answers?.length || 0);
+        setLastEval(null);
+      }
     } catch (err: any) {
-      setError(err?.message || 'Failed to open interview session.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to open interview session.');
     }
   };
 
@@ -94,11 +106,14 @@ export default function InterviewPage() {
     setCurrentQ(0);
     setLastEval(null);
     setError('');
-    loadHistory();
+    const requestedUserId = user?.id;
+    if (requestedUserId) void loadHistory(() => activeUserId.current === requestedUserId);
   };
 
   const submitAnswer = async () => {
-    if (!answerText.trim() || !activeInterview || !questions[currentQ]) return;
+    if (!user?.id || !answerText.trim() || !activeInterview || !questions[currentQ]) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setSubmitting(true);
     setError('');
     try {
@@ -106,15 +121,17 @@ export default function InterviewPage() {
         method: 'POST',
         body: JSON.stringify({ questionId: questions[currentQ].id, answerText: answerText.trim() }),
       });
-      setAnswers(prev => [...prev, data.answer]);
-      setActiveInterview(data.interview);
-      setLastEval(data.evaluation);
-      setAnswerText('');
-      if (currentQ + 1 < questions.length) setCurrentQ(prev => prev + 1);
+      if (isCurrentUser()) {
+        setAnswers(prev => [...prev, data.answer]);
+        setActiveInterview(data.interview);
+        setLastEval(data.evaluation);
+        setAnswerText('');
+        if (currentQ + 1 < questions.length) setCurrentQ(prev => prev + 1);
+      }
     } catch (err: any) {
-      setError(err?.message || 'Submission failed.');
+      if (isCurrentUser()) setError(err?.message || 'Submission failed.');
     } finally {
-      setSubmitting(false);
+      if (isCurrentUser()) setSubmitting(false);
     }
   };
 
