@@ -12,15 +12,17 @@ export default function LearningPage() {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'in_progress' | 'completed'>('all');
 
-  const loadResources = async (isCurrent: () => boolean = () => true) => {
+  const loadResources = async (isCurrent?: () => boolean) => {
+    const requestedUserId = user?.id;
+    const stillCurrent = isCurrent || (() => Boolean(requestedUserId) && activeUserId.current === requestedUserId);
     setError('');
     try {
       const data = await api('/learning/resources');
-      if (isCurrent()) setResources(data.resources || []);
+      if (stillCurrent()) setResources(data.resources || []);
     } catch (err: any) {
-      if (isCurrent()) setError(err?.message || 'Failed to load learning resources.');
+      if (stillCurrent()) setError(err?.message || 'Failed to load learning resources.');
     } finally {
-      if (isCurrent()) setLoading(false);
+      if (stillCurrent()) setLoading(false);
     }
   };
 
