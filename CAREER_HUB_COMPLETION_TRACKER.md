@@ -349,3 +349,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - RoadmapPage already cleared loaded roadmap data and cancelled stale initial-load responses when the authenticated user changes. Hardened its mutation journeys as well: roadmap generation and milestone updates now capture the initiating account ID and ignore late success/error/finally state updates after an account switch.
 - Added a deferred-response regression that starts generation for account A, switches to account B, then resolves account A's request and asserts the stale roadmap cannot overwrite account B's state.
 - Implementation commit: `48ef2baca19b0075a2020f3b1d904e40c34a47ba`; regression commit: `d91347fc0a532abace3ea31583033e4d8c3c897d`. Exact-head CI pending.
+
+
+## 2026-12-10 client CI worker stability
+- Exact-head Quality Gate #48487878358 remained in Client Build & Tests at `Run Client Tests` while backend, Android, secret scanning and client build had completed successfully.
+- The master completion record also documented a prior Vitest worker SIGABRT. Reduced client CI test concurrency to one forked worker (`--pool=forks --maxWorkers=1`) to avoid thread-pool aborts and memory contention; this is a CI execution reliability change, not a test result.
+- CI configuration commit: `85192139032106b1c5ecb49cb94f3495e79ffe6a`. Exact-head rerun required before marking client CI verified.
