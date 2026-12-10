@@ -136,7 +136,7 @@ export default function AuthPage() {
             fontSize: 11,
             fontWeight: 500
           }}>
-            <Sparkles size={11} /> ATS Scanner
+            <Sparkles size={11} /> Resume Quality Review
           </span>
           <span style={{
             display: 'inline-flex',
