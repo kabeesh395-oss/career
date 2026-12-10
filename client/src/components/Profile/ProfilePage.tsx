@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -15,6 +15,8 @@ interface ProfilePageProps {
 
 export default function ProfilePage({ initialTab = 'general', onNavigate }: ProfilePageProps) {
   const { user, profile, refreshProfile, logout } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
   const { theme, setTheme, isDark } = useTheme();
   const [activeTab, setActiveTab] = useState<ProfileSubTab>(initialTab);
 
@@ -73,6 +75,17 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
     profile?.target_salary
   ]);
 
+  useEffect(() => {
+    setShowDeleteModal(false);
+    setDeleteConfirmText('');
+    setDeletePassword('');
+    setDeleteError('');
+    setDeleting(false);
+    setLoading(false);
+    setMessage('');
+    setError('');
+  }, [user?.id]);
+
   const switchTab = (tab: ProfileSubTab) => {
     setActiveTab(tab);
     onNavigate?.(`profile/${tab}`);
@@ -80,6 +93,9 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setLoading(true);
     setError('');
     setMessage('');
@@ -88,12 +104,14 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
         method: 'PUT',
         body: JSON.stringify(form),
       });
-      setMessage('Profile updated and saved to database.');
-      await refreshProfile();
+      if (isCurrentUser()) {
+        setMessage('Profile updated and saved to database.');
+        await refreshProfile();
+      }
     } catch (err: any) {
-      setError(err?.message || 'Failed to update profile.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to update profile.');
     } finally {
-      setLoading(false);
+      if (isCurrentUser()) setLoading(false);
     }
   };
 
@@ -500,14 +518,18 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
                     type="button"
                     disabled={deleteConfirmText !== 'DELETE' || !deletePassword || deleting}
                     onClick={async () => {
+                      if (!user?.id) return;
+                      const requestedUserId = user.id;
+                      const isCurrentUser = () => activeUserId.current === requestedUserId;
                       setDeleting(true);
                       setDeleteError('');
                       try {
                         await api('/user/delete', { method: 'DELETE', body: JSON.stringify({ password: deletePassword }) });
-                        await logout();
+                        if (isCurrentUser()) await logout();
                       } catch (err: any) {
-                        setDeleteError(err?.message || 'Failed to delete account.');
-                        setDeleting(false);
+                        if (isCurrentUser()) setDeleteError(err?.message || 'Failed to delete account.');
+                      } finally {
+                        if (isCurrentUser()) setDeleting(false);
                       }
                     }}
                     style={{
