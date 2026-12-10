@@ -2,10 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AssessmentPage from './AssessmentPage';
 import * as apiClient from '../../api/client';
+import * as AuthContextModule from '../../context/AuthContext';
+
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 
 describe('Career evidence assessment journeys', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(AuthContextModule.useAuth).mockReturnValue({ user: { id: 'assessment-user-a' } } as any);
     const questions = Array.from({ length: 5 }, (_, index) => ({
       id: `q${index + 1}`,
       prompt: `Question ${index + 1}: choose the supported answer.`,
@@ -26,6 +30,28 @@ describe('Career evidence assessment journeys', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  it('clears prior assessment questions and history when the account changes', async () => {
+    let userId = 'assessment-user-a';
+    vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId } } as any));
+    const api = vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/assessments/aptitude/questions') return { questions: [{
+        id: `question-${userId}`,
+        prompt: userId === 'assessment-user-a' ? 'Account A assessment prompt' : 'Account B assessment prompt',
+        options: ['A', 'B']
+      }] };
+      if (endpoint === '/assessments/history') return { attempts: [] };
+      return {};
+    });
+
+    const view = render(<AssessmentPage />);
+    expect(await screen.findByText(/Account A assessment prompt/)).toBeTruthy();
+    userId = 'assessment-user-b';
+    view.rerender(<AssessmentPage />);
+    expect(await screen.findByText(/Account B assessment prompt/)).toBeTruthy();
+    expect(screen.queryByText(/Account A assessment prompt/)).toBeNull();
+    expect(api).toHaveBeenCalledTimes(4);
+  });
 
   it('submits aptitude, communication and real job-description alignment inputs', async () => {
     render(<AssessmentPage />);
