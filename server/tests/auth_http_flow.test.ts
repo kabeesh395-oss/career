@@ -268,7 +268,7 @@ try {
   database.prepare('UPDATE profiles SET target_role = NULL WHERE user_id = ?').run(signupBody.user.id);
   const noRoleResumeForm = new FormData();
   noRoleResumeForm.append('resume', new Blob(['A real resume text sample.'], { type: 'text/plain' }), 'resume.txt');
-  const noRoleResume = await fetch(\`${baseUrl}/api/resume/upload\`, {
+  const noRoleResume = await fetch(`${baseUrl}/api/resume/upload`, {
     method: 'POST',
     headers: authHeaders,
     body: noRoleResumeForm

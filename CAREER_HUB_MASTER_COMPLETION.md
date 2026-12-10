@@ -343,3 +343,9 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - The Android Resume Builder export, profile-source tests and OpenXML tests are implemented. Android unit suite passed on `1212bcc7937967d07475b57bac2cf9e21632c526`; physical file creation/save behavior still requires a device test.
 - API CSP enforcement was enabled through shared Helmet middleware; CORS/security tests make a real local HTTP request and assert CSP and security headers. The Helmet default frameguard assertion was corrected to `SAMEORIGIN` while CSP `frame-ancestors 'none'` remains enforced; exact-head CI pending.
 - Android Gemini integration now includes a live user-triggered connectivity probe, response validation, status/latency display and reduced key exposure to UI state. No real API key is available in this execution context, so live provider connectivity is not claimed.
+
+
+## 2026-12-10 exact-head CI correction
+- Commit `76c625f476f5ab7689b6a84acf24e2b504b83d57` Quality Gate #230 failed backend verification due to an escaped template literal in the newly added resume target-role HTTP test.
+- Corrected the URL expression in `server/tests/auth_http_flow.test.ts`; this correction and the updated tracker are committed together.
+- Do not mark resume target-role provenance verified until the new commit's backend and full quality gate pass.

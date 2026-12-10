@@ -285,3 +285,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-10 resume target-role provenance
 - Resume upload previously defaulted a missing target role to `Full Stack Engineer`, which could produce an unrelated role comparison for a user who had not selected a role. Upload now requires an explicit or saved supported role and returns `TARGET_ROLE_REQUIRED` or `ROLE_BENCHMARK_UNAVAILABLE` without storing an analysis when absent or unsupported.
 - Added authenticated multipart HTTP coverage proving a missing role does not create a resume record or a default-role score. Exact-head backend CI pending.
+
+
+## 2026-12-10 exact-head CI correction
+- Quality Gate #230 for commit `76c625f476f5ab7689b6a84acf24e2b504b83d57` failed backend verification because the newly added resume target-role multipart test contained an escaped template-literal delimiter, causing TypeScript parse errors.
+- Corrected the test request URL to use a normal template literal. This is a test-source syntax correction; no production runtime code was changed for this failure.
+- Correction blob prepared for `server/tests/auth_http_flow.test.ts`; exact-head CI must rerun before marking the resume target-role regression verified.
