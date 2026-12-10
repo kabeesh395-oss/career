@@ -58,7 +58,7 @@ describe('Profile editing journey', () => {
     expect(screen.queryByPlaceholderText('Current account password')).toBeNull();
     expect(screen.queryByPlaceholderText('Type DELETE')).toBeNull();
     expect(screen.queryByText('Confirm Complete Account Deletion')).toBeNull();
-    expect(screen.queryByText('Account A private bio.')).toBeNull();
+    expect((screen.getByPlaceholderText('Describe your background, engineering focus, and goals...') as HTMLTextAreaElement).value).toBe('');
   });
 
   it('requires the current password and DELETE phrase before account erasure', async () => {
