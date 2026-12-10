@@ -761,7 +761,7 @@ class CareerRepository(
             AnalyticsEvent(
                 userId = uid,
                 eventName = "Resume Analyzed",
-                detail = "ATS Score calculated: $overallScore/100"
+                detail = "Deterministic resume fit estimate calculated: $overallScore/100"
             )
         )
         audit
