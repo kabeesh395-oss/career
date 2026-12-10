@@ -553,6 +553,11 @@ try {
   assert.equal(profileResumeContentBody.text, builderWithWorkBody.resumeText);
   assert.match(profileResumeContent.headers.get('cache-control') || '', /no-store/);
 
+  const { createResumeDocx } = await import('../src/services/resumeExport.service.js');
+  const xmlSafeDocx = createResumeDocx('Valid text\u0000with control\u000B and emoji 😀');
+  const xmlSafeText = await mammoth.extractRawText({ buffer: xmlSafeDocx });
+  assert.equal(xmlSafeText.value, 'Valid textwith control and emoji 😀', 'DOCX export must strip invalid XML controls while preserving Unicode');
+
   const docxExport = await request('/api/resume/resume_privacy_test/export?format=docx', { headers: authHeaders });
   assert.equal(docxExport.status, 200);
   assert.ok((docxExport.headers.get('content-type') || '').includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document'));
