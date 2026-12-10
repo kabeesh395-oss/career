@@ -19,6 +19,19 @@ describe('AI provider diagnostics journey', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('retries an unavailable status request and recovers to live provider status', async () => {
+    const apiSpy = vi.mocked(apiClient.api);
+    apiSpy.mockRejectedValueOnce(new Error('Network unavailable'));
+
+    render(<EdgeAiPage />);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('Network unavailable')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry status' }));
+    expect(await screen.findByText('Gemini 2.5 Flash')).toBeTruthy();
+    expect(apiSpy).toHaveBeenCalledTimes(2);
+  });
+
   it('runs an authenticated server-side Gemini probe and displays the real result', async () => {
     const apiSpy = vi.mocked(apiClient.api);
     apiSpy.mockResolvedValueOnce({
