@@ -2,6 +2,16 @@ import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 
+function safeExternalUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -266,13 +276,13 @@ export default function ProjectsPage() {
 
               {(p.repository_url || p.live_url) && (
                 <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-                  {p.repository_url && (
-                    <a href={p.repository_url} target="_blank" rel="noopener noreferrer" style={{ color: '#60a5fa', fontSize: 12.5 }}>
+                  {safeExternalUrl(p.repository_url) && (
+                    <a href={safeExternalUrl(p.repository_url)!} target="_blank" rel="noopener noreferrer" style={{ color: '#60a5fa', fontSize: 12.5 }}>
                       Repository →
                     </a>
                   )}
-                  {p.live_url && (
-                    <a href={p.live_url} target="_blank" rel="noopener noreferrer" style={{ color: '#34d399', fontSize: 12.5 }}>
+                  {safeExternalUrl(p.live_url) && (
+                    <a href={safeExternalUrl(p.live_url)!} target="_blank" rel="noopener noreferrer" style={{ color: '#34d399', fontSize: 12.5 }}>
                       Live Demo →
                     </a>
                   )}
