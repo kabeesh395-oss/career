@@ -197,6 +197,32 @@ describe('AuthContext & AuthProvider', () => {
     expect(result.current.profile).toEqual(mockProfile);
   });
 
+  it('does not let a late session-restore response resurrect a user after logout', async () => {
+    let resolveRestore: ((value: any) => void) | undefined;
+    (apiClient.api as any).mockImplementation((endpoint: string) => {
+      if (endpoint === '/auth/me') {
+        return new Promise(resolve => { resolveRestore = resolve; });
+      }
+      if (endpoint === '/auth/logout') return Promise.resolve({ success: true });
+      return Promise.resolve({});
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+    await waitFor(() => expect(resolveRestore).toBeTypeOf('function'));
+
+    await act(async () => {
+      await result.current.logout();
+    });
+    expect(result.current.user).toBeNull();
+    expect(result.current.profile).toBeNull();
+
+    await act(async () => {
+      resolveRestore?.({ user: mockUser, profile: mockProfile });
+    });
+    expect(result.current.user).toBeNull();
+    expect(result.current.profile).toBeNull();
+  });
+
   it('revokes the server session before clearing local authentication state', async () => {
     localStorage.setItem('cp_token', 'active_token');
     localStorage.setItem('cp_logout_pending', '1');
