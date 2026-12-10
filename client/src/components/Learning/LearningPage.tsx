@@ -1,28 +1,41 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 
 export default function LearningPage() {
+  const { user } = useAuth();
   const [resources, setResources] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'in_progress' | 'completed'>('all');
 
-  const loadResources = async () => {
+  const loadResources = async (isCurrent: () => boolean = () => true) => {
     setError('');
     try {
       const data = await api('/learning/resources');
-      setResources(data.resources || []);
+      if (isCurrent()) setResources(data.resources || []);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load learning resources.');
+      if (isCurrent()) setError(err?.message || 'Failed to load learning resources.');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadResources();
-  }, []);
+    let active = true;
+    setResources([]);
+    setLoading(true);
+    setError('');
+    setUpdatingId(null);
+    setFilter('all');
+    if (!user?.id) {
+      setLoading(false);
+      return () => { active = false; };
+    }
+    void loadResources(() => active);
+    return () => { active = false; };
+  }, [user?.id]);
 
   const updateProgress = async (resourceId: string, status: string) => {
     setUpdatingId(resourceId);
