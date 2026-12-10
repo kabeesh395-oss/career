@@ -110,7 +110,6 @@ function NavButton({
         textAlign: 'left',
         width: '100%',
         boxSizing: 'border-box',
-        outline: 'none',
         transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
       }}
     >
