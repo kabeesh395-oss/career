@@ -471,13 +471,10 @@ class ComprehensiveAppTestSuite {
         val peers = BenchmarkCatalog.INITIAL_PEER_MATCHES
         assertTrue("Initial fake peer profiles must not be seeded", peers.isEmpty())
 
-        // 3. Check Skill Sprints
+        // 3. Generic, non-personalized sprint templates must not be seeded.
+        // Skill sprints are generated from the authenticated user's saved role-specific gaps.
         val sprints = BenchmarkCatalog.INITIAL_SKILL_SPRINTS
-        assertTrue("Skill sprints must exist", sprints.isNotEmpty())
-        sprints.forEach { sprint ->
-            assertTrue("Sprint must have milestone tasks", sprint.milestoneTasks.isNotEmpty())
-            assertTrue("Sprint reward XP must be > 0", sprint.rewardXp > 0)
-        }
+        assertTrue("Generic skill sprint templates must not be seeded", sprints.isEmpty())
 
         // 4. Check Opportunities
         val opps = BenchmarkCatalog.INITIAL_OPPORTUNITIES
