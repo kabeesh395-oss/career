@@ -15,7 +15,7 @@ const SignupSchema = z.object({
     .max(128, 'Password must be 128 characters or fewer')
     .regex(/[A-Za-z]/, 'Password must contain a letter')
     .regex(/[0-9]/, 'Password must contain a number'),
-  fullName: z.string().min(2, 'Full name is required')
+  fullName: z.string().trim().min(2, 'Full name is required').max(120, 'Full name must be 120 characters or fewer')
 });
 
 const LoginSchema = z.object({
