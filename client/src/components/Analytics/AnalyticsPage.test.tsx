@@ -59,6 +59,26 @@ describe('Career analytics availability states', () => {
     expect(screen.queryByText(/ATS metrics/)).toBeNull();
   });
 
+  it('renders project portfolio totals from saved analytics data', async () => {
+    vi.spyOn(apiClient, 'api').mockResolvedValueOnce({
+      analytics: {
+        hasSufficientData: true,
+        activityEventCount: 0,
+        recentActivity: [],
+        resume: { hasData: false },
+        tasks: { hasData: false, total: 0, completed: 0, percent: 0 },
+        interviews: { hasData: false },
+        skills: { hasData: false },
+        learning: { hasData: false },
+        projects: { hasData: true, total: 4, completed: 2 }
+      }
+    });
+    render(<AnalyticsPage />);
+    expect(await screen.findByText('Project Portfolio')).toBeTruthy();
+    expect(screen.getByText('4')).toBeTruthy();
+    expect(screen.getByText('Saved projects · 2 completed')).toBeTruthy();
+  });
+
   it('shows an unavailable state instead of presenting a failed request as empty analytics', async () => {
     vi.spyOn(apiClient, 'api').mockRejectedValueOnce(new Error('Network unavailable'));
 
