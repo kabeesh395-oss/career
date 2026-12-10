@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.careerpilot.data.model.SkillSprint
+import com.example.careerpilot.data.model.SkillGap
 import com.example.careerpilot.ui.components.GlassCard
 import com.example.careerpilot.ui.components.SectionHeader
 import com.example.careerpilot.ui.components.StatusBadge
@@ -39,6 +40,25 @@ fun SkillSprintsScreen(
         profile?.targetRole?.trim()?.equals(it.targetRole.trim(), ignoreCase = true) == true
     }
 
+        SkillSprintsContent(
+        sprints = sprints,
+        activeRoleGaps = activeRoleGaps,
+        modifier = modifier,
+        onGenerateSprintFromGap = viewModel::generateSkillSprintFromGap,
+        onToggleMilestone = viewModel::toggleSprintMilestone,
+        onClaimSprint = viewModel::claimSprintReward
+    )
+}
+
+@Composable
+internal fun SkillSprintsContent(
+    sprints: List<SkillSprint>,
+    activeRoleGaps: List<com.example.careerpilot.data.model.SkillGap>,
+    modifier: Modifier = Modifier,
+    onGenerateSprintFromGap: (Long) -> Unit,
+    onToggleMilestone: (String, Int) -> Unit,
+    onClaimSprint: (String) -> Unit
+) {
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -92,7 +112,7 @@ fun SkillSprintsScreen(
                                     )
                                 }
                                 Button(
-                                    onClick = { viewModel.generateSkillSprintFromGap(gap.id) },
+                                    onClick = { onGenerateSprintFromGap(gap.id) },
                                     enabled = !alreadyCreated,
                                     modifier = Modifier.testTag("generate_sprint_gap_${gap.id}")
                                 ) {
@@ -119,8 +139,8 @@ fun SkillSprintsScreen(
             items(sprints) { sprint ->
                 SprintCard(
                     sprint = sprint,
-                    onToggleMilestone = { idx -> viewModel.toggleSprintMilestone(sprint.id, idx) },
-                    onClaim = { viewModel.claimSprintReward(sprint.id) }
+                    onToggleMilestone = { idx -> onToggleMilestone(sprint.id, idx) },
+                    onClaim = { onClaimSprint(sprint.id) }
                 )
             }
         }
@@ -214,6 +234,7 @@ private fun SprintCard(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(6.dp))
                         .clickable(enabled = !sprint.isClaimed) { onToggleMilestone(idx) }
+                        .testTag("sprint_milestone_${sprint.id}_${idx}")
                         .padding(vertical = 4.dp, horizontal = 4.dp)
                 ) {
                     Icon(
