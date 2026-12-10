@@ -197,6 +197,39 @@ describe('AuthContext & AuthProvider', () => {
     expect(result.current.profile).toEqual(mockProfile);
   });
 
+  it('clears the previous account profile while the newly authenticated profile is loading', async () => {
+    const nextUser = { ...mockUser, id: 'usr_second', email: 'second@test.com', fullName: 'Second Account' };
+    const nextProfile = { ...mockProfile, id: 'prof_second', user_id: 'usr_second', target_role: 'Android Developer' };
+    let meCalls = 0;
+    let resolveNextProfile: ((value: any) => void) | undefined;
+    (apiClient.api as any).mockImplementation((endpoint: string) => {
+      if (endpoint === '/auth/me') {
+        meCalls += 1;
+        if (meCalls === 1) return Promise.resolve({ user: mockUser, profile: mockProfile });
+        return new Promise(resolve => { resolveNextProfile = resolve; });
+      }
+      if (endpoint === '/auth/login') return Promise.resolve({ token: 'second-token', user: nextUser });
+      return Promise.resolve({});
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+    await waitFor(() => expect(result.current.profile).toEqual(mockProfile));
+
+    let loginPromise!: Promise<void>;
+    act(() => { loginPromise = result.current.login('second@test.com', 'password123'); });
+    await waitFor(() => {
+      expect(result.current.user).toEqual(nextUser);
+      expect(result.current.profile).toBeNull();
+      expect(resolveNextProfile).toBeTypeOf('function');
+    });
+
+    await act(async () => {
+      resolveNextProfile?.({ user: nextUser, profile: nextProfile });
+      await loginPromise;
+    });
+    expect(result.current.profile).toEqual(nextProfile);
+  });
+
   it('does not let a late session-restore response resurrect a user after logout', async () => {
     let resolveRestore: ((value: any) => void) | undefined;
     (apiClient.api as any).mockImplementation((endpoint: string) => {
