@@ -193,7 +193,19 @@ router.post('/upload', uploadResume.single('resume'), async (req: AuthenticatedR
         error: { code: 'INVALID_INPUT', message: 'Target role must be 200 characters or fewer.' }
       });
     }
-    const targetRole = requestedTargetRole || profile?.target_role || 'Full Stack Engineer';
+    const targetRole = requestedTargetRole || (typeof profile?.target_role === 'string' ? profile.target_role.trim() : '');
+    if (!targetRole) {
+      return res.status(422).json({
+        error: { code: 'TARGET_ROLE_REQUIRED', message: 'Choose a supported target role in your profile or include one with the resume upload before running the role comparison.' },
+        supportedRoles: AIService.getSupportedRoles()
+      });
+    }
+    if (!AIService.getSupportedRoles().includes(targetRole)) {
+      return res.status(422).json({
+        error: { code: 'ROLE_BENCHMARK_UNAVAILABLE', message: 'No configured Career Hub benchmark exists for the selected target role.' },
+        supportedRoles: AIService.getSupportedRoles()
+      });
+    }
 
     // 1. Text extraction
     let extractedText = '';

@@ -263,6 +263,26 @@ try {
   const evidenceCountAfterValid = (database.prepare('SELECT COUNT(*) as count FROM career_evidence WHERE user_id = ?').get(signupBody.user.id) as { count: number }).count;
   assert.equal(evidenceCountAfterValid, evidenceCountBeforeInvalid + 1, 'valid assessment should persist exactly one evidence record');
 
+
+  // Resume analysis must not silently assign a default target role.
+  database.prepare('UPDATE profiles SET target_role = NULL WHERE user_id = ?').run(signupBody.user.id);
+  const noRoleResumeForm = new FormData();
+  noRoleResumeForm.append('resume', new Blob(['A real resume text sample.'], { type: 'text/plain' }), 'resume.txt');
+  const noRoleResume = await fetch(\`${baseUrl}/api/resume/upload\`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: noRoleResumeForm
+  });
+  assert.equal(noRoleResume.status, 422);
+  const noRoleResumeBody = await noRoleResume.json() as { error: { code: string } };
+  assert.equal(noRoleResumeBody.error.code, 'TARGET_ROLE_REQUIRED');
+  assert.equal(
+    (database.prepare('SELECT COUNT(*) as count FROM resumes WHERE user_id = ?').get(signupBody.user.id) as { count: number }).count,
+    0,
+    'resume upload without a target role must not persist a default-role analysis'
+  );
+  database.prepare('UPDATE profiles SET target_role = ? WHERE user_id = ?').run('AI / Machine Learning Engineer', signupBody.user.id);
+
   // Regenerating a roadmap must preserve previous roadmap history and tasks.
   const previousGeminiKey = process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_API_KEY;
