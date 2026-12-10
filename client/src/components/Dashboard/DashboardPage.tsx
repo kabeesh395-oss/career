@@ -94,18 +94,26 @@ export default function DashboardPage({ onNavigate, onStartOnboarding, initialTa
   const [partialLoadError, setPartialLoadError] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadError('');
+    setPartialLoadError('');
+    setAnalytics(null);
+    setNextAction(null);
+    setReadinessSnapshot(null);
+    setRoadmapData(null);
+
     async function load() {
-      try {
-        const [analyticsRes, actionRes, roadmapRes, readinessRes] = await Promise.all([
-          api('/analytics/dashboard').catch(() => null),
-          api('/career/next-best-action').catch(() => null),
-          api('/roadmap').catch(() => null),
-          api('/readiness/current').catch(() => null)
-        ]);
-        if (!analyticsRes && !actionRes && !roadmapRes && !readinessRes) {
-          setLoadError('Career Hub could not load dashboard data. Check your connection and try again.');
-          return;
-        }
+      const [analyticsRes, actionRes, roadmapRes, readinessRes] = await Promise.all([
+        api('/analytics/dashboard').catch(() => null),
+        api('/career/next-best-action').catch(() => null),
+        api('/roadmap').catch(() => null),
+        api('/readiness/current').catch(() => null)
+      ]);
+      if (cancelled) return;
+      if (!analyticsRes && !actionRes && !roadmapRes && !readinessRes) {
+        setLoadError('Career Hub could not load dashboard data. Check your connection and try again.');
+      } else {
         if (analyticsRes?.analytics) setAnalytics(analyticsRes.analytics);
         if (actionRes?.action) setNextAction(actionRes.action);
         if (readinessRes?.snapshot) setReadinessSnapshot(readinessRes.snapshot);
@@ -114,14 +122,12 @@ export default function DashboardPage({ onNavigate, onStartOnboarding, initialTa
         if (!analyticsRes || !actionRes || !roadmapRes || !readinessRes) {
           setPartialLoadError('Some dashboard data could not be loaded. Metrics from unavailable services are marked accordingly.');
         }
-      } catch {
-        setLoadError('Career Hub could not load dashboard data. Check your connection and try again.');
-      } finally {
-        setLoading(false);
       }
+      setLoading(false);
     }
-    load();
-  }, []);
+    void load();
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   if (loading) {
     return (

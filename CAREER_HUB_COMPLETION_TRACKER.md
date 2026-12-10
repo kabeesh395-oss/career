@@ -236,3 +236,9 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-10 Android unit assertion correction
 - Android CI now compiles the app and reaches unit execution after the learning-resource DAO ownership fix. The remaining failure was a test-only grammar mismatch: production feedback correctly says "do not establish", while the test expected "does not establish". Updated the assertion to match the user-visible disclosure.
 - Resume PDF/DOCX exporter and AI assistant unit suite are now compiling; exact-head unit result pending.
+
+
+## 2026-12-10 dashboard account-switch correctness
+- Dashboard data previously loaded only once per component mount (`useEffect([])`), so switching authenticated accounts without a full remount could retain the previous user's analytics/readiness in view. The dashboard now resets all account-derived state on `user.id` change, refetches the four user-scoped resources, and ignores stale responses after cleanup.
+- Added a regression test that switches the authenticated account and verifies the displayed readiness index changes from the first account's response to the second account's response.
+- Exact-head CI pending.
