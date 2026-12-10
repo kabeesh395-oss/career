@@ -482,6 +482,23 @@ try {
     'Private extracted resume text'
   );
 
+  const ownResumeMatch = await request('/api/resume/analyze-jd', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ jobDescription: 'Seeking TypeScript and PostgreSQL experience.', resumeId: 'resume_privacy_test' })
+  });
+  assert.equal(ownResumeMatch.status, 200);
+  const ownResumeMatchBody = await ownResumeMatch.json() as { candidateResumeUsed: boolean; resumeId: string };
+  assert.equal(ownResumeMatchBody.candidateResumeUsed, true);
+  assert.equal(ownResumeMatchBody.resumeId, 'resume_privacy_test');
+
+  const oversizedJobDescription = await request('/api/resume/analyze-jd', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ jobDescription: 'x'.repeat(30001) })
+  });
+  assert.equal(oversizedJobDescription.status, 422);
+
   const resumeListResponse = await request('/api/resume', { headers: authHeaders });
   assert.equal(resumeListResponse.status, 200);
   const resumeListBody = await resumeListResponse.json() as { resumes: Array<Record<string, unknown>> };
@@ -577,6 +594,13 @@ try {
     method: 'POST',
     body: JSON.stringify({ email: `other_resume_${Date.now()}@example.test`, password, fullName: 'Other User' })
   }).then(response => response.json()) as { token: string }).token;
+  const foreignResumeMatch = await request('/api/resume/analyze-jd', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${otherUserToken}` },
+    body: JSON.stringify({ jobDescription: 'Seeking TypeScript experience.', resumeId: 'resume_privacy_test' })
+  });
+  assert.equal(foreignResumeMatch.status, 404);
+
   const foreignWorkUpdate = await request(`/api/profile/work-experience/${workExperienceId}`, {
     method: 'PUT',
     headers: { Authorization: `Bearer ${otherUserToken}` },
