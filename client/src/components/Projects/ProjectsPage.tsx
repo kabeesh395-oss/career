@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<any[]>([]);
@@ -8,6 +9,8 @@ export default function ProjectsPage() {
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const { user } = useAuth();
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -18,21 +21,23 @@ export default function ProjectsPage() {
     skills_targeted: '',
   });
 
-  const loadProjects = async () => {
-    setError('');
-    try {
-      const data = await api('/projects');
-      setProjects(data.projects || []);
-    } catch (err: any) {
-      setError(err?.message || 'Failed to load projects.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadProjects();
-  }, []);
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    setProjects([]);
+    api('/projects')
+      .then(data => {
+        if (!cancelled) setProjects(data.projects || []);
+      })
+      .catch((err: any) => {
+        if (!cancelled) setError(err?.message || 'Failed to load projects.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   const handleSave = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -56,6 +61,7 @@ export default function ProjectsPage() {
 
   const handleDelete = async (id: string) => {
     setError('');
+    setDeleteConfirmId(null);
     try {
       await api(`/projects/${id}`, { method: 'DELETE' });
       setProjects(prev => prev.filter(p => p.id !== id));
@@ -66,6 +72,7 @@ export default function ProjectsPage() {
 
   const startEdit = (p: any) => {
     setError('');
+    setDeleteConfirmId(null);
     setForm({
       title: p.title || '',
       description: p.description || '',
@@ -265,22 +272,30 @@ export default function ProjectsPage() {
                 <button type="button" className="btn-secondary" style={{ fontSize: 12, padding: '6px 12px', minHeight: 36 }} onClick={() => startEdit(p)}>
                   Edit
                 </button>
-                <button
-                  type="button"
-                  style={{
-                    background: 'rgba(239,68,68,0.1)',
-                    border: '1px solid rgba(239,68,68,0.3)',
-                    borderRadius: 8,
-                    padding: '6px 12px',
-                    minHeight: 36,
-                    color: '#f87171',
-                    cursor: 'pointer',
-                    fontSize: 12,
-                  }}
-                  onClick={() => handleDelete(p.id)}
-                >
-                  Delete
-                </button>
+                {deleteConfirmId === p.id ? (
+                  <div role="group" aria-label={`Confirm deletion of ${p.title}`} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <span style={{ color: '#fca5a5', fontSize: 11 }}>Delete this project?</span>
+                    <button type="button" className="btn-secondary" onClick={() => handleDelete(p.id)} style={{ fontSize: 11, padding: '5px 8px' }}>Confirm delete</button>
+                    <button type="button" className="btn-secondary" onClick={() => setDeleteConfirmId(null)} style={{ fontSize: 11, padding: '5px 8px' }}>Cancel</button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    style={{
+                      background: 'rgba(239,68,68,0.1)',
+                      border: '1px solid rgba(239,68,68,0.3)',
+                      borderRadius: 8,
+                      padding: '6px 12px',
+                      minHeight: 36,
+                      color: '#f87171',
+                      cursor: 'pointer',
+                      fontSize: 12,
+                    }}
+                    onClick={() => setDeleteConfirmId(p.id)}
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
             </div>
           ))}
