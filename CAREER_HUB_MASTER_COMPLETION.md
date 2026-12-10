@@ -375,3 +375,5 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 
 ## 2026-12-10 Edge AI runtime capability correction
 - Removed claims that Qualcomm NPU inference, local PII stripping and audio evaluation are active. Runtime metadata now describes only existing server-side document extraction, deterministic role/skill catalog comparison, exact JD keyword overlap and deterministic text practice indicators. It explicitly states that NPU inference is not implemented or validated. HTTP regression coverage added; exact-head CI pending.
+
+- Follow-up account-switch hardening: login/signup now clear the previous profile immediately after the new identity is accepted, before the new `/auth/me` profile request completes. Added a deferred-response regression proving account A's profile is not visible while account B's profile is loading. Commit: `0fde5ccbfd16ca88e278d5a4679d8b24dd7e4ded`; test commit: `e60670c2fdfb7cf876cbd7e4c15c3f70860aa8d2`. Exact-head CI pending.
