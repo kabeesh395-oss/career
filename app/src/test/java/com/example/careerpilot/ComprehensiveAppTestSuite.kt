@@ -310,6 +310,46 @@ class ComprehensiveAppTestSuite {
             latestResume = null
         )
         assertEquals("No saved evidence must not receive a fabricated baseline match score", 0, emptyCandidateMatch.matchScore)
+
+        val genericCloudCandidate = JobMatcherEngine.evaluateJobMatch(
+            jobPosting = targetPosting,
+            userProfile = UserProfile(id = "generic_cloud_user", fullName = "Cloud Candidate", targetRole = "Cloud Engineer", experienceYears = 0f),
+            skills = emptyList(),
+            projects = listOf(PortfolioProject(
+                id = 2,
+                title = "Distributed Container Project",
+                description = "A distributed service using a generic message queue and cache with JavaScript tests.",
+                repositoryUrl = "",
+                liveUrl = "",
+                status = "completed",
+                technologies = "JavaScript, Containers, Cache",
+                skillsTargeted = "Cloud"
+            )),
+            latestResume = null
+        )
+        assertFalse("Generic cloud wording must not claim GCP", genericCloudCandidate.matchedKeywords.contains("GCP"))
+        assertFalse("Distributed architecture must not claim microservices", genericCloudCandidate.matchedKeywords.contains("Microservices"))
+        assertFalse("A message queue must not claim Kafka", genericCloudCandidate.matchedKeywords.contains("Kafka"))
+        assertFalse("A generic cache must not claim Redis", genericCloudCandidate.matchedKeywords.contains("Redis"))
+        assertFalse("Containers must not claim Docker", genericCloudCandidate.matchedKeywords.contains("Docker"))
+
+        val javascriptOnlyCandidate = JobMatcherEngine.evaluateJobMatch(
+            jobPosting = JobMatcherEngine.PRESET_JOB_POSTINGS.first { it.id == "preset_meta_fullstack" },
+            userProfile = UserProfile(id = "javascript_user", fullName = "JavaScript Candidate", experienceYears = 0f),
+            skills = emptyList(),
+            projects = listOf(PortfolioProject(
+                id = 3,
+                title = "Test Projects",
+                description = "JavaScript tests for projects.",
+                repositoryUrl = "",
+                liveUrl = "",
+                status = "completed",
+                technologies = "JavaScript",
+                skillsTargeted = ""
+            )),
+            latestResume = null
+        )
+        assertFalse("JavaScript and incidental 'ts' substrings must not claim TypeScript", javascriptOnlyCandidate.matchedKeywords.contains("TypeScript"))
     }
 
     // =========================================================================
