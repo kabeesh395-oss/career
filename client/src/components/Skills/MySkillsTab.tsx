@@ -40,7 +40,9 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
   const [draftLevels, setDraftLevels] = useState<Record<string, number>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
 
-  const loadSkills = async (isCurrent: () => boolean = () => true) => {
+  const loadSkills = async (isCurrent?: () => boolean) => {
+    const requestedUserId = user?.id;
+    const stillCurrent = isCurrent || (() => Boolean(requestedUserId) && activeUserId.current === requestedUserId);
     setLoading(true);
     setError('');
     try {
@@ -48,13 +50,13 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
         api('/profile'),
         api('/career/skills-catalog'),
       ]);
-      if (!isCurrent()) return;
+      if (!stillCurrent()) return;
       setUserSkills(profileRes?.skills || []);
       setCatalog(catalogRes?.skills || []);
     } catch (err: any) {
-      if (isCurrent()) setError(err?.message || 'Failed to load skills catalog and profile skills.');
+      if (stillCurrent()) setError(err?.message || 'Failed to load skills catalog and profile skills.');
     } finally {
-      if (isCurrent()) setLoading(false);
+      if (stillCurrent()) setLoading(false);
     }
   };
 
