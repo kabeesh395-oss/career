@@ -403,3 +403,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-10 privacy documentation accuracy
 - Replaced the obsolete zero-cloud/GDPR-compliance document, which contradicted the live web cookie-auth flow and actual Gemini/Firestore/server-side data paths. The revised document describes web SQLite and server-side resume storage, Android Room plus optional Firebase/Firestore sync, optional Gemini cloud processing, browser cookie+CSRF and native bearer authentication, account-deletion limits, heuristic-score limitations, and deployment-dependent retention/security controls.
 - Documentation correction commit: `a5094383269cae4192556df0b4ef6cdbfee29904`. Documentation accuracy is source-reviewed; exact-head quality gate still pending.
+
+
+## 2026-12-10 navigation accessibility correction
+- Sidebar navigation used ARIA menu/menuitem roles without implementing the required menu keyboard interaction model. Replaced these roles with a labeled navigation landmark and native buttons, preserving standard Tab/Enter/Space behavior.
+- The AppHeader brand logo was a clickable div; converted it to a named native button so it is keyboard accessible.
+- Updated Sidebar tests and added an AppHeader brand-navigation regression. Exact-head client CI pending.
+- Commits: `d417d786b79f181f1c0a5c8cfd9795cb973d0e48`, `1b3742b54ad054e6a55a57104a14a8f669a32341`, `0ee9d3d0010a265ce72d98cf8ac072716126b16e`, `0a0223c9422ddbf9ebf66b03aa63a8b92237620c`.
