@@ -57,6 +57,35 @@ describe('Career roadmap journey', () => {
     expect(api).toHaveBeenCalledTimes(2);
   });
 
+  it('does not apply a previous account roadmap generation after switching accounts', async () => {
+    let userId = 'roadmap-user-a';
+    let resolveGeneration: ((value: any) => void) | undefined;
+    vi.mocked(AuthContextModule.useAuth).mockImplementation(() => ({ user: { id: userId } } as any));
+    vi.spyOn(apiClient, 'api').mockImplementation(async (endpoint: string) => {
+      if (endpoint === '/roadmap') return {
+        roadmap: { id: userId, title: userId === 'roadmap-user-a' ? 'Account A Roadmap' : 'Account B Roadmap', progress_percent: 0, completed_tasks: 0, total_tasks: 0 },
+        items: []
+      };
+      if (endpoint === '/roadmap/generate') return await new Promise(resolve => { resolveGeneration = resolve; });
+      return {};
+    });
+
+    const view = render(<RoadmapPage />);
+    expect(await screen.findByText('Account A Roadmap')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate from Gaps' }));
+    await waitFor(() => expect(resolveGeneration).toBeTypeOf('function'));
+
+    userId = 'roadmap-user-b';
+    view.rerender(<RoadmapPage />);
+    expect(await screen.findByText('Account B Roadmap')).toBeTruthy();
+    resolveGeneration?.({
+      roadmap: { id: 'old-account', title: 'Stale Account A Result', progress_percent: 100, completed_tasks: 1, total_tasks: 1 },
+      items: []
+    });
+    await waitFor(() => expect(screen.queryByText(/Stale Account A Result/)).toBeNull());
+    expect(screen.getByText('Account B Roadmap')).toBeTruthy();
+  });
+
   it('loads persisted milestones, expands guidance, toggles completion and regenerates from gaps', async () => {
     render(<RoadmapPage />);
     expect(await screen.findByText('Build a tested REST API')).toBeTruthy();
