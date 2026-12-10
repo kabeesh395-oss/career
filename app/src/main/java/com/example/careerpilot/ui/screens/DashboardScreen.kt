@@ -169,7 +169,7 @@ fun DashboardScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (latestResumeAudit != null) {
-                                    StatusBadge(text = "ATS: ${latestResumeAudit!!.overallScore}%", statusType = "primary")
+                                    StatusBadge(text = "Resume fit: ${latestResumeAudit!!.overallScore}%", statusType = "primary")
                                 } else {
                                     StatusBadge(text = "No Resume Audit", statusType = "neutral")
                                 }
