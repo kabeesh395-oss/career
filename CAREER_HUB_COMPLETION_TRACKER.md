@@ -427,3 +427,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Added a keyboard-only skip link to the authenticated app shell and a focusable main-content landmark.
 - Added consistent `:focus-visible` outlines for buttons, links and custom button-role controls. Removed the Sidebar's inline outline suppression so the global focus indicator remains visible.
 - Added an AppContent regression for the skip link and main landmark. Exact-head client CI pending.
+
+
+## 2026-12-10 production dependency security gate
+- The workflow previously reported npm advisories but allowed the quality gate to continue regardless of high/critical runtime dependency vulnerabilities. Added explicit `npm audit --omit=dev --audit-level=high` enforcement for both server and client after compatible lockfile remediation.
+- Development-only advisories remain reported separately; production dependency high/critical findings now fail CI instead of being informational only. Exact-head CI required.
