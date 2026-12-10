@@ -329,3 +329,10 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Account changes now clear any open project editor, edit target, pending delete confirmation and unsaved form fields before loading the new account's projects. A missing authenticated user ID also prevents an unnecessary protected API request.
 - Extended the account-switch regression to open an edit form for account A, switch to account B, and assert the prior edit form is no longer rendered.
 - Exact-head client CI pending.
+
+
+## 2026-12-10 project portfolio analytics
+- The authenticated analytics API already returns account-scoped total and completed project counts; the dashboard previously omitted this available data.
+- Added a Project Portfolio analytics card with saved total/completed counts and a no-data state.
+- Added a frontend regression for the populated project metrics.
+- Implementation commit: `960ee5efcf718901d1dfb5474e105ee07ae25f32`; regression commit: `52eea8c8e9b3c2bb1a17a7f6d42517645dc9cc17`. Exact-head CI pending.
