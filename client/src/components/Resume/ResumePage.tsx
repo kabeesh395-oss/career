@@ -10,6 +10,8 @@ interface ResumePageProps {
 
 export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
   const { user } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
   const [activeTab, setActiveTab] = useState<'resume' | 'job_description'>(initialTab);
   const [resumes, setResumes] = useState<any[]>([]);
   const [latestAnalysis, setLatestAnalysis] = useState<any>(null);
@@ -115,6 +117,9 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
   };
 
   const executeUploadAndAnalysis = async (file: File) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setError('');
     setProcessingStep('uploading');
 
@@ -127,6 +132,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
         body: formData,
       });
 
+      if (!isCurrentUser()) return;
       setResumes(prev => [data.resume, ...prev.filter(r => r.id !== data.resume.id)]);
       setLatestAnalysis(data.analysis || null);
       setSelectedResumeId(data.resume.id);
@@ -134,8 +140,10 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
 
       if (fileRef.current) fileRef.current.value = '';
     } catch (err: any) {
-      setError(err?.message || 'Resume upload or text extraction failed. Please verify the file format.');
-      setProcessingStep('error');
+      if (isCurrentUser()) {
+        setError(err?.message || 'Resume upload or text extraction failed. Please verify the file format.');
+        setProcessingStep('error');
+      }
     }
   };
 
@@ -148,9 +156,13 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
   };
 
   const deleteResume = async (id: string) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setError('');
     try {
       await api(`/resume/${id}`, { method: 'DELETE' });
+      if (!isCurrentUser()) return;
       let nextSelected = selectedResumeId;
       setResumes(prev => {
         const remaining = prev.filter(r => r.id !== id);
@@ -161,17 +173,21 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
       });
       setSelectedResumeId(nextSelected);
       if (latestAnalysis?.resume_id === id) {
-        await loadResumes();
+        await loadResumes(isCurrentUser);
       }
     } catch (err: any) {
-      setError(err?.message || 'Failed to delete resume.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to delete resume.');
     }
   };
 
   const downloadResumeDocx = async (id: string) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setError('');
     try {
       const blob = await apiBlob(`/resume/${encodeURIComponent(id)}/export?format=docx`);
+      if (!isCurrentUser()) return;
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = objectUrl;
@@ -181,11 +197,14 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch (err: any) {
-      setError(err?.message || 'Could not export the resume as DOCX.');
+      if (isCurrentUser()) setError(err?.message || 'Could not export the resume as DOCX.');
     }
   };
 
   const printResumePdf = async (id: string) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       setError('Allow pop-ups to open the print view, then choose Save as PDF.');
@@ -196,6 +215,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
     setError('');
     try {
       const content = await api('/resume/' + encodeURIComponent(id) + '/content') as { filename: string; text: string };
+      if (!isCurrentUser()) { printWindow.close(); return; }
       const escaped = content.text.replace(/[&<>]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[character]!));
       const title = content.filename.replace(/[&<>"]/g, '');
       printWindow.document.open();
@@ -210,18 +230,22 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
       printWindow.document.close();
     } catch (err: any) {
       printWindow.close();
-      setError(err?.message || 'Could not prepare the resume print view.');
+      if (isCurrentUser()) setError(err?.message || 'Could not prepare the resume print view.');
     }
   };
 
-  const refreshProfileResume = async () => {
+  const refreshProfileResume = async (isCurrentUser: () => boolean = () => true) => {
     const builder = await api('/resume/builder');
+    if (!isCurrentUser()) return;
     setBuilderText(builder.resumeText || '');
     setWorkExperiences(builder.workExperiences || []);
   };
 
   const saveWorkExperience = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setWorkExperienceError('');
     setWorkExperienceSaving(true);
     try {
@@ -230,13 +254,14 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
         ? `/profile/work-experience/${encodeURIComponent(editingWorkExperienceId)}`
         : '/profile/work-experience';
       await api(endpoint, { method: editingWorkExperienceId ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+      if (!isCurrentUser()) return;
       setEditingWorkExperienceId('');
       setWorkExperienceForm({ companyName: '', jobTitle: '', employmentType: 'full_time', location: '', startDate: '', endDate: '', isCurrent: false, description: '' });
-      await refreshProfileResume();
+      await refreshProfileResume(isCurrentUser);
     } catch (err: any) {
-      setWorkExperienceError(err?.message || 'Could not save this work experience entry.');
+      if (isCurrentUser()) setWorkExperienceError(err?.message || 'Could not save this work experience entry.');
     } finally {
-      setWorkExperienceSaving(false);
+      if (isCurrentUser()) setWorkExperienceSaving(false);
     }
   };
 
@@ -252,23 +277,31 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
   };
 
   const deleteWorkExperience = async (id: string) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setWorkExperienceError('');
     try {
       await api(`/profile/work-experience/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!isCurrentUser()) return;
       if (editingWorkExperienceId === id) {
         setEditingWorkExperienceId('');
         setWorkExperienceForm({ companyName: '', jobTitle: '', employmentType: 'full_time', location: '', startDate: '', endDate: '', isCurrent: false, description: '' });
       }
-      await refreshProfileResume();
+      await refreshProfileResume(isCurrentUser);
     } catch (err: any) {
-      setWorkExperienceError(err?.message || 'Could not delete this work experience entry.');
+      if (isCurrentUser()) setWorkExperienceError(err?.message || 'Could not delete this work experience entry.');
     }
   };
 
   const downloadProfileResumeDocx = async () => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setError('');
     try {
       const blob = await apiBlob('/resume/builder/export?format=docx');
+      if (!isCurrentUser()) return;
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = objectUrl;
@@ -278,11 +311,14 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch (err: any) {
-      setError(err?.message || 'Could not export the profile resume as DOCX.');
+      if (isCurrentUser()) setError(err?.message || 'Could not export the profile resume as DOCX.');
     }
   };
 
   const printProfileResumePdf = async () => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
       setError('Allow pop-ups to open the profile resume print view, then choose Save as PDF.');
@@ -293,6 +329,7 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
     setError('');
     try {
       const content = await api('/resume/builder/content') as { filename: string; text: string };
+      if (!isCurrentUser()) { printWindow.close(); return; }
       const escaped = content.text.replace(/[&<>]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[character]!));
       printWindow.onload = () => printWindow.print();
       printWindow.document.open();
@@ -304,13 +341,15 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
       printWindow.document.close();
     } catch (err: any) {
       printWindow.close();
-      setError(err?.message || 'Could not prepare the profile resume print view.');
+      if (isCurrentUser()) setError(err?.message || 'Could not prepare the profile resume print view.');
     }
   };
 
   const handleAnalyzeJobDescription = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!jdText.trim()) return;
+    if (!user?.id || !jdText.trim()) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
 
     setJdAnalyzing(true);
     setJdError('');
@@ -323,11 +362,11 @@ export default function ResumePage({ initialTab = 'resume' }: ResumePageProps) {
         }),
       });
 
-      setJdAnalysisResult(data.analysis);
+      if (isCurrentUser()) setJdAnalysisResult(data.analysis);
     } catch (err: any) {
-      setJdError(err?.message || 'Failed to analyze job description.');
+      if (isCurrentUser()) setJdError(err?.message || 'Failed to analyze job description.');
     } finally {
-      setJdAnalyzing(false);
+      if (isCurrentUser()) setJdAnalyzing(false);
     }
   };
 
