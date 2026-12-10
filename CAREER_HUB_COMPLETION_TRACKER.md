@@ -398,3 +398,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Added an authenticated HTTP regression that forces an unlink failure, verifies the account and resume row remain, then repairs the file path and verifies a successful retry removes the file and account.
 - Updated privacy documentation to describe the actual deletion guarantees and limitation. Exact-head backend CI pending.
 - Implementation: `63c65bfbff46ded3066a6b289a4b4a426395a6cb`; test: `0aa1063b91e8e7c06372e93bcb33fb9c9233a0d0`; privacy docs: `5e67ba21caf5439e86ff85c3ea0edd08eb7cd6b9`.
+
+
+## 2026-12-10 privacy documentation accuracy
+- Replaced the obsolete zero-cloud/GDPR-compliance document, which contradicted the live web cookie-auth flow and actual Gemini/Firestore/server-side data paths. The revised document describes web SQLite and server-side resume storage, Android Room plus optional Firebase/Firestore sync, optional Gemini cloud processing, browser cookie+CSRF and native bearer authentication, account-deletion limits, heuristic-score limitations, and deployment-dependent retention/security controls.
+- Documentation correction commit: `a5094383269cae4192556df0b4ef6cdbfee29904`. Documentation accuracy is source-reviewed; exact-head quality gate still pending.
