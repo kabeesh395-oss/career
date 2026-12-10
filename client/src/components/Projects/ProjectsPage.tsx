@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 
@@ -21,6 +21,8 @@ export default function ProjectsPage() {
   const [editId, setEditId] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const { user } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -39,6 +41,7 @@ export default function ProjectsPage() {
     setShowForm(false);
     setEditId(null);
     setDeleteConfirmId(null);
+    setSaving(false);
     setForm({
       title: '', description: '', repository_url: '', live_url: '',
       status: 'in_progress', technologies: '', skills_targeted: ''
@@ -62,32 +65,38 @@ export default function ProjectsPage() {
 
   const handleSave = async (e?: React.FormEvent) => {
     e?.preventDefault();
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setSaving(true);
     setError('');
     try {
       if (editId) {
         const data = await api(`/projects/${editId}`, { method: 'PUT', body: JSON.stringify(form) });
-        setProjects(prev => prev.map(p => (p.id === editId ? data.project : p)));
+        if (isCurrentUser()) setProjects(prev => prev.map(p => (p.id === editId ? data.project : p)));
       } else {
         const data = await api('/projects', { method: 'POST', body: JSON.stringify(form) });
-        setProjects(prev => [data.project, ...prev]);
+        if (isCurrentUser()) setProjects(prev => [data.project, ...prev]);
       }
-      resetForm();
+      if (isCurrentUser()) resetForm();
     } catch (err: any) {
-      setError(err?.message || 'Failed to save project.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to save project.');
     } finally {
-      setSaving(false);
+      if (isCurrentUser()) setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setError('');
     setDeleteConfirmId(null);
     try {
       await api(`/projects/${id}`, { method: 'DELETE' });
-      setProjects(prev => prev.filter(p => p.id !== id));
+      if (isCurrentUser()) setProjects(prev => prev.filter(p => p.id !== id));
     } catch (err: any) {
-      setError(err?.message || 'Failed to delete project.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to delete project.');
     }
   };
 
