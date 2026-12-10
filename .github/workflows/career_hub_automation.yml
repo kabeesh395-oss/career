@@ -329,4 +329,4 @@ jobs:
           retention-days: 1
 
       - name: Run Client Tests
-        run: npm test -- --maxWorkers=2
+        run: npm test -- --pool=forks --maxWorkers=1
