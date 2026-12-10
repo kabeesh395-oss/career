@@ -5,7 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
-import org.json.JSONObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -84,7 +85,9 @@ object GeminiClient {
         val cleaned = raw.trim()
             .replace(Regex("^```(?:json)?\\s*|\\s*```$"), "")
             .trim()
-        return runCatching { JSONObject(cleaned).optString("status") == "ok" }.getOrDefault(false)
+        return runCatching {
+            json.parseToJsonElement(cleaned).jsonObject["status"]?.jsonPrimitive?.content == "ok"
+        }.getOrDefault(false)
     }
 
     suspend fun verifyConnectivity(): GeminiConnectivityResult {
