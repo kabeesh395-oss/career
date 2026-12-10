@@ -129,6 +129,34 @@ try {
   const protectedProfile = await request('/api/profile', { headers: authHeaders });
   assert.equal(protectedProfile.status, 200);
 
+  const unsafeProjectUrl = await request('/api/projects', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ title: 'Unsafe Link Project', repository_url: 'javascript:alert(1)' })
+  });
+  assert.equal(unsafeProjectUrl.status, 422, 'project links must reject executable URL schemes');
+
+  const unsafeLiveUrl = await request('/api/projects', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ title: 'Unsafe Live Link', live_url: 'data:text/html,malicious' })
+  });
+  assert.equal(unsafeLiveUrl.status, 422, 'live demo links must reject non-HTTP URL schemes');
+
+  const blankProjectTitle = await request('/api/projects', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ title: '   ' })
+  });
+  assert.equal(blankProjectTitle.status, 422, 'project titles must contain visible non-whitespace text');
+
+  const safeProject = await request('/api/projects', {
+    method: 'POST',
+    headers: authHeaders,
+    body: JSON.stringify({ title: 'Safe Portfolio Project', repository_url: 'https://github.com/example/safe-project' })
+  });
+  assert.equal(safeProject.status, 201, 'valid HTTPS project links must remain supported');
+
   const database = getDatabase();
 
   const signupProfile = database.prepare('SELECT headline, experience_years, target_role, onboarding_completed FROM profiles WHERE user_id = ?')
