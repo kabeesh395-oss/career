@@ -470,3 +470,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Workflow runs `48491769210` and `48491801785` failed immediately before creating any jobs. Inspection of the exact workflow revision found duplicate `timeout-minutes` keys in `client-verification` (20 and 30), introduced while adding bounded job runtimes.
 - Removed the duplicate and retained one 30-minute client timeout; backend and Android jobs each have one timeout. Static inspection now finds exactly one timeout key per bounded job.
 - Fix commit: `06c6221acc21d9374310105b1b45a88434c56d09`. A subsequent exact-head quality gate must complete before marking this correction verified.
+
+
+## 2026-12-10 Edge AI diagnostics retry recovery
+- Edge AI status previously displayed a network error without a retry action. The status loader now re-enters its loading state on retry, surfaces an accessible alert, and offers a retry button.
+- Added a UI regression for a failed status request followed by a successful recovery. Exact-head client CI pending.
