@@ -454,3 +454,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - The production environment example exposed `RATE_LIMIT_MAX` and `AI_RATE_LIMIT_MAX`, but the Express limiters ignored them and hardcoded 100/10; authentication limits were also hardcoded.
 - Added bounded positive-integer parsing for all three environment settings, retaining safe defaults for invalid, zero, negative, fractional or excessive values. Added `AUTH_RATE_LIMIT_MAX=20` to the environment example.
 - Added a pure parsing regression and wired it into backend CI. Exact-head CI pending.
+
+
+## 2026-12-10 bounded CI runtimes
+- Added bounded job timeouts to prevent a stuck test worker from blocking the quality gate indefinitely: backend 30 minutes, client 20 minutes, Android/emulator 45 minutes.
+- Commit: `d5b36780f0e4e9cbc0056cd8528371fa9ec5324e`. The earlier exact-head run #48487878358 remains in progress on its client test step; the new limits apply to subsequent runs only.
