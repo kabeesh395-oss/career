@@ -21,6 +21,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 - Android Compose journey on #395 failed before running tests: `cmd: Can't find service: package` during test APK installation after emulator boot. Added an explicit package-manager readiness wait before instrumentation; test coverage remains enabled and verification is pending.
 
+- Quality Gate #399 client suite: 91 passed / 1 failed. The new upload-format regression queried the hidden input before the initial data load completed; corrected the test to wait for the upload panel. No app code was changed in this follow-up; exact-head verification pending.
+
 ## Product status
 
 | Area | Status | Evidence / remaining work |

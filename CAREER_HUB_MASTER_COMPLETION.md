@@ -83,6 +83,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 7. Verify production deployment only when deployment access and build quota are available.
 8. Obtain explicit merge approval for PR #11 and PR #12. Neither is merged.
 
+## 2026-12-10 resume upload regression test timing correction
+
+- Quality Gate #399 client suite reported 91 passed / 1 failed. The new format-alignment test queried the file input before the component finished loading its initial resume/profile data; the input is rendered after loading completes. Updated the test to wait for the upload panel before inspecting the accepted formats. Product code is unchanged by this test-only correction. Exact-head CI pending.
+
 ## 2026-12-10 Android emulator install diagnosis
 
 - Quality Gate #395 (`48495370835`) completed with Android Compose journey failure. The emulator reached `Emulator booted`, but the test runner started zero tests because `cmd: Can't find service: package` caused test APK installation to fail. This is an emulator system-service readiness failure, not an app assertion failure.

@@ -61,6 +61,7 @@ describe('Resume export journey', () => {
 
   it('advertises only resume formats supported by the server parser', async () => {
     render(<ResumePage />);
+    await screen.findByText('Upload Candidate Resume');
     const fileInput = document.getElementById('resume-file-input') as HTMLInputElement;
     expect(fileInput.accept).toBe('.pdf,.txt,.docx');
     expect(screen.getByText(/Supports PDF, TXT, and DOCX up to 10MB/)).toBeTruthy();
