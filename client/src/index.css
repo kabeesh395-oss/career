@@ -268,6 +268,32 @@ code, pre, .font-mono {
   color: #64748b;
 }
 
+/* Keep keyboard focus visible across native and custom interactive controls. */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+/* Skip navigation is hidden until keyboard focus reaches it. */
+.skip-link {
+  position: fixed;
+  top: -60px;
+  left: 12px;
+  z-index: 10001;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 12px;
+}
+
 /* Badge System */
 .badge {
   display: inline-flex;
