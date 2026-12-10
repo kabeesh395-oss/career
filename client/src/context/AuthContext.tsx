@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { api, setToken, clearToken, isNativePlatform } from '../api/client';
 
 interface User {
@@ -41,8 +41,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  // Prevent late auth/profile responses from restoring a session after logout or replacing a newer login.
+  const sessionEpoch = useRef(0);
 
   const restoreSession = useCallback(async () => {
+    const requestEpoch = sessionEpoch.current;
     if (!isNativePlatform() && localStorage.getItem('cp_logout_pending') === '1') {
       try {
         await api('/auth/logout', { method: 'POST' });
@@ -52,27 +55,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           localStorage.removeItem('cp_logout_pending');
         }
       } finally {
-        setUser(null);
-        setProfile(null);
-        setLoading(false);
+        if (requestEpoch === sessionEpoch.current) {
+          setUser(null);
+          setProfile(null);
+          setLoading(false);
+        }
       }
       return;
     }
     try {
       const data = await api('/auth/me');
+      if (requestEpoch !== sessionEpoch.current) return;
       setUser(data.user);
       setProfile(data.profile);
     } catch {
+      if (requestEpoch !== sessionEpoch.current) return;
       clearToken();
       setUser(null);
       setProfile(null);
     } finally {
-      setLoading(false);
+      if (requestEpoch === sessionEpoch.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     const handleUnauthorized = () => {
+      sessionEpoch.current += 1;
       clearToken();
       setUser(null);
       setProfile(null);
@@ -89,10 +97,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [restoreSession]);
 
   const login = async (email: string, password: string) => {
+    const requestEpoch = ++sessionEpoch.current;
     const data = await api('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
+    if (requestEpoch !== sessionEpoch.current) return;
     if (data.token) setToken(data.token);
     if (!isNativePlatform()) localStorage.removeItem('cp_logout_pending');
     setUser(data.user);
@@ -100,10 +110,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signup = async (email: string, password: string, fullName: string) => {
+    const requestEpoch = ++sessionEpoch.current;
     const data = await api('/auth/signup', {
       method: 'POST',
       body: JSON.stringify({ email, password, fullName }),
     });
+    if (requestEpoch !== sessionEpoch.current) return;
     if (data.token) setToken(data.token);
     if (!isNativePlatform()) localStorage.removeItem('cp_logout_pending');
     setUser(data.user);
@@ -111,6 +123,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    const requestEpoch = ++sessionEpoch.current;
     try {
       await api('/auth/logout', { method: 'POST' });
       if (!isNativePlatform()) localStorage.removeItem('cp_logout_pending');
@@ -118,6 +131,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // A browser keeps an offline logout intent until its HttpOnly cookie can be revoked.
       if (!isNativePlatform()) localStorage.setItem('cp_logout_pending', '1');
     } finally {
+      if (requestEpoch !== sessionEpoch.current) return;
       clearToken();
       setUser(null);
       setProfile(null);
@@ -128,8 +142,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const refreshProfile = async (): Promise<boolean> => {
+    const requestEpoch = sessionEpoch.current;
     try {
       const data = await api('/auth/me');
+      if (requestEpoch !== sessionEpoch.current) return false;
       setUser(data.user);
       setProfile(data.profile);
       return true;
