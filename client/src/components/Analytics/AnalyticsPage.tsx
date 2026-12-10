@@ -104,7 +104,7 @@ export default function AnalyticsPage() {
         {/* 1. Resume Pillar */}
         <div className="glass-card" style={{ padding: 20 }}>
           <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', marginBottom: 6 }}>
-            Resume Analyses
+            Resume Practice Indicator
           </div>
           {analytics?.resume?.hasData ? (
             <div>
@@ -112,17 +112,17 @@ export default function AnalyticsPage() {
                 {analytics.resume.overallScore}%
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1' }}>
-                Latest ATS Score · {analytics.resume.totalUploaded} uploaded
+                Deterministic resume indicator · {analytics.resume.totalUploaded} uploaded
               </div>
               <div style={{ fontSize: 11, color: '#64748b', marginTop: 8 }}>
-                Impact: {analytics.resume.impactScore}% · Brevity: {analytics.resume.brevityScore}%
+                Heuristic components: impact {analytics.resume.impactScore}% · length {analytics.resume.brevityScore}%
               </div>
             </div>
           ) : (
             <div style={{ padding: '8px 0', color: '#64748b', fontSize: 13 }}>
               No data yet
               <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>
-                Upload a resume to see ATS metrics.
+                Upload a resume to see a structural practice indicator.
               </div>
             </div>
           )}
