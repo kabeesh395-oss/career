@@ -1,7 +1,14 @@
 import { deflateRawSync } from 'node:zlib';
 
 function escapeXml(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const xmlSafeText = Array.from(value).filter(character => {
+    const codePoint = character.codePointAt(0)!;
+    return codePoint === 0x09 || codePoint === 0x0A || codePoint === 0x0D ||
+      (codePoint >= 0x20 && codePoint <= 0xD7FF) ||
+      (codePoint >= 0xE000 && codePoint <= 0xFFFD) ||
+      (codePoint >= 0x10000 && codePoint <= 0x10FFFF);
+  }).join('');
+  return xmlSafeText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
 
