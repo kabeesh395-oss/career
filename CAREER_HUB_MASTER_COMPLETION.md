@@ -83,6 +83,10 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 7. Verify production deployment only when deployment access and build quota are available.
 8. Obtain explicit merge approval for PR #11 and PR #12. Neither is merged.
 
+## 2026-12-10 Android emulator bounded package-list check
+
+- Run #404 passed backend, frontend (22 files / 93 tests), secret scan, repository inspection, dependency remediation, Android JVM tests and APK build/upload. Its Compose UI journey remained in progress without retrievable logs. Hardened the emulator check again: it now polls the actual `cmd package list packages` response with a 10-second per-probe timeout, requires real `package:` entries, and caps the instrumentation Gradle command at 20 minutes. This prevents a hung package-manager command or instrumentation run from blocking the latest PR gate indefinitely. The new exact-head run will verify the change.
+
 ## 2026-12-10 dashboard readiness gate and Android CI correction
 
 - Dashboard readiness no longer falls back to `hasSufficientData`: that field represents career activity (for example a saved project), not readiness calibration. A numeric readiness value now requires a persisted snapshot with positive evidence confidence. Added a regression where project activity exists but readiness confidence is zero.

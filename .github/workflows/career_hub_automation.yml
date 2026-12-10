@@ -252,22 +252,21 @@ jobs:
             package_manager_ready=false
             package_check_output=""
             for attempt in $(seq 1 24); do
-              package_check_output="$(timeout 10s adb shell service check package 2>&1 || true)"
-              if grep -q "Service package: found" <<< "$package_check_output"; then
+              # Check the actual package-list response, with a timeout so a wedged
+              # package service cannot hold the emulator job indefinitely.
+              package_check_output="$(timeout 10s adb shell cmd package list packages 2>&1 || true)"
+              if grep -q '^package:' <<< "$package_check_output"; then
                 package_manager_ready=true
                 break
               fi
               sleep 5
             done
-            # Bound each adb probe and require the actual Android package service,
-            # rather than trusting emulator boot-complete alone.
             if [[ "$package_manager_ready" != "true" ]]; then
-              echo "Android package manager did not become ready after 24 bounded checks."
+              echo "Android package manager did not return package entries after 24 bounded checks."
               printf '%s\n' "$package_check_output"
               exit 1
             fi
-            adb shell cmd package list packages >/dev/null
-            ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace
+            timeout 20m ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace
 
       - name: Upload Android Instrumentation Test Reports
         if: always()

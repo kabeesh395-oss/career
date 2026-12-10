@@ -31,6 +31,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Restored Android `assembleDebug` and debug APK artifact upload (14-day retention) in the current workflow.
 - Replaced unbounded package-manager probing with bounded `adb` timeouts and explicit Android package-service readiness before Compose instrumentation.
 
+- Run #404: backend and frontend passed (22 files / 93 tests); secret scanner and repository inspection passed; dependency audit reported zero vulnerabilities; Android JVM tests and debug APK build/artifact passed. Compose UI journey remained in progress. Updated Android emulator polling to bound the actual package-list command and cap instrumentation at 20 minutes; next exact-head run must verify.
+
 ## Product status
 
 | Area | Status | Evidence / remaining work |
