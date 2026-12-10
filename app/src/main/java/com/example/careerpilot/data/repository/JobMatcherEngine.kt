@@ -138,7 +138,7 @@ object JobMatcherEngine {
         val missingRequired = mutableListOf<String>()
         for (kw in jobPosting.requiredKeywords) {
             val kwLower = kw.lowercase()
-            if (candidateCorpus.contains(kwLower) || isFuzzySkillMatch(kwLower, candidateCorpus)) {
+            if (containsKeyword(candidateCorpus, kwLower) || isFuzzySkillMatch(kwLower, candidateCorpus)) {
                 matchedRequired.add(kw)
             } else {
                 missingRequired.add(kw)
@@ -227,22 +227,29 @@ object JobMatcherEngine {
         )
     }
 
+    private fun containsKeyword(corpus: String, keyword: String): Boolean {
+        val tokens = keyword.lowercase().trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return false
+        val phrasePattern = tokens.joinToString("\\\\s+") { Regex.escape(it) }
+        return Regex("(?<![a-z0-9])$phrasePattern(?![a-z0-9])").containsMatchIn(corpus)
+    }
+
     private fun isFuzzySkillMatch(kw: String, corpus: String): Boolean {
         // Accept explicit aliases only. Generic concepts such as "cloud", "distributed",
         // "cache", "container", "JavaScript", or the substring "ts" are not proof of
         // a specific platform or language and must not inflate keyword alignment.
         return when (kw) {
-            "gcp", "google cloud" -> corpus.contains("gcp") || corpus.contains("google cloud")
-            "aws" -> corpus.contains("aws") || corpus.contains("amazon web services")
-            "ci/cd" -> corpus.contains("ci/cd") || corpus.contains("continuous integration") ||
-                corpus.contains("continuous delivery") || corpus.contains("github actions")
-            "microservices" -> corpus.contains("microservices") || corpus.contains("microservice")
-            "grpc" -> corpus.contains("grpc") || corpus.contains("protobuf")
-            "kafka" -> corpus.contains("kafka")
-            "redis" -> corpus.contains("redis")
-            "typescript" -> corpus.contains("typescript") || Regex("\\bts\\b").containsMatchIn(corpus)
-            "docker" -> corpus.contains("docker")
-            "kubernetes" -> corpus.contains("kubernetes") || Regex("\\bk8s\\b").containsMatchIn(corpus)
+            "gcp", "google cloud" -> containsKeyword(corpus, "gcp") || containsKeyword(corpus, "google cloud")
+            "aws" -> containsKeyword(corpus, "aws") || containsKeyword(corpus, "amazon web services")
+            "ci/cd" -> containsKeyword(corpus, "ci/cd") || containsKeyword(corpus, "continuous integration") ||
+                containsKeyword(corpus, "continuous delivery") || containsKeyword(corpus, "github actions")
+            "microservices" -> containsKeyword(corpus, "microservices") || containsKeyword(corpus, "microservice")
+            "grpc" -> containsKeyword(corpus, "grpc") || containsKeyword(corpus, "protobuf")
+            "kafka" -> containsKeyword(corpus, "kafka")
+            "redis" -> containsKeyword(corpus, "redis")
+            "typescript" -> containsKeyword(corpus, "typescript") || containsKeyword(corpus, "ts")
+            "docker" -> containsKeyword(corpus, "docker")
+            "kubernetes" -> containsKeyword(corpus, "kubernetes") || containsKeyword(corpus, "k8s")
             else -> false
         }
     }
