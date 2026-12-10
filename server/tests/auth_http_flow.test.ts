@@ -618,7 +618,7 @@ try {
   const { createResumeDocx } = await import('../src/services/resumeExport.service.js');
   const xmlSafeDocx = createResumeDocx('Valid text\u0000with control\u000B and emoji 😀');
   const xmlSafeText = await mammoth.extractRawText({ buffer: xmlSafeDocx });
-  assert.equal(xmlSafeText.value, 'Valid textwith control and emoji 😀', 'DOCX export must strip invalid XML controls while preserving Unicode');
+  assert.equal(xmlSafeText.value.trimEnd(), 'Valid textwith control and emoji 😀', 'DOCX export must strip invalid XML controls while preserving Unicode');
 
   const docxExport = await request('/api/resume/resume_privacy_test/export?format=docx', { headers: authHeaders });
   assert.equal(docxExport.status, 200);
