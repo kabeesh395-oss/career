@@ -245,6 +245,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-boot-timeout: 600000
           disable-animations: true
           script: |
             set -eu; timeout 60s adb wait-for-device; package_manager_ready=false; package_check_output=""; for attempt in $(seq 1 24); do package_check_output="$(timeout 10s adb shell cmd package list packages 2>&1 || true)"; if printf '%s\\n' "$package_check_output" | grep -q '^package:'; then package_manager_ready=true; break; fi; sleep 5; done; if [ "$package_manager_ready" != "true" ]; then echo "Android package manager did not return package entries after 24 bounded checks."; printf '%s\\n' "$package_check_output"; exit 1; fi; timeout 20m ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace
