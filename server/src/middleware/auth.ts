@@ -9,12 +9,12 @@ const JWT_AUDIENCE = 'career-hub-client';
 
 export function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET?.trim();
-  if (secret && secret.length >= 16) {
+  if (secret && secret.length >= 32) {
     return secret;
   }
 
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('FATAL: JWT_SECRET environment variable is missing or insecure in production. Minimum 16 characters required.');
+    throw new Error('FATAL: JWT_SECRET environment variable is missing or insecure in production. Minimum 32 characters required.');
   }
 
   // Development/Test ephemeral random key generated once per server instance (never hardcoded, never predictable)
@@ -27,8 +27,8 @@ export function getJwtSecret(): string {
 export function validateAuthConfig(): void {
   if (process.env.NODE_ENV === 'production') {
     const secret = process.env.JWT_SECRET?.trim();
-    if (!secret || secret.length < 16) {
-      console.error('[FATAL CONFIG ERROR] JWT_SECRET must be set with at least 16 characters in production.');
+    if (!secret || secret.length < 32) {
+      console.error('[FATAL CONFIG ERROR] JWT_SECRET must be set with at least 32 characters in production.');
       process.exit(1);
     }
   }
