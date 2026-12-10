@@ -139,7 +139,7 @@ export class AIService {
 
   private static getApiKey(): string {
     const key = process.env.GEMINI_API_KEY?.trim() || '';
-    if (!key || /^your[_ -]?gemini[_ -]?api[_ -]?key/i.test(key)) return '';
+    if (!key || /^your[_ -]?(?:google[_ -]?)?gemini[_ -]?api[_ -]?key/i.test(key)) return '';
     return key;
   }
 
