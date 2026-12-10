@@ -481,7 +481,7 @@ fun ResumeAuditScreen(
                                 modifier = Modifier.size(DesignSystem.Components.iconMd)
                             )
                             Spacer(modifier = Modifier.width(DesignSystem.Spacing.sm))
-                            Text("Run Instant ATS Audit")
+                            Text("Estimate Resume Fit")
                         }
                     }
                 }
