@@ -78,7 +78,7 @@ export default function SkillsHubPage({ initialTab = 'my-skills', onNavigate }: 
 
       {activeTab !== 'my-skills' && (
         <Suspense fallback={<div style={{ color: '#94a3b8', padding: 32 }}>Loading view…</div>}>
-          {activeTab === 'gaps' && <CareerPage />}
+          {activeTab === 'gaps' && <CareerPage onNavigate={onNavigate} />}
           {activeTab === 'roadmap' && <RoadmapPage />}
           {activeTab === 'projects' && <ProjectsPage />}
         </Suspense>
