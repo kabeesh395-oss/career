@@ -313,7 +313,7 @@ class ComprehensiveAppTestSuite {
 
         val genericCloudCandidate = JobMatcherEngine.evaluateJobMatch(
             jobPosting = targetPosting,
-            userProfile = UserProfile(id = "generic_cloud_user", fullName = "Cloud Candidate", targetRole = "Cloud Engineer", experienceYears = 0f),
+            userProfile = UserProfile(id = "generic_cloud_user", fullName = "Google JavaScript Candidate", targetRole = "Cloud Engineer", experienceYears = 0f),
             skills = emptyList(),
             projects = listOf(PortfolioProject(
                 id = 2,
@@ -332,6 +332,8 @@ class ComprehensiveAppTestSuite {
         assertFalse("A message queue must not claim Kafka", genericCloudCandidate.matchedKeywords.contains("Kafka"))
         assertFalse("A generic cache must not claim Redis", genericCloudCandidate.matchedKeywords.contains("Redis"))
         assertFalse("Containers must not claim Docker", genericCloudCandidate.matchedKeywords.contains("Docker"))
+        assertFalse("Google in a candidate name must not claim Go", genericCloudCandidate.matchedKeywords.contains("Go"))
+        assertFalse("JavaScript must not claim Java", genericCloudCandidate.matchedKeywords.contains("Java"))
 
         val javascriptOnlyCandidate = JobMatcherEngine.evaluateJobMatch(
             jobPosting = JobMatcherEngine.PRESET_JOB_POSTINGS.first { it.id == "preset_meta_fullstack" },
