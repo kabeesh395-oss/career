@@ -84,6 +84,79 @@ describe('Learning progress journey', () => {
     expect(api).toHaveBeenCalledWith('/learning/progress', expect.objectContaining({ method: 'POST' }));
   });
 
+  it('creates a dated sprint, derives progress from completed resources, and confirms deletion', async () => {
+    let resourceStatus = 'not_started';
+    let sprints: any[] = [];
+    const resource = {
+      id: 'resource-typescript', title: 'TypeScript Handbook', category: 'Programming',
+      provider: 'TypeScript', url: 'https://www.typescriptlang.org/docs/', estimated_minutes: 30,
+      difficulty: 'beginner', skill_tags: 'TypeScript', is_verified: 1,
+      user_status: resourceStatus, user_progress: 0
+    };
+    const api = vi.mocked(apiClient.api);
+    api.mockImplementation(async (endpoint: string, options?: any) => {
+      if (endpoint === '/learning/resources') return { resources: [{ ...resource, user_status: resourceStatus, user_progress: resourceStatus === 'completed' ? 100 : resourceStatus === 'started' ? 50 : 0 }] };
+      if (endpoint === '/learning/sprints' && (!options || options.method === 'GET')) return { sprints };
+      if (endpoint === '/learning/sprints' && options?.method === 'POST') {
+        const body = JSON.parse(options.body);
+        const sprint = {
+          id: 'sprint-1', title: body.title, goal: body.goal,
+          start_date: body.startDate, end_date: body.endDate, target_hours: body.targetHours,
+          status: 'active', progress_percent: 0, completed_count: 0, resource_count: 1,
+          resources: [{ ...resource, user_status: 'not_started', user_progress: 0 }]
+        };
+        sprints = [sprint];
+        return { sprint };
+      }
+      if (endpoint === '/learning/progress' && options?.method === 'POST') {
+        resourceStatus = JSON.parse(options.body).status;
+        return { resource: { user_status: resourceStatus, user_progress: resourceStatus === 'completed' ? 100 : 50 } };
+      }
+      if (endpoint === '/learning/sprints/sprint-1' && options?.method === 'DELETE') {
+        sprints = [];
+        return { success: true };
+      }
+      return {};
+    });
+
+    render(<LearningPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Create Learning Sprint' }));
+    fireEvent.change(screen.getByLabelText('Sprint title'), { target: { value: 'Two-week TypeScript sprint' } });
+    fireEvent.change(screen.getByLabelText('Sprint goal'), { target: { value: 'Build a typed API and test it.' } });
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-10' } });
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-12-24' } });
+    fireEvent.change(screen.getByLabelText('Target hours'), { target: { value: '8' } });
+    fireEvent.click(screen.getByLabelText('TypeScript Handbook'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Sprint' }));
+
+    expect(await screen.findByText('Two-week TypeScript sprint')).toBeTruthy();
+    expect(api).toHaveBeenCalledWith('/learning/sprints', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({
+        title: 'Two-week TypeScript sprint', goal: 'Build a typed API and test it.',
+        startDate: '2026-12-10', endDate: '2026-12-24', targetHours: 8,
+        resourceIds: ['resource-typescript']
+      })
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start Learning' }));
+    const progress = screen.getByRole('progressbar', { name: 'Two-week TypeScript sprint completion' });
+    await waitFor(() => expect(progress.getAttribute('aria-valuenow')).toBe('50'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark Complete ✓' }));
+    await waitFor(() => expect(progress.getAttribute('aria-valuenow')).toBe('100'));
+    expect(screen.getByText('1/1 complete')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Sprint' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText('Two-week TypeScript sprint')).toBeTruthy();
+    expect(api).not.toHaveBeenCalledWith('/learning/sprints/sprint-1', expect.objectContaining({ method: 'DELETE' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Sprint' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+    await waitFor(() => expect(screen.getByText(/No learning sprints yet/)).toBeTruthy());
+    expect(api).toHaveBeenCalledWith('/learning/sprints/sprint-1', expect.objectContaining({ method: 'DELETE' }));
+  });
+
   it('persists start and completion actions and updates the selected filter', async () => {
     render(<LearningPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Start Learning' }));

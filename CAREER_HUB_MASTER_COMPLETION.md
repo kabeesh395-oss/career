@@ -392,3 +392,12 @@ Related PR #12: https://github.com/kabeesh395-oss/career/pull/12
 - Android Export Center now builds resume text from `draftProfile`, so edits shown in the builder are reflected in the copied/exported draft. The earlier Android unit suite passed; this latest correction still needs exact-head CI/device verification.
 - Profile form hydration now depends on profile field values and user ID rather than profile object identity, avoiding repeated form resets when hooks return fresh wrapper objects.
 - Continue on PR #11 only. Re-check latest head and exact-head Actions run; fix failures and wait for the latest run to pass before merge. Physical Android save/share and live Gemini connectivity remain device/credential-dependent and are not claimed verified here.
+
+
+## 2026-12-10 persisted learning sprints
+- Added SQLite migration 006 for normalized user-owned learning sprint plans and selected-resource membership.
+- Authenticated sprint APIs provide owner-scoped list/create/update/delete with calendar-date validation, existing-resource checks, unique membership and transactional writes.
+- Sprint progress is the average of persisted resource progress; status derives from completion and dates. Target hours are a plan, not actual time tracking.
+- LearningPage supports selecting resources, setting dates/goal/target hours, editing, viewing progress and confirmed deletion. Account switches clear sprint state and stale requests are ignored.
+- Added HTTP and component regressions for validation, persistence, partial/completed progress, and CRUD journeys.
+- Status: implementation committed; exact-head CI pending.

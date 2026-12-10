@@ -466,6 +466,51 @@ try {
   assert.equal(resetResource?.user_status, 'not_started');
   assert.equal(resetResource?.user_progress, 0);
 
+
+  const invalidSprint = await request('/api/learning/sprints', {
+    method: 'POST', headers: authHeaders,
+    body: JSON.stringify({ title: 'Bad dates', goal: '', startDate: '2026-12-24', endDate: '2026-12-10', targetHours: 8, resourceIds: ['learning_progress_contract'] })
+  });
+  assert.equal(invalidSprint.status, 422);
+
+  const createdSprint = await request('/api/learning/sprints', {
+    method: 'POST', headers: authHeaders,
+    body: JSON.stringify({ title: 'Two-week TypeScript sprint', goal: 'Build a typed API.', startDate: '2026-12-10', endDate: '2026-12-24', targetHours: 8, resourceIds: ['learning_progress_contract'] })
+  });
+  assert.equal(createdSprint.status, 201);
+  const createdSprintBody = await createdSprint.json() as { sprint: { id: string; progress_percent: number; resource_count: number } };
+  const sprintId = createdSprintBody.sprint.id;
+  assert.equal(createdSprintBody.sprint.progress_percent, 0);
+  assert.equal(createdSprintBody.sprint.resource_count, 1);
+
+  const updateSprint = await request(`/api/learning/sprints/${sprintId}`, {
+    method: 'PUT', headers: authHeaders,
+    body: JSON.stringify({ title: 'Updated TypeScript sprint', goal: 'Finish the API.', startDate: '2026-12-10', endDate: '2026-12-26', targetHours: 10, resourceIds: ['learning_progress_contract'] })
+  });
+  assert.equal(updateSprint.status, 200);
+
+  await request('/api/learning/progress', {
+    method: 'POST', headers: authHeaders,
+    body: JSON.stringify({ resourceId: 'learning_progress_contract', status: 'started', progressPercent: 50 })
+  });
+  const startedSprintList = await request('/api/learning/sprints', { headers: authHeaders });
+  const startedSprintListBody = await startedSprintList.json() as { sprints: Array<{ id: string; progress_percent: number }> };
+  assert.equal(startedSprintListBody.sprints.find(item => item.id === sprintId)?.progress_percent, 50);
+
+  await request('/api/learning/progress', {
+    method: 'POST', headers: authHeaders,
+    body: JSON.stringify({ resourceId: 'learning_progress_contract', status: 'completed' })
+  });
+  const sprintList = await request('/api/learning/sprints', { headers: authHeaders });
+  const sprintListBody = await sprintList.json() as { sprints: Array<{ id: string; progress_percent: number; status: string }> };
+  assert.equal(sprintListBody.sprints.find(item => item.id === sprintId)?.progress_percent, 100);
+  assert.equal(sprintListBody.sprints.find(item => item.id === sprintId)?.status, 'completed');
+
+  const deleteSprint = await request(`/api/learning/sprints/${sprintId}`, { method: 'DELETE', headers: authHeaders });
+  assert.equal(deleteSprint.status, 200);
+  const emptySprintList = await request('/api/learning/sprints', { headers: authHeaders });
+  assert.equal(((await emptySprintList.json()) as { sprints: unknown[] }).sprints.length, 0);
+
   database.prepare(`
     INSERT INTO resumes (
       id, user_id, original_filename, stored_filename, file_size, mime_type,

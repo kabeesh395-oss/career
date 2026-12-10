@@ -440,3 +440,11 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 - Added Compose UI test dependencies and an API 35 emulator CI step for `connectedDebugAndroidTest`; instrumentation reports are uploaded separately from JVM unit tests.
 - UI journey and emulator CI are newly added and remain unverified until the exact-head Android instrumentation job passes.
 - Implementation commits: `596f64e14624185470792c0501549ee62728d8e3`, `cc5f5e46ffefbe75449c3a6445d66133b760676e`, `8051daaf6dd1dfa6010c877b5ddf2f5ecc3469f7`, `475eedd82573c7a2cb635b09fe377e84e4d9dce9`, `4419e2e48be46e410a7c31ab01a799b4974a8d39`, `32e4f89c8cc5450f951e0a54ea9a504ff8b95f8a`.
+
+
+## 2026-12-10 persisted learning sprints
+- Added migration 006 and normalized `learning_sprints` / `learning_sprint_resources` tables with user ownership, cascade deletion, unique resource membership, date ordering and bounded target hours.
+- Added authenticated GET/POST/PUT/DELETE sprint APIs. Validation checks real calendar dates, date order, unique existing resources and target-hour bounds. Sprint progress is the average of persisted resource progress; status derives from completion and dates.
+- LearningPage supports creating/editing/deleting dated sprints, selecting catalog resources, setting a goal and target hours, and viewing resource-based progress. Deletion requires confirmation; account changes clear sprint state and stale requests are ignored.
+- Added backend HTTP and UI journey regressions for validation, persistence, partial/completed progress, CRUD and deletion confirmation.
+- Status: implementation committed; exact-head CI pending.
