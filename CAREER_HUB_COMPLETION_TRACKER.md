@@ -226,3 +226,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 ## 2026-12-10 CI regression assertion correction
 - Exact-head CI for the pre-latest commit exposed a wording-only backend test mismatch: the real, truthful feedback says "Keyword presence and answer length do not establish..." while the assertion expected "does not establish". Updated the assertion to match the actual sentence; no production behavior changed.
 - The Android DAO ownership-scope compile fix is committed in `64545ee0228d70e26ef3c01523fbb689d253c8b2`; its exact-head build remains pending.
+
+
+## 2026-12-10 readiness evidence test alignment
+- The phase-3 backend suite treated a completed interview session row as validated interview evidence, contradicting the readiness engine's deliberate rule that deterministic practice indicators and unreviewed sessions cannot substantiate interview readiness. Updated the all-nine-pillar fixture assertion: eight seeded evidence pillars must have evidence; interview must remain confidence 0/evidence empty until a qualified review-backed evidence source exists.
+- This preserves the product's honest readiness semantics rather than adding a false score source. Exact-head CI pending.

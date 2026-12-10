@@ -184,10 +184,15 @@ async function runPhase3BackendTests() {
       'technical_skills', 'resume_ats', 'projects_github', 'aptitude', 'communication',
       'interview', 'profile', 'job_alignment', 'learning_consistency'
     ] as const;
-    for (const pillar of expectedPillars) {
+    for (const pillar of expectedPillars.filter(pillar => pillar !== 'interview')) {
       assert.ok(completeSnapshot.pillars[pillar].evidence.length > 0, `${pillar} must contain evidence`);
       assert.equal(completeSnapshot.evidenceCoverage[pillar].hasEvidence, true, `${pillar} coverage must be true`);
     }
+    assert.equal(completeSnapshot.pillars.interview.evidence.length, 0,
+      'a stored interview session alone is not validated interview evidence');
+    assert.equal(completeSnapshot.pillars.interview.confidence, 0,
+      'offline practice indicators must not be counted as interview readiness');
+    assert.equal(completeSnapshot.evidenceCoverage.interview.hasEvidence, false);
     assert.equal(completeSnapshot.pillars.technical_skills.score, 62,
       'technical readiness must use the latest analysis for the active target role');
     assert.ok(completeSnapshot.pillars.technical_skills.confidence > 0);
