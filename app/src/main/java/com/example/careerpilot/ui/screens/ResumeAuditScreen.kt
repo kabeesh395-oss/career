@@ -1,6 +1,7 @@
 package com.example.careerpilot.ui.screens
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -30,7 +31,8 @@ import androidx.compose.ui.unit.sp
 import com.example.careerpilot.data.model.BulletRewriteOption
 import com.example.careerpilot.data.model.TargetJobPosting
 import com.example.careerpilot.data.repository.ResumeBulletRewriter
-import com.example.careerpilot.data.repository.ResumeParser
+import com.example.careerpilot.data.repository.ResumeDocumentExporter
+import com.example.careerpilot.data.repository.buildAtsResumeText
 import com.example.careerpilot.data.repository.SamplePdfResume
 import com.example.careerpilot.ui.components.CircularScoreGauge
 import com.example.careerpilot.ui.components.CareerCardHighlight
@@ -52,6 +54,9 @@ fun ResumeAuditScreen(
 ) {
     val context = LocalContext.current
     val profile by viewModel.userProfile.collectAsState()
+    val skills by viewModel.userSkills.collectAsState()
+    val projects by viewModel.projects.collectAsState()
+    val profileResumeText = remember(profile, skills, projects) { profile?.let { buildAtsResumeText(it, skills, projects) }.orEmpty() }
     val latestAudit by viewModel.latestResumeAudit.collectAsState()
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
     val jobPostings by viewModel.jobPostings.collectAsState()
@@ -61,10 +66,10 @@ fun ResumeAuditScreen(
     val uploadedPdf by viewModel.uploadedPdfInfo.collectAsState()
     val uploadState by viewModel.resumeUploadState.collectAsState()
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: ATS Audit, 1: Job Matcher, 2: X-Y-Z Bullet Rewriter, 3: Import Resume
-    val tabTitles = listOf("ATS Audit", "Job Matcher", "X-Y-Z Rewriter", "PDF Upload")
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: Resume Fit, 1: Job Matcher, 2: X-Y-Z Bullet Rewriter, 3: Import Resume
+    val tabTitles = listOf("Resume Fit", "Job Matcher", "X-Y-Z Rewriter", "PDF Upload", "Resume Builder")
 
-    var importResumeText by remember { mutableStateOf(ResumeParser.SAMPLE_IMPORT_RESUMES.first()) }
+    var importResumeText by remember { mutableStateOf("") }
 
     var resumeTextInput by remember {
         mutableStateOf("")
@@ -76,6 +81,38 @@ fun ResumeAuditScreen(
     ) { uri: Uri? ->
         if (uri != null) {
             viewModel.importResumeFromPdfUri(uri, context)
+        }
+    }
+
+    val pdfExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: error("Could not open the selected PDF destination.")
+                output.use { ResumeDocumentExporter.writePdf(it, profileResumeText) }
+            }.onSuccess {
+                Toast.makeText(context, "Resume PDF saved.", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, "PDF export failed: ${it.localizedMessage}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val docxExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val output = context.contentResolver.openOutputStream(uri)
+                    ?: error("Could not open the selected DOCX destination.")
+                output.use { it.write(ResumeDocumentExporter.createDocxBytes(profileResumeText)) }
+            }.onSuccess {
+                Toast.makeText(context, "Resume DOCX saved.", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, "DOCX export failed: ${it.localizedMessage}", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -110,7 +147,7 @@ fun ResumeAuditScreen(
                 )
                 Spacer(modifier = Modifier.height(DesignSystem.Spacing.xs))
                 Text(
-                    text = "ATS scoring, Target Job Matcher, and Google X-Y-Z bullet optimization",
+                    text = "Heuristic resume keyword analysis, custom job-description matching, and fact-preserving bullet editing",
                     style = DesignSystem.TypographyTokens.bodyMedium,
                     color = DesignSystem.Colors.TextSecondary
                 )
@@ -145,7 +182,8 @@ fun ResumeAuditScreen(
                                     0 -> Icons.Default.Assessment
                                     1 -> Icons.Default.WorkOutline
                                     2 -> Icons.Default.AutoFixHigh
-                                    else -> Icons.Default.FileUpload
+                                    3 -> Icons.Default.FileUpload
+                                    else -> Icons.Default.Description
                                 },
                                 contentDescription = title,
                                 modifier = Modifier.size(DesignSystem.Components.iconMd)
@@ -156,7 +194,7 @@ fun ResumeAuditScreen(
             }
         }
 
-        // ================= TAB 0: ATS AUDIT & SCORING =================
+        // ================= TAB 0: RESUME FIT ESTIMATE =================
         if (selectedTab == 0) {
             // Empty State if no audit exists yet
             if (latestAudit == null) {
@@ -164,7 +202,7 @@ fun ResumeAuditScreen(
                     EmptyStateCard(
                         icon = Icons.Default.Assessment,
                         title = "No Resume Audit Performed",
-                        description = "Upload your resume PDF or paste resume text below to run an instant ATS compatibility analysis against industry benchmarks.",
+                        description = "Upload a resume PDF or paste resume text to estimate keyword and structure alignment using a deterministic rubric. This is not an employer ATS result.",
                         actionLabel = "Go to PDF Upload",
                         onActionClick = { selectedTab = 3 },
                         modifier = Modifier.fillMaxWidth()
@@ -189,7 +227,7 @@ fun ResumeAuditScreen(
                                 score = latestAudit!!.overallScore,
                                 size = 104.dp,
                                 strokeWidth = 8.dp,
-                                label = "ATS SCORE",
+                                label = "FIT ESTIMATE",
                                 primaryColor = if (latestAudit!!.overallScore >= 80) DesignSystem.Colors.Success else DesignSystem.Colors.Primary
                             )
 
@@ -197,7 +235,7 @@ fun ResumeAuditScreen(
                                 StatusBadge(text = "TARGET: ${latestAudit!!.targetRole}", statusType = "primary")
                                 Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
                                 Text(
-                                    text = "ATS Compatibility Score",
+                                    text = "Resume Fit Estimate",
                                     style = DesignSystem.TypographyTokens.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = DesignSystem.Colors.TextPrimary
@@ -346,7 +384,7 @@ fun ResumeAuditScreen(
                         borderColor = DesignSystem.Colors.Purple.copy(alpha = 0.4f)
                     ) {
                         Text(
-                            text = "Actionable ATS Recommendations",
+                            text = "Resume Improvement Suggestions",
                             style = DesignSystem.TypographyTokens.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = DesignSystem.Colors.TextPrimary
@@ -368,7 +406,7 @@ fun ResumeAuditScreen(
                     EmptyStateCard(
                         icon = Icons.Default.Description,
                         title = "No Resume Audited Yet",
-                        description = "Upload your resume PDF or paste plain text below to calculate your ATS match score, detect missing keywords, and verify technical competencies for ${profile?.targetRole ?: "your target role"}.",
+                        description = "Upload your resume PDF or paste plain text to estimate keyword alignment and identify missing terms for ${profile?.targetRole ?: "your target role"}. This heuristic is not an employer ATS score and does not verify technical competency.",
                         actionLabel = "Upload PDF",
                         onActionClick = { pdfPickerLauncher.launch("application/pdf") }
                     )
@@ -443,7 +481,7 @@ fun ResumeAuditScreen(
                                 modifier = Modifier.size(DesignSystem.Components.iconMd)
                             )
                             Spacer(modifier = Modifier.width(DesignSystem.Spacing.sm))
-                            Text("Run Instant ATS Audit")
+                            Text("Estimate Resume Fit")
                         }
                     }
                 }
@@ -460,7 +498,7 @@ fun ResumeAuditScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Target Roles & Benchmarks",
+                        text = "Sample JD Templates & Custom Match",
                         style = DesignSystem.TypographyTokens.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = DesignSystem.Colors.TextPrimary
@@ -475,6 +513,24 @@ fun ResumeAuditScreen(
                         Text("Paste Custom JD", fontSize = DesignSystem.TypographyTokens.fontSm)
                     }
                 }
+            }
+
+            item {
+                Text(
+                    text = "Preset company examples are sample job descriptions, not live vacancies or verified openings. For a real match, paste the current job description. Scores are heuristic keyword/profile alignment, not an employer ATS result.",
+                    style = DesignSystem.TypographyTokens.bodySmall,
+                    color = DesignSystem.Colors.TextMuted,
+                    lineHeight = 16.sp
+                )
+            }
+
+            item {
+                Text(
+                    text = "Preset company examples are sample job descriptions, not live vacancies or verified openings. For a real match, paste the current job description. Scores are heuristic keyword/profile alignment, not an employer ATS result.",
+                    style = DesignSystem.TypographyTokens.bodySmall,
+                    color = DesignSystem.Colors.TextMuted,
+                    lineHeight = 16.sp
+                )
             }
 
             // Presets Horizontal Row
@@ -515,7 +571,7 @@ fun ResumeAuditScreen(
                                             shape = DesignSystem.Shapes.shapeXs
                                         ) {
                                             Text(
-                                                text = "TOP TIER",
+                                                text = "SAMPLE JD",
                                                 color = DesignSystem.Colors.Purple,
                                                 fontSize = DesignSystem.TypographyTokens.fontXxs,
                                                 fontWeight = FontWeight.Bold,
@@ -565,7 +621,7 @@ fun ResumeAuditScreen(
                                 score = activeJobMatch!!.matchScore,
                                 size = DesignSystem.Components.gaugeSizeLg,
                                 strokeWidth = DesignSystem.Components.gaugeStrokeMd,
-                                label = "JOB FIT"
+                                label = "FIT ESTIMATE"
                             )
 
                             Column(modifier = Modifier.weight(1f)) {
@@ -636,7 +692,7 @@ fun ResumeAuditScreen(
                         // Missing Required Keywords
                         if (activeJobMatch!!.missingRequiredKeywords.isNotEmpty()) {
                             Text(
-                                text = "Missing Required Keywords (${activeJobMatch!!.missingRequiredKeywords.size}): Critical ATS Risk",
+                                text = "Missing Required Keywords (${activeJobMatch!!.missingRequiredKeywords.size}): Skill Alignment Gaps",
                                 style = DesignSystem.TypographyTokens.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = DesignSystem.Colors.Error
@@ -677,7 +733,7 @@ fun ResumeAuditScreen(
                         borderColor = DesignSystem.Colors.PrimaryLight.copy(alpha = 0.3f)
                     ) {
                         Text(
-                            text = "ATS Tailoring Strategy for ${activeJobMatch!!.company}",
+                            text = "Job Match Improvement Suggestions for ${activeJobMatch!!.company}",
                             style = DesignSystem.TypographyTokens.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = DesignSystem.Colors.TextPrimary
@@ -721,7 +777,7 @@ fun ResumeAuditScreen(
                             modifier = Modifier.size(DesignSystem.Components.iconLg)
                         )
                         Text(
-                            text = "Google X-Y-Z Formula Bullet Rewriter",
+                            text = "Fact-Preserving Resume Bullet Rewriter",
                             style = DesignSystem.TypographyTokens.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = DesignSystem.Colors.TextPrimary
@@ -802,7 +858,7 @@ fun ResumeAuditScreen(
                     ) {
                         Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(DesignSystem.Components.iconMd))
                         Spacer(modifier = Modifier.width(DesignSystem.Spacing.xs))
-                        Text("Analyze & Generate X-Y-Z Rewrites")
+                        Text("Analyze & Create Safe Rewrite")
                     }
                 }
             }
@@ -856,10 +912,26 @@ fun ResumeAuditScreen(
                 // 3 Rewrite Options
                 item {
                     Text(
-                        text = "3 High-Impact X-Y-Z Formula Variants",
+                        text = "Fact-Preserving Rewrite Suggestion",
                         style = DesignSystem.TypographyTokens.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = DesignSystem.Colors.TextPrimary
+                    )
+                }
+
+                item {
+                    Text(
+                        text = "Rewrites preserve only the facts in your source bullet. No achievements or metrics are invented; verify every statement before using it.",
+                        style = DesignSystem.TypographyTokens.bodySmall,
+                        color = DesignSystem.Colors.TextMuted
+                    )
+                }
+
+                item {
+                    Text(
+                        text = "Rewrites preserve only the facts in your source bullet. No achievements or metrics are invented; verify every statement before using it.",
+                        style = DesignSystem.TypographyTokens.bodySmall,
+                        color = DesignSystem.Colors.TextMuted
                     )
                 }
 
@@ -890,12 +962,12 @@ fun ResumeAuditScreen(
                             }
 
                             Surface(
-                                color = DesignSystem.Colors.Success.copy(alpha = 0.15f),
+                                color = if (option.impactScore > 0) DesignSystem.Colors.Success.copy(alpha = 0.15f) else DesignSystem.Colors.Surface,
                                 shape = DesignSystem.Shapes.shapeXs
                             ) {
                                 Text(
-                                    text = "Impact: ${option.impactScore}%",
-                                    color = DesignSystem.Colors.Success,
+                                    text = if (option.impactScore > 0) "Impact: ${option.impactScore}%" else "Impact score not assigned",
+                                    color = if (option.impactScore > 0) DesignSystem.Colors.Success else DesignSystem.Colors.TextMuted,
                                     fontSize = DesignSystem.TypographyTokens.fontSm,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(
@@ -1046,6 +1118,52 @@ fun ResumeAuditScreen(
                         Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(DesignSystem.Components.iconMd))
                         Spacer(modifier = Modifier.width(DesignSystem.Spacing.sm))
                         Text("Parse & Sync to User Profile", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        } else if (selectedTab == 4) {
+            item {
+                GlassCard(modifier = Modifier.fillMaxWidth().testTag("profile_resume_export_tab")) {
+                    SectionHeader(
+                        title = "Build from Saved Profile",
+                        subtitle = "Uses saved profile, skills and projects. No employer history or achievements are invented."
+                    )
+                    if (profile == null) {
+                        EmptyStateCard(
+                            icon = Icons.Default.Person,
+                            title = "Profile not available",
+                            description = "Complete your profile before exporting a resume."
+                        )
+                    } else {
+                        Text(
+                            text = profileResumeText,
+                            color = DesignSystem.Colors.TextSecondary,
+                            style = DesignSystem.TypographyTokens.bodySmall
+                        )
+                        Spacer(modifier = Modifier.height(DesignSystem.Spacing.md))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm)
+                        ) {
+                            Button(
+                                onClick = { pdfExportLauncher.launch("career-hub-resume.pdf") },
+                                enabled = profileResumeText.isNotBlank(),
+                                modifier = Modifier.weight(1f).testTag("export_profile_resume_pdf")
+                            ) {
+                                Icon(Icons.Default.PictureAsPdf, contentDescription = null)
+                                Spacer(modifier = Modifier.width(DesignSystem.Spacing.xs))
+                                Text("Save PDF")
+                            }
+                            OutlinedButton(
+                                onClick = { docxExportLauncher.launch("career-hub-resume.docx") },
+                                enabled = profileResumeText.isNotBlank(),
+                                modifier = Modifier.weight(1f).testTag("export_profile_resume_docx")
+                            ) {
+                                Icon(Icons.Default.Description, contentDescription = null)
+                                Spacer(modifier = Modifier.width(DesignSystem.Spacing.xs))
+                                Text("Save DOCX")
+                            }
+                        }
                     }
                 }
             }

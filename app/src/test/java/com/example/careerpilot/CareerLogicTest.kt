@@ -2,6 +2,9 @@ package com.example.careerpilot
 
 import com.example.careerpilot.data.model.*
 import com.example.careerpilot.data.repository.BenchmarkCatalog
+import com.example.careerpilot.data.repository.applyCareerStarterRole
+import com.example.careerpilot.data.repository.buildAtsResumeText
+import com.example.careerpilot.data.repository.createSelfReportedSkill
 import com.example.careerpilot.data.repository.shouldSeedInitialCodingChallenges
 import org.junit.Assert.*
 import org.junit.Test
@@ -33,6 +36,105 @@ class CareerLogicTest {
         val resources = BenchmarkCatalog.INITIAL_LEARNING_RESOURCES
         assertTrue("Curated learning resources should exist", resources.isNotEmpty())
         assertTrue(resources.any { it.second.contains("Martin Kleppmann") })
+    }
+
+    @Test
+    fun testHighSelfReportedSkillIsNotMarkedVerified() {
+        val skill = createSelfReportedSkill("Python", "Programming", 5)
+        assertEquals(5, skill.proficiencyLevel)
+        assertFalse(skill.verified)
+        assertEquals("self_reported", skill.source)
+    }
+
+    @Test
+    fun testAtsResumeExportUsesOnlyUserEvidence() {
+        val profile = UserProfile(
+            fullName = "Kabeesh Example",
+            email = "candidate@example.test",
+            location = "Coimbatore",
+            targetRole = "AI / Machine Learning Engineer",
+            bio = "B.Tech student building tested AI applications.",
+            education = "B.Tech Artificial Intelligence and Machine Learning",
+            experienceYears = 0.0f
+        )
+        val skills = listOf(
+            UserSkill(skillName = "Python", category = "Programming", proficiencyLevel = 4, verified = false, source = "self_reported")
+        )
+        val projects = listOf(
+            PortfolioProject(
+                title = "StudyMate",
+                description = "A study assistant with regression-tested document workflows.",
+                repositoryUrl = "https://github.com/example/studymate",
+                liveUrl = "",
+                status = "completed",
+                technologies = "Kotlin, TypeScript",
+                skillsTargeted = "Android, Full Stack"
+            ),
+            PortfolioProject(
+                title = "Legacy Starter Example",
+                description = "A preset example inserted by an old career template.",
+                repositoryUrl = "https://github.com/alexchen/compose-fintech",
+                liveUrl = "",
+                status = "completed",
+                technologies = "Kotlin",
+                skillsTargeted = "Android"
+            )
+        )
+
+        val export = buildAtsResumeText(profile, skills, projects)
+
+        assertTrue(export.contains("KABEESH EXAMPLE"))
+        assertTrue(export.contains("B.Tech Artificial Intelligence and Machine Learning"))
+        assertTrue(export.contains("Python (Level 4, self-reported)"))
+        assertTrue(export.contains("StudyMate"))
+        assertTrue(export.contains("No professional experience has been added."))
+        assertFalse(export.contains("CloudScale Systems"))
+        assertFalse(export.contains("University of California"))
+        assertFalse(export.contains("99.99%"))
+        assertFalse(export.contains("alexchen"))
+        assertFalse(export.contains("3.8/4.0"))
+    }
+
+    @Test
+    fun testCareerStarterPresetPreservesUserProfileData() {
+        val original = UserProfile(
+            id = "old-user-id",
+            fullName = "Existing User",
+            email = "user@example.test",
+            headline = "B.Tech AIML Student",
+            bio = "Existing profile biography",
+            location = "Coimbatore",
+            education = "B.Tech AIML",
+            experienceYears = 0.0f,
+            targetRole = "Student",
+            targetIndustry = "AI",
+            targetSalary = "Not specified",
+            targetCompanyTier = "Any",
+            readinessScore = 37,
+            onboardingCompleted = true
+        )
+
+        val updated = applyCareerStarterRole(original, "user-123", "  AI / Machine Learning Engineer  ")
+
+        assertEquals("user-123", updated.id)
+        assertEquals("AI / Machine Learning Engineer", updated.targetRole)
+        assertEquals(original.fullName, updated.fullName)
+        assertEquals(original.email, updated.email)
+        assertEquals(original.headline, updated.headline)
+        assertEquals(original.bio, updated.bio)
+        assertEquals(original.location, updated.location)
+        assertEquals(original.education, updated.education)
+        assertEquals(original.experienceYears, updated.experienceYears)
+        assertEquals(original.targetIndustry, updated.targetIndustry)
+        assertEquals(original.targetSalary, updated.targetSalary)
+        assertEquals(original.targetCompanyTier, updated.targetCompanyTier)
+        assertEquals(original.readinessScore, updated.readinessScore)
+        assertEquals(original.onboardingCompleted, updated.onboardingCompleted)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun testCareerStarterPresetRejectsBlankRole() {
+        applyCareerStarterRole(UserProfile(id = "user-123"), "user-123", "   ")
     }
 
     @Test

@@ -31,7 +31,7 @@ interface ReadinessSnapshot {
 
 const pillarLabels: Record<string, string> = {
   technical_skills: 'Technical skills',
-  resume_ats: 'Resume & ATS',
+  resume_ats: 'Resume quality indicator',
   projects_github: 'Projects & GitHub',
   aptitude: 'Aptitude',
   communication: 'Communication',
@@ -66,49 +66,67 @@ interface RoadmapData {
 }
 
 interface Analytics {
-  readinessScore: number;
   targetRole: string | null;
   onboardingCompleted: boolean;
   tasks: { total: number; completed: number; percent: number };
-  interviews: { completed: number; averageScore: number };
-  skills: { acquired: number; gapsIdentified: number };
-  projects: { total: number; completed: number };
+  interviews: { completed: number; averageScore: number; hasData?: boolean };
+  skills: { acquired: number; gapsIdentified: number; hasData?: boolean };
+  projects: { total: number; completed: number; hasData?: boolean };
   resume: { overallScore: number; impactScore?: number; brevityScore?: number; styleScore?: number; hasData?: boolean } | null;
   recentActivity: Array<{ eventName: string; data: any; timestamp: string }>;
 }
 
 interface Props {
   onNavigate: (page: string) => void;
+  onStartOnboarding?: () => void;
   initialTab?: 'overview' | 'analytics';
 }
 
-export default function DashboardPage({ onNavigate, initialTab = 'overview' }: Props) {
+export default function DashboardPage({ onNavigate, onStartOnboarding, initialTab = 'overview' }: Props) {
   const { user, profile } = useAuth();
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [nextAction, setNextAction] = useState<NextAction | null>(null);
   const [readinessSnapshot, setReadinessSnapshot] = useState<ReadinessSnapshot | null>(null);
   const [roadmapData, setRoadmapData] = useState<RoadmapData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [partialLoadError, setPartialLoadError] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadError('');
+    setPartialLoadError('');
+    setAnalytics(null);
+    setNextAction(null);
+    setReadinessSnapshot(null);
+    setRoadmapData(null);
+
     async function load() {
-      try {
-        const [analyticsRes, actionRes, roadmapRes, readinessRes] = await Promise.all([
-          api('/analytics/dashboard').catch(() => ({ analytics: null })),
-          api('/career/next-best-action').catch(() => ({ action: null })),
-          api('/roadmap').catch(() => ({ roadmap: null, items: [] })),
-          api('/readiness/current').catch(() => ({ snapshot: null, nextAction: null }))
-        ]);
+      const [analyticsRes, actionRes, roadmapRes, readinessRes] = await Promise.all([
+        api('/analytics/dashboard').catch(() => null),
+        api('/career/next-best-action').catch(() => null),
+        api('/roadmap').catch(() => null),
+        api('/readiness/current').catch(() => null)
+      ]);
+      if (cancelled) return;
+      if (!analyticsRes && !actionRes && !roadmapRes && !readinessRes) {
+        setLoadError('Career Hub could not load dashboard data. Check your connection and try again.');
+      } else {
         if (analyticsRes?.analytics) setAnalytics(analyticsRes.analytics);
         if (actionRes?.action) setNextAction(actionRes.action);
         if (readinessRes?.snapshot) setReadinessSnapshot(readinessRes.snapshot);
         if (readinessRes?.nextAction) setNextAction(readinessRes.nextAction);
         if (roadmapRes) setRoadmapData(roadmapRes);
-      } catch { /* empty */ }
+        if (!analyticsRes || !actionRes || !roadmapRes || !readinessRes) {
+          setPartialLoadError('Some dashboard data could not be loaded. Metrics from unavailable services are marked accordingly.');
+        }
+      }
       setLoading(false);
     }
-    load();
-  }, []);
+    void load();
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   if (loading) {
     return (
@@ -126,26 +144,62 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
     );
   }
 
-  const readiness = readinessSnapshot?.overallScore ?? analytics?.readinessScore ?? 0;
+  if (loadError) {
+    return (
+      <div role="alert" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 320, gap: 12, padding: 24, textAlign: 'center' }}>
+        <ShieldCheck size={28} color="#f59e0b" />
+        <h2 style={{ color: '#f8fafc', fontSize: 18, margin: 0 }}>Dashboard unavailable</h2>
+        <p style={{ color: '#94a3b8', fontSize: 14, maxWidth: 420, margin: 0 }}>{loadError}</p>
+        <button className="btn-primary" onClick={() => window.location.reload()} style={{ marginTop: 8 }}>Reload dashboard</button>
+      </div>
+    );
+  }
+
+  // Activity records do not calibrate readiness. Only a persisted readiness snapshot
+  // with positive evidence confidence is allowed to produce a numeric readiness score.
+  const readinessAvailable = Boolean(readinessSnapshot && readinessSnapshot.overallConfidence > 0);
+  const readiness = readinessSnapshot?.overallScore ?? 0;
   const readinessConfidence = readinessSnapshot ? Math.round(readinessSnapshot.overallConfidence * 100) : 0;
   const observedPillars = readinessSnapshot
     ? Object.values(readinessSnapshot.pillars).filter(pillar => pillar.confidence > 0).length
     : 0;
 
-  // Calculate live roadmap stats
-  const totalTasks = roadmapData?.items?.length || analytics?.tasks?.total || 0;
-  const completedTasks = roadmapData?.items
-    ? roadmapData.items.filter(i => i.status === 'completed').length
+  // Prefer active-roadmap tasks only when an active roadmap exists; otherwise use saved analytics totals.
+  const hasActiveRoadmap = Boolean(roadmapData?.roadmap && Array.isArray(roadmapData.items));
+  const totalTasks = hasActiveRoadmap ? roadmapData!.items.length : (analytics?.tasks?.total || 0);
+  const completedTasks = hasActiveRoadmap
+    ? roadmapData!.items.filter(i => i.status === 'completed').length
     : (analytics?.tasks?.completed || 0);
   const progressPercent = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : (analytics?.tasks?.percent || 0);
   const nextPendingTask = roadmapData?.items?.find(i => i.status !== 'completed');
 
   const targetRoleName = profile?.target_role || analytics?.targetRole || 'Not set';
+  const onboardingIncomplete = profile
+    ? Number(profile.onboarding_completed) !== 1
+    : analytics?.onboardingCompleted === false;
   const hasResumeAnalysis = Boolean(analytics?.resume && analytics.resume.hasData !== false);
 
   return (
     <div className="animate-fade-in" data-dashboard-tab={initialTab} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       
+      {partialLoadError && (
+        <div role="status" className="glass-card" style={{ padding: 14, color: '#fbbf24' }}>
+          {partialLoadError} <button type="button" className="btn-secondary" onClick={() => window.location.reload()} style={{ marginLeft: 8 }}>Retry dashboard</button>
+        </div>
+      )}
+
+      {onboardingIncomplete && (
+        <section role="status" className="glass-card" style={{ padding: 18, border: '1px solid rgba(59,130,246,0.35)' }}>
+          <h2 style={{ color: '#f8fafc', fontSize: 16, fontWeight: 700, margin: '0 0 6px' }}>Complete your career setup</h2>
+          <p style={{ color: '#94a3b8', fontSize: 13, lineHeight: 1.5, margin: '0 0 12px' }}>
+            Choose a target role, record your real experience (zero is valid), and optionally select self-reported skills. Your readiness analysis stays uncalibrated until you save this setup.
+          </p>
+          <button type="button" className="btn-primary" onClick={() => onStartOnboarding ? onStartOnboarding() : onNavigate('profile')}>
+            Complete profile setup
+          </button>
+        </section>
+      )}
+
       {/* Premium Hero Welcome Banner with PatternWaves */}
       <div
         className="glass-card"
@@ -187,7 +241,7 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                 <span className="badge badge-primary" style={{ fontSize: 11, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <Zap size={11} /> CAREER RADAR ACTIVE
+                  <Zap size={11} /> CAREER RADAR
                 </span>
                 <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 500 }}>
                   Role: <strong style={{ color: '#e2e8f0' }}>{targetRoleName}</strong>
@@ -197,7 +251,7 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
                 Welcome back, <span className="gradient-text">{user?.fullName?.split(' ')[0] || 'Developer'}</span>
               </h1>
               <p style={{ color: '#94a3b8', fontSize: 13.5, margin: '6px 0 0', maxWidth: 640, lineHeight: 1.5 }}>
-                Your engineering milestones and skill gaps are actively synchronized. Complete high-priority tasks to improve role readiness.
+                Your saved career evidence and milestones are summarized here. Complete high-priority tasks to improve role readiness.
               </p>
             </div>
 
@@ -216,8 +270,8 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
                 <div style={{ fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.04em', fontWeight: 600 }}>
                   Readiness Index
                 </div>
-                <div style={{ fontSize: 22, fontWeight: 800, color: readiness >= 70 ? '#34d399' : '#38bdf8', lineHeight: 1.1 }}>
-                  {readiness > 0 ? `${readiness}%` : 'Calibrating'}
+                <div data-testid="readiness-index-value" style={{ fontSize: 22, fontWeight: 800, color: readiness >= 70 ? '#34d399' : '#38bdf8', lineHeight: 1.1 }}>
+                  {readinessAvailable ? `${readiness}%` : 'Calibrating'}
                 </div>
                 {readinessSnapshot && (
                   <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 3 }}>
@@ -538,7 +592,7 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
         <MetricCard
           label="Career Readiness"
-          value={`${readiness}%`}
+          value={readinessAvailable ? `${readiness}%` : '—'}
           detail={targetRoleName}
           color="#3b82f6"
           icon={<Target size={16} color="#3b82f6" />}
@@ -552,42 +606,42 @@ export default function DashboardPage({ onNavigate, initialTab = 'overview' }: P
         />
         <MetricCard
           label="Skills Acquired"
-          value={`${analytics?.skills.acquired || 0}`}
-          detail={`${analytics?.skills.gapsIdentified || 0} gaps identified`}
+          value={analytics?.skills?.hasData ? `${analytics.skills.acquired}` : '—'}
+          detail={!analytics ? 'Analytics unavailable' : analytics.skills?.hasData ? `${analytics.skills.gapsIdentified} gaps identified` : 'No skill records yet'}
           color="#8b5cf6"
           icon={<Sparkles size={16} color="#8b5cf6" />}
         />
         <MetricCard
           label="Mock Interviews"
-          value={`${analytics?.interviews.completed || 0}`}
-          detail={analytics?.interviews.completed ? `Avg score: ${analytics.interviews.averageScore}%` : 'No interviews yet'}
+          value={analytics?.interviews?.hasData ? `${analytics.interviews.completed}` : '—'}
+          detail={!analytics ? 'Analytics unavailable' : analytics.interviews?.hasData ? `Avg practice indicator: ${analytics.interviews.averageScore}%` : 'No interviews yet'}
           color="#06b6d4"
           icon={<ShieldCheck size={16} color="#06b6d4" />}
         />
         <MetricCard
           label="Portfolio Projects"
-          value={`${analytics?.projects.total || 0}`}
-          detail={`${analytics?.projects.completed || 0} completed`}
+          value={analytics?.projects?.hasData ? `${analytics.projects.total}` : '—'}
+          detail={!analytics ? 'Analytics unavailable' : analytics.projects?.hasData ? `${analytics.projects.completed} completed` : 'No project records yet'}
           color="#f59e0b"
           icon={<Zap size={16} color="#f59e0b" />}
         />
         <MetricCard
-          label="Resume ATS Score"
+          label="Resume Quality Indicator"
           value={hasResumeAnalysis ? `${analytics!.resume!.overallScore}%` : '—'}
-          detail={hasResumeAnalysis ? 'Latest ATS analysis' : 'No resume analyzed'}
+          detail={hasResumeAnalysis ? 'Deterministic text heuristic · not an employer ATS score' : !analytics ? 'Analytics unavailable' : 'No resume reviewed'}
           color="#ef4444"
           icon={<FileText size={16} color="#ef4444" />}
         />
       </div>
 
-      {/* Recent Activity Audit Trail */}
+      {/* Recent Career Activity */}
       <div className="glass-card" style={{ padding: '20px 24px', borderRadius: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
           <Activity size={16} color="#60a5fa" />
-          <h3 style={{ fontSize: 15, fontWeight: 700, color: '#e2e8f0', margin: 0 }}>Verified Activity Stream</h3>
+          <h3 style={{ fontSize: 15, fontWeight: 700, color: '#e2e8f0', margin: 0 }}>Recent Career Activity</h3>
         </div>
         {(!analytics?.recentActivity || analytics.recentActivity.length === 0) ? (
-          <p style={{ color: '#64748b', fontSize: 13, margin: 0 }}>No telemetry recorded yet. Complete roadmap milestones or scan resumes to generate verified events.</p>
+          <p style={{ color: '#64748b', fontSize: 13, margin: 0 }}>{!analytics ? 'Activity data unavailable.' : 'No recent career activity recorded yet.'}</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {analytics.recentActivity.slice(0, 6).map((evt, i) => (

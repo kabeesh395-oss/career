@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 
@@ -28,7 +28,9 @@ const PROFICIENCY_LABELS: Record<number, string> = {
 };
 
 export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string) => void }) {
-  const { refreshProfile } = useAuth();
+  const { user, refreshProfile } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
   const [catalog, setCatalog] = useState<CatalogSkill[]>([]);
   const [userSkills, setUserSkills] = useState<UserSkill[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,7 +40,9 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
   const [draftLevels, setDraftLevels] = useState<Record<string, number>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
 
-  const loadSkills = async () => {
+  const loadSkills = async (isCurrent?: () => boolean) => {
+    const requestedUserId = user?.id;
+    const stillCurrent = isCurrent || (() => Boolean(requestedUserId) && activeUserId.current === requestedUserId);
     setLoading(true);
     setError('');
     try {
@@ -46,18 +50,32 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
         api('/profile'),
         api('/career/skills-catalog'),
       ]);
+      if (!stillCurrent()) return;
       setUserSkills(profileRes?.skills || []);
       setCatalog(catalogRes?.skills || []);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load skills catalog and profile skills.');
+      if (stillCurrent()) setError(err?.message || 'Failed to load skills catalog and profile skills.');
     } finally {
-      setLoading(false);
+      if (stillCurrent()) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadSkills();
-  }, []);
+    let active = true;
+    setLoading(true);
+    setUserSkills([]);
+    setDraftLevels({});
+    setSearch('');
+    setSelectedCategory('All');
+    setSavingId(null);
+    setError('');
+    if (!user?.id) {
+      setLoading(false);
+      return () => { active = false; };
+    }
+    void loadSkills(() => active);
+    return () => { active = false; };
+  }, [user?.id]);
 
   const userSkillMap = useMemo(() => {
     const map = new Map<string, UserSkill>();
@@ -81,6 +99,9 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
   }, [catalog, search, selectedCategory]);
 
   const upsertSkill = async (skillId: string, level: number) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setSavingId(skillId);
     setError('');
     try {
@@ -88,26 +109,33 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
         method: 'POST',
         body: JSON.stringify({ skillId, proficiencyLevel: level }),
       });
-      setUserSkills(data.skills || []);
-      await refreshProfile();
+      if (isCurrentUser()) {
+        setUserSkills(data.skills || []);
+        await refreshProfile();
+      }
     } catch (err: any) {
-      setError(err?.message || 'Failed to save skill proficiency.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to save skill proficiency.');
     } finally {
-      setSavingId(null);
+      if (isCurrentUser()) setSavingId(null);
     }
   };
 
   const removeSkill = async (skillId: string) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setSavingId(skillId);
     setError('');
     try {
       const data = await api(`/profile/skills/${skillId}`, { method: 'DELETE' });
-      setUserSkills(data.skills || []);
-      await refreshProfile();
+      if (isCurrentUser()) {
+        setUserSkills(data.skills || []);
+        await refreshProfile();
+      }
     } catch (err: any) {
-      setError(err?.message || 'Failed to remove skill.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to remove skill.');
     } finally {
-      setSavingId(null);
+      if (isCurrentUser()) setSavingId(null);
     }
   };
 
@@ -134,7 +162,7 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
           }}
         >
           <span>{error}</span>
-          <button type="button" className="btn-secondary" style={{ fontSize: 12, padding: '4px 10px' }} onClick={loadSkills}>
+          <button type="button" className="btn-secondary" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => { void loadSkills(); }}>
             Retry
           </button>
         </div>
@@ -196,6 +224,9 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 14.5, fontWeight: 700, color: '#f8fafc' }}>{us.name}</div>
                     <div style={{ fontSize: 11.5, color: '#94a3b8' }}>{us.category}</div>
+                    <div style={{ fontSize: 10.5, color: us.verified ? '#34d399' : '#94a3b8', marginTop: 3 }}>
+                      {us.verified ? 'Verified evidence' : 'Self-reported'}
+                    </div>
                   </div>
                   <span className="badge badge-primary" style={{ fontSize: 11, flexShrink: 0 }}>
                     L{us.proficiency_level}/5
@@ -246,7 +277,7 @@ export default function MySkillsTab({ onNavigate }: { onNavigate?: (page: string
         <div style={{ marginBottom: 14 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 4px' }}>Technical Skills Catalog</h3>
           <p style={{ color: '#94a3b8', fontSize: 12.5, margin: 0 }}>
-            Search verified technical competencies from the database and add them to your profile.
+            Search the canonical skill catalog and add skills to your profile. Proficiency you record remains self-reported until independently verified.
           </p>
         </div>
 

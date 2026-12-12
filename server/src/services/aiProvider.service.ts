@@ -40,18 +40,19 @@ export class GeminiCloudProvider implements AIProvider {
       providerName: this.name,
       type: this.type,
       isAvailable: this.isAvailable(),
-      model: 'gemini-2.5-flash',
+      model: AIService.getModelName(),
       snapdragonValidationStatus: 'not_applicable',
       hardwareAcceleration: 'Google Cloud TPU/GPU Cluster',
       targetRuntime: 'REST / Server-side SDK',
       notes: this.isAvailable() 
-        ? 'Active server-side cloud inference provider.'
-        : 'GEMINI_API_KEY environment variable not configured.'
+        ? 'GEMINI_API_KEY is configured. Gemini is used only for an optional role-summary explanation; numeric readiness, resume review, roadmaps, and interview practice remain deterministic. Verify connectivity separately.'
+        : 'GEMINI_API_KEY is not configured; deterministic processing handles scoring and practice.'
     };
   }
 
   isAvailable(): boolean {
-    return !!process.env.GEMINI_API_KEY;
+    const key = process.env.GEMINI_API_KEY?.trim() || '';
+    return key.length > 0 && !/^your[_ -]?(?:google[_ -]?)?gemini[_ -]?api[_ -]?key/i.test(key);
   }
 
   async evaluateReadiness(skills: Array<{ name: string; proficiency_level: number }>, targetRole: string, expYears: number): Promise<CareerReadinessResult> {
@@ -102,7 +103,7 @@ export class LocalInferenceProvider implements AIProvider {
       snapdragonValidationStatus: 'validation_pending', // Strictly honest: never claim validation before physical test
       hardwareAcceleration: 'Qualcomm® Hexagon™ NPU (QNN SDK Target)',
       targetRuntime: 'ONNX Runtime / Qualcomm AI Engine Direct (QNN)',
-      notes: 'Snapdragon validation pending. Physical device testing scheduled on Snapdragon X Elite / Snapdragon 8 Gen 3 hardware. Simulated benchmarks are disabled.'
+      notes: 'Target integration only. No local model weights or QNN runtime are mounted, and on-device NPU execution has not been implemented or validated. Simulated benchmarks are disabled.'
     };
   }
 

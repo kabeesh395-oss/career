@@ -104,6 +104,67 @@ function runMigrations(): void {
     ]],
     ['002_user_token_version', [
       'ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0'
+    ]],
+    ['003_career_evidence', [
+      `CREATE TABLE IF NOT EXISTS career_evidence (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        evidence_type TEXT NOT NULL CHECK (evidence_type IN ('aptitude', 'communication', 'job_alignment')),
+        score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
+        evidence_json TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      'CREATE INDEX IF NOT EXISTS idx_career_evidence_user_type_created ON career_evidence(user_id, evidence_type, created_at DESC)'
+    ]],
+    ['004_user_skill_provenance', [
+      "UPDATE user_skills SET verified = 0 WHERE source IN ('self_reported', 'onboarding')"
+    ]],
+    ['005_work_experiences', [
+      `CREATE TABLE IF NOT EXISTS work_experiences (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        company_name TEXT NOT NULL,
+        job_title TEXT NOT NULL,
+        employment_type TEXT,
+        location TEXT,
+        start_date TEXT NOT NULL,
+        end_date TEXT,
+        is_current INTEGER NOT NULL DEFAULT 0 CHECK (is_current IN (0, 1)),
+        description TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      'CREATE INDEX IF NOT EXISTS idx_work_experiences_user_dates ON work_experiences(user_id, start_date DESC)'
+    ]],
+    ['006_learning_sprints', [
+      `CREATE TABLE IF NOT EXISTS learning_sprints (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        goal TEXT,
+        start_date TEXT NOT NULL,
+        end_date TEXT NOT NULL,
+        target_hours REAL NOT NULL CHECK (target_hours > 0 AND target_hours <= 200),
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(id, user_id),
+        CHECK (end_date >= start_date),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )`,
+      `CREATE TABLE IF NOT EXISTS learning_sprint_resources (
+        sprint_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        resource_id TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (sprint_id, resource_id),
+        FOREIGN KEY (sprint_id, user_id) REFERENCES learning_sprints(id, user_id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (resource_id) REFERENCES learning_resources(id) ON DELETE CASCADE
+      )`,
+      'CREATE INDEX IF NOT EXISTS idx_learning_sprints_user_dates ON learning_sprints(user_id, start_date, end_date)',
+      'CREATE INDEX IF NOT EXISTS idx_learning_sprint_resources_user ON learning_sprint_resources(user_id, sprint_id)'
     ]]
   ] as const;
 

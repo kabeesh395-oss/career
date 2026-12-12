@@ -1,6 +1,5 @@
 import express from 'express';
 import cors from 'cors';
-import helmet from 'helmet';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
@@ -9,7 +8,9 @@ import { initDatabase, getDatabase, checkDatabaseHealth } from './db/database.js
 import { errorHandler } from './middleware/error.js';
 import { apiLimiter, expensiveAiLimiter, authLimiter } from './middleware/rateLimit.js';
 import { validateAuthConfig } from './middleware/auth.js';
+import { config } from './config/environment.js';
 import { createCorsOriginCallback } from './config/cors.js';
+import { createSecurityHeaders } from './config/security.js';
 import { aiQueueManager } from './services/aiQueue.service.js';
 
 import authRoutes from './routes/auth.routes.js';
@@ -25,6 +26,7 @@ import analyticsRoutes from './routes/analytics.routes.js';
 import userRoutes from './routes/user.routes.js';
 import edgeAiRoutes from './routes/edgeAi.routes.js';
 import readinessRoutes from './routes/readiness.routes.js';
+import assessmentRoutes from './routes/assessment.routes.js';
 
 dotenv.config();
 validateAuthConfig();
@@ -33,6 +35,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+// Trust only the explicitly configured reverse-proxy hop count. Never use `true`:
+// that would let clients spoof X-Forwarded-For and bypass IP-based rate limits.
+app.set('trust proxy', config.trustProxyHops);
 const rawPort = process.env.PORT;
 const PORT = rawPort && !isNaN(Number(rawPort)) ? Number(rawPort) : 5000;
 
@@ -40,17 +45,15 @@ const PORT = rawPort && !isNaN(Number(rawPort)) ? Number(rawPort) : 5000;
 initDatabase();
 
 // Security Headers (Helmet)
-app.use(helmet({
-  contentSecurityPolicy: false,
-  crossOriginEmbedderPolicy: false
-}));
+app.use(createSecurityHeaders());
 
 // CORS Middleware - explicit origin allowlist when credentials are enabled
 app.use(cors({
   origin: createCorsOriginCallback(process.env.CORS_ORIGIN, process.env.NODE_ENV),
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-request-id']
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-request-id', 'x-csrf-token', 'x-client-platform'],
+  exposedHeaders: ['X-CSRF-Token']
 }));
 
 // Global Rate Limiting for standard API endpoints
@@ -72,7 +75,9 @@ const expensiveAiEndpoints = [
   '/api/interview/evaluate',
   '/api/v1/interview/evaluate',
   '/api/edge-ai/process',
-  '/api/v1/edge-ai/process'
+  '/api/v1/edge-ai/process',
+  '/api/edge-ai/verify',
+  '/api/v1/edge-ai/verify'
 ];
 app.use(expensiveAiEndpoints, expensiveAiLimiter);
 
@@ -135,7 +140,8 @@ const routePairs: Array<[string, express.Router]> = [
   ['/analytics', analyticsRoutes],
   ['/user', userRoutes],
   ['/edge-ai', edgeAiRoutes],
-  ['/readiness', readinessRoutes]
+  ['/readiness', readinessRoutes],
+  ['/assessments', assessmentRoutes]
 ];
 
 for (const [pathPrefix, router] of routePairs) {

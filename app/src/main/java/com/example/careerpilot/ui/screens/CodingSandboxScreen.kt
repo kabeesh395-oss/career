@@ -114,9 +114,9 @@ fun CodingSandboxScreen(
         }
 
         val report = buildString {
-            appendLine("STATIC ANALYSIS: PASSED")
+            appendLine("STATIC CHECKS PASSED — CODE NOT EXECUTED")
             checksPassed.forEach { appendLine("• [PASS] $it") }
-            appendLine("• [PASS] Target complexity pattern aligned: ${challenge.timeComplexityTarget}")
+            appendLine("• [INFO] Target complexity: ${challenge.timeComplexityTarget} (not measured by these static checks)")
             appendLine("\n[Notice: Static structural & syntax validation complete. Actual JVM bytecode execution requires external sandbox runtime.]")
         }
         return Pair(true, report)
@@ -200,7 +200,7 @@ fun CodingSandboxScreen(
                                             tint = SuccessGreen,
                                             modifier = Modifier.size(12.dp)
                                         )
-                                        Text("Done", fontSize = 10.sp, color = SuccessGreen, fontWeight = FontWeight.Bold)
+                                        Text("Practice logged", fontSize = 10.sp, color = SuccessGreen, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -338,9 +338,7 @@ fun CodingSandboxScreen(
                                 val (passed, report) = runStaticAnalysis(codeInput, current)
                                 isPassedAnalysis = passed
                                 testResultOutput = report
-                                if (passed && !current.isCompleted) {
-                                    viewModel.toggleCodingChallenge(current.id)
-                                }
+                                
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                             shape = RoundedCornerShape(8.dp),
@@ -373,6 +371,20 @@ fun CodingSandboxScreen(
                         )
                     }
 
+                    if (current.isCompleted) {
+                        Text(
+                            "Practice completion is self-reported; Career Hub has not executed or externally graded this code.",
+                            fontSize = 11.sp,
+                            color = TextSecondary
+                        )
+                        OutlinedButton(
+                            onClick = { viewModel.toggleCodingChallenge(current.id) },
+                            modifier = Modifier.testTag("reopen_coding_practice")
+                        ) {
+                            Text("Reopen practice")
+                        }
+                    }
+
                     testResultOutput?.let { output ->
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
@@ -386,6 +398,15 @@ fun CodingSandboxScreen(
                                 .border(1.dp, if (isPassedAnalysis) SuccessGreen.copy(alpha = 0.4f) else WarningAmber.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
                                 .padding(10.dp)
                         )
+                        if (isPassedAnalysis && !current.isCompleted) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = { viewModel.toggleCodingChallenge(current.id) },
+                                modifier = Modifier.testTag("mark_coding_practice_self_reported")
+                            ) {
+                                Text("Mark practice complete (self-reported)")
+                            }
+                        }
                     }
                 }
             }

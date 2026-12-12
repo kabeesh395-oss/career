@@ -1,11 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, fireEvent } from '@testing-library/react';
 import { useState } from 'react';
 import { AppContent } from './main';
 import * as AuthContextModule from './context/AuthContext';
 
 vi.mock('./components/Auth/AuthPage', () => ({
   default: () => <div data-testid="auth-page">Authentication Screen</div>,
+}));
+
+vi.mock('./components/Onboarding/OnboardingPage', () => ({
+  default: ({ onComplete, onSkip }: { onComplete: () => void; onSkip: () => void }) => (
+    <div data-testid="onboarding-page">
+      <button onClick={onComplete}>Complete onboarding</button>
+      <button onClick={onSkip}>Do this later</button>
+    </div>
+  ),
 }));
 
 vi.mock('./components/Layout/Sidebar', () => ({
@@ -42,9 +51,10 @@ vi.mock('./components/Layout/AppHeader', () => ({
 }));
 
 vi.mock('./components/Dashboard/DashboardPage', () => ({
-  default: ({ initialTab }: { initialTab?: string }) => (
+  default: ({ initialTab, onStartOnboarding }: { initialTab?: string; onStartOnboarding?: () => void }) => (
     <div data-testid="dashboard-page" data-tab={initialTab || 'overview'}>
       Home Content ({initialTab || 'overview'})
+      {onStartOnboarding && <button onClick={onStartOnboarding}>Complete profile setup</button>}
     </div>
   ),
 }));
@@ -92,6 +102,27 @@ describe('main.tsx 5-Section Navigation & Authentication Transitions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.location.hash = '';
+  });
+
+  it('requires first-run setup for an incomplete profile and lets the user defer then resume it', () => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: mockAuthenticatedUser,
+      profile: { onboarding_completed: 0 },
+      loading: false,
+      login: vi.fn(),
+      signup: vi.fn(),
+      logout: vi.fn(),
+      refreshProfile: vi.fn(),
+    } as any);
+
+    render(<AppContent />);
+    expect(screen.getByTestId('onboarding-page')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Do this later' }));
+    expect(screen.getByTestId('dashboard-page')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Complete profile setup' }));
+    expect(screen.getByTestId('onboarding-page')).toBeDefined();
   });
 
   it('renders loading indicator when authentication is resolving', () => {
@@ -149,6 +180,8 @@ describe('main.tsx 5-Section Navigation & Authentication Transitions', () => {
     expect(screen.getByTestId('bottom-nav').getAttribute('data-active')).toBe('home');
     expect(screen.getByTestId('app-header').getAttribute('data-active')).toBe('home');
     expect(screen.getByTestId('dashboard-page')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Skip to main content' }).getAttribute('href')).toBe('#main-content');
+    expect(screen.getByRole('main').getAttribute('id')).toBe('main-content');
   });
 
   it('routes legacy deep links cleanly into the 5 primary sections', () => {

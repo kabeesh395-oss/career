@@ -31,14 +31,11 @@ object AiCareerAssistant {
 
         try {
             val systemPrompt = """
-                You are an executive Tech Career Strategist.
-                Write a high-converting, tailored LinkedIn InMail outreach message and a structured, impactful cover letter for the candidate applying to a company.
-                Return ONLY valid JSON matching this schema:
-                {
-                   "subjectLine": "Senior Engineer Application: Candidate Name | Role Title",
-                   "linkedInInMail": "Short, compelling message (under 150 words)",
-                   "tailoredCoverLetter": "3-4 paragraph structured cover letter with bulleted achievements"
-                }
+                You are a factual career-writing assistant. Rewrite only facts explicitly supplied in the profile, skills, job application and base draft.
+                Never invent employers, job titles, projects, achievements, metrics, percentages, uptime, company facts, certifications, tools, seniority or outcomes.
+                Do not imply professional experience that is not recorded. If information is missing, omit it.
+                Do not add achievement bullets. Preserve the company and role exactly.
+                Return ONLY valid JSON with subjectLine, linkedInInMail and tailoredCoverLetter string fields.
             """.trimIndent()
 
             val prompt = """
@@ -48,6 +45,9 @@ object AiCareerAssistant {
                 Target Company: ${app.company}
                 Key Skills: ${skills.joinToString(", ")}
                 Headline: ${profile.headline}
+                Base subject: ${baseLetter.subjectLine}
+                Base InMail: ${baseLetter.linkedInInMail}
+                Base cover letter: ${baseLetter.tailoredCoverLetter}
             """.trimIndent()
 
             val rawResponse = GeminiClient.generateText(prompt, systemPrompt) ?: return@withContext baseLetter
@@ -58,11 +58,12 @@ object AiCareerAssistant {
             val inMail = json.optString("linkedInInMail", baseLetter.linkedInInMail)
             val coverLetter = json.optString("tailoredCoverLetter", baseLetter.tailoredCoverLetter)
 
-            baseLetter.copy(
+            val candidate = baseLetter.copy(
                 subjectLine = subject,
                 linkedInInMail = inMail,
                 tailoredCoverLetter = coverLetter
             )
+            if (isGrounded(candidate, baseLetter, app)) candidate else baseLetter
         } catch (e: Exception) {
             baseLetter
         }
@@ -73,92 +74,102 @@ object AiCareerAssistant {
         profile: UserProfile,
         skills: List<String>
     ): GeneratedOutreachLetter {
-        val topSkills = skills.take(4).ifEmpty { listOf("Kotlin", "System Design", "Distributed Systems", "Cloud Infrastructure") }
-        val skillsJoined = topSkills.joinToString(", ")
+        val topSkills = skills.map(String::trim).filter(String::isNotEmpty).distinct().take(4)
+        val skillsSummary = topSkills.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            ?: "the skills and education recorded in my current profile"
+        val experienceSummary = if (profile.experienceYears > 0f) {
+            "My profile records ${profile.experienceYears} years of experience."
+        } else {
+            "I am an early-career candidate and would welcome the opportunity to demonstrate my current skills and learning."
+        }
+        val headline = profile.headline.trim().takeIf(String::isNotEmpty)
+        val education = profile.education.trim().takeIf(String::isNotEmpty)
+        val subject = "${app.roleTitle} Application — ${profile.fullName}"
 
-        val subject = "Senior Engineer Application: ${profile.fullName} | ${app.roleTitle}"
+        val inMail = buildString {
+            appendLine("Hi ${app.company} Recruiting Team,")
+            appendLine()
+            appendLine("I am interested in the ${app.roleTitle} opportunity at ${app.company}.")
+            appendLine("My profile highlights $skillsSummary.")
+            appendLine(experienceSummary)
+            appendLine("I would appreciate the opportunity to discuss how my current skills and background align with the role.")
+            appendLine()
+            appendLine("Best regards,")
+            appendLine(profile.fullName)
+            if (profile.email.isNotBlank()) appendLine(profile.email)
+        }.trim()
 
-        val inMail = """Hi ${app.company} Recruiting Team,
+        val coverLetter = buildString {
+            appendLine("Dear Hiring Team at ${app.company},")
+            appendLine()
+            appendLine("I am applying for the ${app.roleTitle} role at ${app.company}.")
+            if (headline != null) appendLine("My profile headline is: $headline.")
+            if (education != null) appendLine("My recorded education is: $education.")
+            appendLine("The skills currently listed in my profile include $skillsSummary.")
+            appendLine(experienceSummary)
+            appendLine()
+            appendLine("I would welcome the opportunity to discuss the role and provide relevant examples from my actual work and project history.")
+            appendLine()
+            appendLine("Sincerely,")
+            appendLine(profile.fullName)
+            if (profile.email.isNotBlank()) appendLine(profile.email)
+        }.trim()
 
-I noticed the open ${app.roleTitle} role at ${app.company} and wanted to reach out directly. 
-
-With over ${profile.experienceYears} years engineering scalable, high-throughput systems specializing in $skillsJoined, I recently optimized production services handling high traffic with 99.9% uptime and reduced query latency by 45%.
-
-Given ${app.company}'s engineering focus on ${app.roleTitle}, I would love 10 minutes to discuss how my background in distributed systems and architecture aligns with your team's upcoming roadmap.
-
-Best regards,
-${profile.fullName}
-${profile.email} | github.com/alexchen"""
-
-        val coverLetter = """Dear Hiring Team at ${app.company},
-
-I am writing to express my strong enthusiasm for the ${app.roleTitle} role. Having followed ${app.company}'s technical innovations, I am eager to bring my expertise in $skillsJoined to your engineering organization.
-
-In my recent engineering experience, I have focused on building robust, scalable architectures:
-• Architected high-availability services and data pipelines handling millions of daily events.
-• Restructured database indexing and multi-tier Redis caching, cutting p99 latency by over 40%.
-• Championed engineering excellence with automated CI/CD pipelines, containerization, and rigorous automated testing.
-
-I am particularly excited about ${app.company}'s mission and would welcome the opportunity to discuss how my technical skills and ownership mindset can drive measurable outcomes for your team.
-
-Thank you for your time and consideration.
-
-Sincerely,
-${profile.fullName}
-${profile.email}"""
-
-        return GeneratedOutreachLetter(
-            company = app.company,
-            roleTitle = app.roleTitle,
-            subjectLine = subject,
-            linkedInInMail = inMail,
-            tailoredCoverLetter = coverLetter,
-            keySkillsHighlighted = topSkills
-        )
+        return GeneratedOutreachLetter(app.company, app.roleTitle, subject, inMail, coverLetter, topSkills)
     }
 
-    fun evaluateInterviewAnswerWithAi(
+    private fun isGrounded(
+        candidate: GeneratedOutreachLetter,
+        base: GeneratedOutreachLetter,
+        app: JobApplication
+    ): Boolean {
+        val candidateText = listOf(candidate.subjectLine, candidate.linkedInInMail, candidate.tailoredCoverLetter)
+            .joinToString(" ").lowercase()
+        val baseText = listOf(base.subjectLine, base.linkedInInMail, base.tailoredCoverLetter)
+            .joinToString(" ").lowercase()
+        if (candidate.subjectLine.isBlank() || candidate.linkedInInMail.isBlank() || candidate.tailoredCoverLetter.isBlank()) return false
+        if (!candidateText.contains(app.company.lowercase()) || !candidateText.contains(app.roleTitle.lowercase())) return false
+        if (candidateText.contains("alexchen") || candidateText.contains("99.9%") || candidateText.contains("millions of")) return false
+        val numericClaims = Regex("""\b\d+(?:\.\d+)?%?\b""").findAll(candidateText).map { it.value }.toSet()
+        val allowedNumbers = Regex("""\b\d+(?:\.\d+)?%?\b""").findAll(baseText).map { it.value }.toSet()
+        if (!allowedNumbers.containsAll(numericClaims)) return false
+        val unsupportedClaims = listOf(
+            "architected", "optimized", "reduced latency", "increased uptime", "high-availability",
+            "production services", "led a team", "managed a team", "delivered", "launched",
+            "deployed", "scaled", "achieved", "automated", "migrated", "improved"
+        )
+        return unsupportedClaims.none { candidateText.contains(it) && !baseText.contains(it) }
+    }
+    /** Deterministic rubric evaluation; this method does not call a generative AI model. */
+    fun evaluateInterviewAnswerWithRubric(
         question: String,
         userAnswer: String,
         category: String
     ): Triple<Int, String, String> {
         val lower = userAnswer.lowercase()
-        var score = 75
-        val feedbackBuilder = StringBuilder()
-        var followUpProbe = ""
+        val terms = listOf("trade-off", "latency", "throughput", "redis", "kafka", "lock", "mutex", "cache", "sharding", "metrics", "sla", "slo", "monitoring")
+        val matched = terms.count { lower.contains(it) }
+        val wordCount = userAnswer.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+        val termSignal = matched.toFloat() / terms.size
+        val lengthSignal = minOf(wordCount, 120).toFloat() / 120f
+        val practiceIndicator = (termSignal * 70f + lengthSignal * 30f).toInt().coerceIn(0, 100)
 
-        if (lower.contains("tradeoff") || lower.contains("trade-off") || lower.contains("latency") || lower.contains("throughput")) {
-            score += 10
-            feedbackBuilder.append("Strong articulation of architectural trade-offs. ")
-        } else {
-            score -= 5
-            feedbackBuilder.append("Notice: You could strengthen this by explicitly contrasting latency vs. consistency trade-offs. ")
-        }
+        val feedback = "Offline practice indicator only — not an AI evaluation or expert grade. " +
+            "It detected $matched of " + terms.size + " generic technical terms across $wordCount words. " +
+            "Keyword presence and answer length do not establish technical correctness, clarity, or job readiness."
 
-        if (lower.contains("redis") || lower.contains("kafka") || lower.contains("lock") || lower.contains("mutex") || lower.contains("cache") || lower.contains("sharding")) {
-            score += 10
-            feedbackBuilder.append("Concrete technical mechanisms identified. ")
-        }
-
-        if (lower.contains("metrics") || lower.contains("sla") || lower.contains("slo") || lower.contains("%") || lower.contains("monitoring")) {
-            score += 5
-            feedbackBuilder.append("Included telemetry and operational observability. ")
-        }
-
-        val clampedScore = score.coerceIn(60, 98)
-
-        followUpProbe = when {
+        val followUp = when {
             category.contains("Concurrency", ignoreCase = true) || lower.contains("lock") ->
-                "Follow-up: How do you prevent split-brain execution if the node holding the distributed lock encounters an unexpected 10-second JVM Stop-the-World GC pause before releasing it?"
-            category.contains("Cache", ignoreCase = true) || lower.contains("cache") ->
-                "Follow-up: Suppose a celebrity user account causes an unexpected 100x hotkey spike. How does your caching topology prevent downstream database collapse during cache invalidation?"
+                "What race condition could occur in this approach, and how would you reproduce and test it?"
+            category.contains("Cache", ignoreCase = true) || lower.contains("cache") || question.contains("cache", ignoreCase = true) ->
+                "What happens if the cache is stale or unavailable, and how would you verify the fallback behavior?"
             category.contains("Database", ignoreCase = true) || lower.contains("shard") ->
-                "Follow-up: When rebalancing your hash ring with virtual nodes, how do you handle in-flight concurrent writes during the data migration window without data corruption?"
+                "What consistency and recovery guarantees does this design require, and how would you validate them?"
             else ->
-                "Follow-up: If your primary cloud region suffers a complete network partition, what is your fallback mechanism for maintaining read availability while preventing dirty writes?"
+                "What failure case would you test first, and what observable evidence would show the approach works?"
         }
 
-        return Triple(clampedScore, feedbackBuilder.toString().trim(), followUpProbe)
+        return Triple(practiceIndicator, feedback, "Follow-up: $followUp")
     }
 }
 

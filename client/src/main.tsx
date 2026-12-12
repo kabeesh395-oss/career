@@ -11,11 +11,15 @@ import ResumePage from './components/Resume/ResumePage';
 import PracticePage from './components/Practice/PracticePage';
 import SkillsHubPage, { type SkillsSubTab } from './components/Skills/SkillsHubPage';
 import ProfilePage, { type ProfileSubTab } from './components/Profile/ProfilePage';
+import ErrorBoundary from './components/Common/ErrorBoundary';
+import OnboardingPage from './components/Onboarding/OnboardingPage';
 import { resolveRoute, type ResolvedRoute } from './navigation';
 import './index.css';
 
 export function AppContent() {
-  const { user, loading } = useAuth();
+  const { user, profile, loading } = useAuth();
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  useEffect(() => { setOnboardingDismissed(false); }, [user?.id]);
   const [route, setRoute] = useState<ResolvedRoute>(() =>
     resolveRoute(typeof window !== 'undefined' ? window.location.hash : '')
   );
@@ -82,12 +86,22 @@ export function AppContent() {
     return <AuthPage />;
   }
 
+  if (profile && Number(profile.onboarding_completed) !== 1 && !onboardingDismissed) {
+    return (
+      <OnboardingPage
+        onComplete={() => setOnboardingDismissed(false)}
+        onSkip={() => setOnboardingDismissed(true)}
+      />
+    );
+  }
+
   const renderPage = () => {
     switch (route.section) {
       case 'home':
         return (
           <DashboardPage
             onNavigate={navigateTo}
+            onStartOnboarding={() => setOnboardingDismissed(false)}
             initialTab={route.subTab === 'analytics' ? 'analytics' : 'overview'}
           />
         );
@@ -100,7 +114,7 @@ export function AppContent() {
       case 'practice':
         return (
           <PracticePage
-            initialTab={route.subTab === 'learning' ? 'learning' : 'interview'}
+            initialTab={route.subTab === 'learning' ? 'learning' : route.subTab === 'assessment' ? 'assessment' : 'interview'}
             onNavigate={navigateTo}
           />
         );
@@ -124,12 +138,14 @@ export function AppContent() {
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: 'hsl(var(--bg-base))' }}>
+    <>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <div style={{ display: 'flex', minHeight: '100vh', background: 'hsl(var(--bg-base))' }}>
       <Sidebar
         activePage={route.section}
         onNavigate={navigateTo}
       />
-      <main className="app-main-content">
+      <main id="main-content" tabIndex={-1} className="app-main-content">
         <AppHeader
           activePage={route.section}
           onNavigate={navigateTo}
@@ -140,7 +156,8 @@ export function AppContent() {
         activePage={route.section}
         onNavigate={navigateTo}
       />
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -158,7 +175,9 @@ const rootElement = document.getElementById('root');
 if (rootElement) {
   ReactDOM.createRoot(rootElement).render(
     <React.StrictMode>
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </React.StrictMode>
   );
 }

@@ -9,6 +9,11 @@ import { AnalyticsService } from '../services/analytics.service.js';
 const router = Router();
 router.use(authenticate);
 
+// GET /api/career/supported-roles
+router.get('/supported-roles', (_req: AuthenticatedRequest, res: Response) => {
+  return res.json({ roles: AIService.getSupportedRoles() });
+});
+
 // GET /api/career/skills-catalog
 router.get('/skills-catalog', (req: AuthenticatedRequest, res: Response, next) => {
   try {
@@ -40,8 +45,16 @@ router.post('/analyze', async (req: AuthenticatedRequest, res: Response, next) =
     const db = getDatabase();
 
     const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as any;
-    const targetRole = req.body.targetRole || profile?.target_role || 'Full Stack Engineer';
-    const experienceYears = profile?.experience_years || 1;
+    const requestedRole = typeof req.body?.targetRole === 'string' ? req.body.targetRole.trim() : '';
+    const profileRole = typeof profile?.target_role === 'string' ? profile.target_role.trim() : '';
+    const targetRole = requestedRole || profileRole;
+    if (!targetRole) {
+      return res.status(422).json({
+        error: { code: 'TARGET_ROLE_REQUIRED', message: 'Choose a target role before generating a career readiness assessment.' },
+        supportedRoles: AIService.getSupportedRoles()
+      });
+    }
+    const experienceYears = AIService.normalizeExperienceYears(profile?.experience_years);
 
     // Fetch user skills
     const userSkills = db.prepare(`
@@ -53,6 +66,12 @@ router.post('/analyze', async (req: AuthenticatedRequest, res: Response, next) =
 
     // Perform real AI / heuristic analysis
     const analysis = await AIService.analyzeCareerReadinessAndGaps(userSkills, targetRole, experienceYears);
+    if (!analysis.assessmentAvailable) {
+      return res.status(422).json({
+        error: { code: 'ROLE_BENCHMARK_UNAVAILABLE', message: analysis.roleRequirementsSummary },
+        supportedRoles: AIService.getSupportedRoles()
+      });
+    }
 
     // Persist skill gaps & readiness score in transaction
     const saveAnalysisTx = db.transaction(() => {
@@ -99,6 +118,7 @@ router.post('/analyze', async (req: AuthenticatedRequest, res: Response, next) =
     });
 
     return res.json({
+      assessmentAvailable: analysis.assessmentAvailable,
       targetRole,
       readinessScore: analysis.readinessScore,
       marketDemandRating: analysis.marketDemandRating,

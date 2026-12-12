@@ -1,10 +1,30 @@
 import { initDatabase, getDatabase } from '../src/db/database.js';
-import { aiProviderManager, FallbackDeterministicProvider } from '../src/services/aiProvider.service.js';
+import { parseTrustProxyHops } from '../src/config/environment.js';
+import { aiProviderManager, FallbackDeterministicProvider, GeminiCloudProvider } from '../src/services/aiProvider.service.js';
+import { AIService } from '../src/services/ai.service.js';
 
 async function runProductionLoadAndChaosSuite() {
   console.log('\n======================================================');
   console.log('🧪 RUNNING CAREERHUB PHASE 4 LOAD & CHAOS RESILIENCE SUITE');
   console.log('======================================================\n');
+
+  // Reverse-proxy trust must be explicit in production to prevent spoofed client IPs.
+  if (parseTrustProxyHops('1', 'production') !== 1 || parseTrustProxyHops('0', 'production') !== 0 || parseTrustProxyHops(undefined, 'development') !== 0) {
+    throw new Error('Reverse proxy hop parsing returned an unexpected value.');
+  }
+  for (const invalid of [undefined, '', '-1', '1.5', '6', '999']) {
+    if (invalid === undefined || invalid === '') {
+      if (invalid === undefined) {
+        let threw = false;
+        try { parseTrustProxyHops(invalid, 'production'); } catch { threw = true; }
+        if (!threw) throw new Error('Production must require explicit TRUST_PROXY_HOPS.');
+      }
+      continue;
+    }
+    let threw = false;
+    try { parseTrustProxyHops(invalid, 'production'); } catch { threw = true; }
+    if (!threw) throw new Error(`Invalid TRUST_PROXY_HOPS was accepted: ${invalid}`);
+  }
 
   // 1. Database Init & Health Check
   initDatabase();
@@ -28,6 +48,21 @@ async function runProductionLoadAndChaosSuite() {
   const duration = Date.now() - startTime;
   const reqPerSec = Math.round((100 / duration) * 1000);
   console.log(`✅ [2/4] CONCURRENT LOAD TEST PASSED: 100 queries executed in ${duration}ms (${reqPerSec} req/sec).`);
+
+  // A common .env.example placeholder must never be mistaken for a configured secret.
+  const originalGeminiKey = process.env.GEMINI_API_KEY;
+  for (const placeholder of ['your_google_gemini_api_key', 'your_gemini_api_key']) {
+    process.env.GEMINI_API_KEY = placeholder;
+    if (new GeminiCloudProvider().isAvailable()) {
+      throw new Error(`Gemini placeholder was incorrectly treated as a configured API key: ${placeholder}`);
+    }
+    const probe = await AIService.verifyGeminiConnectivity();
+    if (probe.configured || probe.reachable) {
+      throw new Error(`Gemini connectivity probe accepted a placeholder key: ${placeholder}`);
+    }
+  }
+  if (originalGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+  else process.env.GEMINI_API_KEY = originalGeminiKey;
 
   // 3. Chaos & AI Provider Outage Test
   console.log('⚡ Simulating AI Provider Outage & Fallback...');

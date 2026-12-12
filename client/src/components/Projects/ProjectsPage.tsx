@@ -1,5 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+
+function safeExternalUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<any[]>([]);
@@ -8,6 +19,10 @@ export default function ProjectsPage() {
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const { user } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -18,54 +33,76 @@ export default function ProjectsPage() {
     skills_targeted: '',
   });
 
-  const loadProjects = async () => {
-    setError('');
-    try {
-      const data = await api('/projects');
-      setProjects(data.projects || []);
-    } catch (err: any) {
-      setError(err?.message || 'Failed to load projects.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadProjects();
-  }, []);
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    setProjects([]);
+    setShowForm(false);
+    setEditId(null);
+    setDeleteConfirmId(null);
+    setSaving(false);
+    setForm({
+      title: '', description: '', repository_url: '', live_url: '',
+      status: 'in_progress', technologies: '', skills_targeted: ''
+    });
+    if (!user?.id) {
+      setLoading(false);
+      return () => { cancelled = true; };
+    }
+    api('/projects')
+      .then(data => {
+        if (!cancelled) setProjects(data.projects || []);
+      })
+      .catch((err: any) => {
+        if (!cancelled) setError(err?.message || 'Failed to load projects.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   const handleSave = async (e?: React.FormEvent) => {
     e?.preventDefault();
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setSaving(true);
     setError('');
     try {
       if (editId) {
         const data = await api(`/projects/${editId}`, { method: 'PUT', body: JSON.stringify(form) });
-        setProjects(prev => prev.map(p => (p.id === editId ? data.project : p)));
+        if (isCurrentUser()) setProjects(prev => prev.map(p => (p.id === editId ? data.project : p)));
       } else {
         const data = await api('/projects', { method: 'POST', body: JSON.stringify(form) });
-        setProjects(prev => [data.project, ...prev]);
+        if (isCurrentUser()) setProjects(prev => [data.project, ...prev]);
       }
-      resetForm();
+      if (isCurrentUser()) resetForm();
     } catch (err: any) {
-      setError(err?.message || 'Failed to save project.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to save project.');
     } finally {
-      setSaving(false);
+      if (isCurrentUser()) setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setError('');
+    setDeleteConfirmId(null);
     try {
       await api(`/projects/${id}`, { method: 'DELETE' });
-      setProjects(prev => prev.filter(p => p.id !== id));
+      if (isCurrentUser()) setProjects(prev => prev.filter(p => p.id !== id));
     } catch (err: any) {
-      setError(err?.message || 'Failed to delete project.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to delete project.');
     }
   };
 
   const startEdit = (p: any) => {
     setError('');
+    setDeleteConfirmId(null);
     setForm({
       title: p.title || '',
       description: p.description || '',
@@ -248,13 +285,13 @@ export default function ProjectsPage() {
 
               {(p.repository_url || p.live_url) && (
                 <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-                  {p.repository_url && (
-                    <a href={p.repository_url} target="_blank" rel="noopener noreferrer" style={{ color: '#60a5fa', fontSize: 12.5 }}>
+                  {safeExternalUrl(p.repository_url) && (
+                    <a href={safeExternalUrl(p.repository_url)!} target="_blank" rel="noopener noreferrer" style={{ color: '#60a5fa', fontSize: 12.5 }}>
                       Repository →
                     </a>
                   )}
-                  {p.live_url && (
-                    <a href={p.live_url} target="_blank" rel="noopener noreferrer" style={{ color: '#34d399', fontSize: 12.5 }}>
+                  {safeExternalUrl(p.live_url) && (
+                    <a href={safeExternalUrl(p.live_url)!} target="_blank" rel="noopener noreferrer" style={{ color: '#34d399', fontSize: 12.5 }}>
                       Live Demo →
                     </a>
                   )}
@@ -265,22 +302,30 @@ export default function ProjectsPage() {
                 <button type="button" className="btn-secondary" style={{ fontSize: 12, padding: '6px 12px', minHeight: 36 }} onClick={() => startEdit(p)}>
                   Edit
                 </button>
-                <button
-                  type="button"
-                  style={{
-                    background: 'rgba(239,68,68,0.1)',
-                    border: '1px solid rgba(239,68,68,0.3)',
-                    borderRadius: 8,
-                    padding: '6px 12px',
-                    minHeight: 36,
-                    color: '#f87171',
-                    cursor: 'pointer',
-                    fontSize: 12,
-                  }}
-                  onClick={() => handleDelete(p.id)}
-                >
-                  Delete
-                </button>
+                {deleteConfirmId === p.id ? (
+                  <div role="group" aria-label={`Confirm deletion of ${p.title}`} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <span style={{ color: '#fca5a5', fontSize: 11 }}>Delete this project?</span>
+                    <button type="button" className="btn-secondary" onClick={() => handleDelete(p.id)} style={{ fontSize: 11, padding: '5px 8px' }}>Confirm delete</button>
+                    <button type="button" className="btn-secondary" onClick={() => setDeleteConfirmId(null)} style={{ fontSize: 11, padding: '5px 8px' }}>Cancel</button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    style={{
+                      background: 'rgba(239,68,68,0.1)',
+                      border: '1px solid rgba(239,68,68,0.3)',
+                      borderRadius: 8,
+                      padding: '6px 12px',
+                      minHeight: 36,
+                      color: '#f87171',
+                      cursor: 'pointer',
+                      fontSize: 12,
+                    }}
+                    onClick={() => setDeleteConfirmId(p.id)}
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
             </div>
           ))}

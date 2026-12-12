@@ -142,6 +142,7 @@ data class InterviewAnswer(
 @Entity(tableName = "learning_resources")
 data class LearningResource(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val userId: String = "legacy_user",
     val title: String,
     val provider: String,
     val url: String,
@@ -196,10 +197,10 @@ data class AnalyticsEvent(
 )
 
 data class SalaryNegotiationState(
-    val baseSalary: Double = 165000.0,
-    val equityGrant: Double = 200000.0,
-    val signOn: Double = 20000.0,
-    val bonusPercent: Double = 15.0,
+    val baseSalary: Double = 0.0,
+    val equityGrant: Double = 0.0,
+    val signOn: Double = 0.0,
+    val bonusPercent: Double = 0.0,
     val selectedScenarioIndex: Int = 0
 )
 
@@ -308,7 +309,7 @@ data class BulletRewriteOption(
     val measuredByY: String,
     val actionZ: String,
     val powerVerb: String,
-    val impactScore: Int // 85 - 99
+    val impactScore: Int // 0 = not assessed; positive values are legacy heuristics only
 )
 
 data class BulletAnalysis(
@@ -350,7 +351,7 @@ data class JobApplication(
     val salaryOffered: String,
     val notes: String,
     val interviewDate: String, // e.g. "Tomorrow at 2:00 PM"
-    val matchScore: Int = 85,
+    val matchScore: Int = 0,
     val appliedDate: Long = System.currentTimeMillis()
 )
 
@@ -358,6 +359,7 @@ data class JobApplication(
 @Entity(tableName = "coding_challenges")
 data class CodingChallenge(
     @PrimaryKey val id: String,
+    val userId: String = "legacy_user",
     val title: String,
     val category: String, // "Algorithms", "System Design", "Concurrency", "Architecture"
     val difficulty: String, // "Easy", "Medium", "Hard"
@@ -389,6 +391,8 @@ data class PeerMatch(
 @Entity(tableName = "skill_sprints")
 data class SkillSprint(
     @PrimaryKey val id: String,
+    val userId: String = "legacy_user",
+    val sourceGapId: Long? = null,
     val sprintTitle: String,
     val targetSkill: String,
     val description: String,
@@ -405,6 +409,7 @@ data class SkillSprint(
 @Entity(tableName = "career_opportunities")
 data class CareerOpportunity(
     @PrimaryKey val id: String,
+    val userId: String = "legacy_user",
     val title: String,
     val category: String, // "CERTIFICATION", "HACKATHON", "FELLOWSHIP", "OPEN_SOURCE", "HIRING_CHALLENGE"
     val providerOrHost: String,

@@ -21,10 +21,10 @@ interface CommandItem {
 const COMMAND_PALETTE_ITEMS: CommandItem[] = [
   { id: 'home', title: 'Home', category: 'Primary', description: 'Career overview, readiness metrics, and recommended next action', page: 'home' },
   { id: 'home-analytics', title: 'Home · Telemetry & Audit', category: 'Home', description: 'Audit event stream and empirical progress metrics', page: 'home/analytics' },
-  { id: 'resume', title: 'Resume', category: 'Primary', description: 'Upload resumes, ATS keyword scoring, and JD matching', page: 'resume' },
+  { id: 'resume', title: 'Resume', category: 'Primary', description: 'Upload resumes, deterministic quality review, and job-description comparison', page: 'resume' },
   { id: 'practice', title: 'Practice · Mock Interview', category: 'Primary', description: 'Technical mock interview rounds with rubric scoring', page: 'practice/interview' },
   { id: 'practice-learning', title: 'Practice · Learning Resources', category: 'Practice', description: 'Verified technical references and progress tracking', page: 'practice/learning' },
-  { id: 'skills', title: 'Skills · My Skills', category: 'Primary', description: 'Manage verified proficiency levels across technical catalog', page: 'skills/my-skills' },
+  { id: 'skills', title: 'Skills · My Skills', category: 'Primary', description: 'Manage recorded proficiency levels and evidence across the technical catalog', page: 'skills/my-skills' },
   { id: 'skills-gaps', title: 'Skills · Gap Analysis', category: 'Skills', description: 'Benchmark readiness and target role skill gaps', page: 'skills/gaps' },
   { id: 'skills-roadmap', title: 'Skills · Roadmap & Milestones', category: 'Skills', description: 'Phased curriculum and trackable completion checklist', page: 'skills/roadmap' },
   { id: 'skills-projects', title: 'Skills · Portfolio Projects', category: 'Skills', description: 'Track portfolio builds, repositories, and targeted skills', page: 'skills/projects' },
@@ -152,7 +152,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
     },
     {
       id: 'notif_resume',
-      title: 'Resume & ATS Workspace',
+      title: 'Resume Review Workspace',
       description: 'Upload a PDF, DOCX, or TXT resume or match against a target job description.',
       actionPage: 'resume',
       statusLabel: 'Workspace',
@@ -192,9 +192,23 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
       >
         {/* Left: Brand Logo */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }} onClick={() => onNavigate('home')}>
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            aria-label="Go to Home"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              cursor: 'pointer',
+              padding: 0,
+              border: 0,
+              background: 'transparent',
+              color: 'inherit',
+              font: 'inherit'
+            }}
+          >
             <CareerHubLogo size={34} showSubtitle={false} />
-          </div>
+          </button>
         </div>
 
         {/* Right: Search, Sync, Notifications & Profile */}
@@ -207,6 +221,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
             onClick={() => setShowCommandPalette(true)}
             title="Open Quick Search (Cmd + K)"
             aria-label="Open Quick Search"
+            aria-haspopup="dialog"
+            aria-expanded={showCommandPalette}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -309,6 +325,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
               onClick={() => setShowNotification(prev => !prev)}
               title="Status Notices"
               aria-label="Status Notices"
+              aria-expanded={showNotification}
+              aria-controls="status-notification-panel"
               style={{
                 position: 'relative',
                 display: 'flex',
@@ -343,6 +361,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
             <AnimatePresence>
               {showNotification && (
                 <motion.div
+                  id="status-notification-panel"
+                  role="region"
+                  aria-label="Status notifications"
                   initial={{ opacity: 0, y: 10, scale: 0.95 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 10, scale: 0.95 }}
@@ -403,6 +424,17 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
                       return (
                         <div
                           key={n.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Open ${n.title}`}
+                          onKeyDown={event => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              setReadNotifications(prev => new Set(prev).add(n.id));
+                              setShowNotification(false);
+                              onNavigate(n.actionPage);
+                            }
+                          }}
                           onClick={() => {
                             setReadNotifications(prev => new Set(prev).add(n.id));
                             setShowNotification(false);
@@ -437,6 +469,15 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
 
           {/* User Profile Shortcut Pill */}
           <motion.div
+            role="button"
+            tabIndex={0}
+            aria-label={`Open profile for ${user?.fullName || user?.email || 'Candidate'}`}
+            onKeyDown={event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onNavigate('profile');
+              }
+            }}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onNavigate('profile')}
@@ -498,6 +539,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
             onClick={() => setShowCommandPalette(false)}
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Quick navigation"
               initial={{ opacity: 0, scale: 0.95, y: -20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: -20 }}
@@ -583,6 +627,15 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onNavigate }) => {
                     return (
                       <div
                         key={item.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Open ${item.title}`}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            handlePaletteSelect(item.page);
+                          }
+                        }}
                         onClick={() => handlePaletteSelect(item.page)}
                         onMouseEnter={() => setSelectedIndex(idx)}
                         style={{

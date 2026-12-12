@@ -3,6 +3,7 @@ package com.example.careerpilot.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,10 +18,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.careerpilot.data.model.SkillSprint
+import com.example.careerpilot.data.model.SkillGap
 import com.example.careerpilot.ui.components.GlassCard
 import com.example.careerpilot.ui.components.SectionHeader
 import com.example.careerpilot.ui.components.StatusBadge
@@ -33,7 +36,31 @@ fun SkillSprintsScreen(
     modifier: Modifier = Modifier
 ) {
     val sprints by viewModel.skillSprints.collectAsState()
+    val skillGaps by viewModel.skillGaps.collectAsState()
+    val profile by viewModel.userProfile.collectAsState()
+    val activeRoleGaps = skillGaps.filter {
+        profile?.targetRole?.trim()?.equals(it.targetRole.trim(), ignoreCase = true) == true
+    }
 
+        SkillSprintsContent(
+        sprints = sprints,
+        activeRoleGaps = activeRoleGaps,
+        modifier = modifier,
+        onGenerateSprintFromGap = viewModel::generateSkillSprintFromGap,
+        onToggleMilestone = viewModel::toggleSprintMilestone,
+        onClaimSprint = viewModel::claimSprintReward
+    )
+}
+
+@Composable
+internal fun SkillSprintsContent(
+    sprints: List<SkillSprint>,
+    activeRoleGaps: List<com.example.careerpilot.data.model.SkillGap>,
+    modifier: Modifier = Modifier,
+    onGenerateSprintFromGap: (Long) -> Unit,
+    onToggleMilestone: (String, Int) -> Unit,
+    onClaimSprint: (String) -> Unit
+) {
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -45,27 +72,79 @@ fun SkillSprintsScreen(
         item {
             Column {
                 Text(
-                    text = "Weekly Skill Sprints & Proof Badges",
+                    text = "Skill Development Sprints",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Complete 7-day micro-challenges & earn verifiable GitHub credentials",
+                    text = "Work through short practice milestones and record your own progress. Completion is self-reported, not an external credential.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
             }
         }
 
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth().testTag("generate_skill_sprint_from_gap")) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Create a sprint from your skill gaps", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Plans use your saved career-analysis gaps and self-reported levels. They are practice guidance, not verified qualifications.",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (activeRoleGaps.isEmpty()) {
+                        Text("Run career analysis for your selected target role to generate skill gaps first.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        activeRoleGaps.take(3).forEach { gap ->
+                            val alreadyCreated = sprints.any { it.sourceGapId == gap.id }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(gap.skillName, color = TextPrimary, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "Current ${gap.currentLevel}/5 · Target ${gap.requiredLevel}/5 · ${gap.priority} priority",
+                                        color = TextSecondary,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Button(
+                                    onClick = { onGenerateSprintFromGap(gap.id) },
+                                    enabled = !alreadyCreated,
+                                    modifier = Modifier.testTag("generate_sprint_gap_${gap.id}")
+                                ) {
+                                    Text(if (alreadyCreated) "Added" else "Create")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Active Sprints List
-        items(sprints) { sprint ->
-            SprintCard(
-                sprint = sprint,
-                onToggleMilestone = { idx -> viewModel.toggleSprintMilestone(sprint.id, idx) },
-                onClaim = { viewModel.claimSprintReward(sprint.id) }
-            )
+        if (sprints.isEmpty()) {
+            item {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("No practice sprints yet", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text("Run career analysis for your selected target role, then create a sprint from one of the saved skill gaps above.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        } else {
+            items(sprints) { sprint ->
+                SprintCard(
+                    sprint = sprint,
+                    onToggleMilestone = { idx -> onToggleMilestone(sprint.id, idx) },
+                    onClaim = { onClaimSprint(sprint.id) }
+                )
+            }
         }
     }
 }
@@ -101,7 +180,7 @@ private fun SprintCard(
             }
 
             StatusBadge(
-                text = "+${sprint.rewardXp} XP",
+                text = "PRACTICE",
                 color = AccentPurple
             )
         }
@@ -156,7 +235,8 @@ private fun SprintCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(6.dp))
-                        .clickable { onToggleMilestone(idx) }
+                        .toggleable(value = isDone, enabled = !sprint.isClaimed, role = Role.Checkbox) { onToggleMilestone(idx) }
+                        .testTag("sprint_milestone_${sprint.id}_${idx}")
                         .padding(vertical = 4.dp, horizontal = 4.dp)
                 ) {
                     Icon(
@@ -184,9 +264,9 @@ private fun SprintCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Default.Verified, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Flag, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(18.dp))
                 Text(
-                    text = sprint.badgeName,
+                    text = "Practice milestone: ${sprint.badgeName}",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = WarningAmber
@@ -206,7 +286,7 @@ private fun SprintCard(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "Badge Claimed & Verified",
+                        text = "Completion self-reported",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = SuccessGreen
@@ -222,7 +302,7 @@ private fun SprintCard(
                         .defaultMinSize(minHeight = 36.dp)
                         .testTag("claim_sprint_button_${sprint.id}")
                 ) {
-                    Text("Submit GitHub Proof", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Mark Self-Reported Complete", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

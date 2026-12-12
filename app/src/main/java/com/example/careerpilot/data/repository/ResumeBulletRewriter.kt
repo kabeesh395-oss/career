@@ -16,11 +16,6 @@ object ResumeBulletRewriter {
         "handled", "managed", "used", "made", "did", "created a"
     )
 
-    private val POWER_VERBS = listOf(
-        "Architected", "Engineered", "Optimized", "Spearheaded", "Refactored",
-        "Automated", "Pioneered", "Accelerated", "Orchestrated", "Scaled"
-    )
-
     suspend fun analyzeAndRewriteWithAi(
         bulletText: String,
         targetRole: String = "Full Stack Engineer"
@@ -33,41 +28,11 @@ object ResumeBulletRewriter {
 
         try {
             val systemPrompt = """
-                You are a Principal Tech Recruiter and Resume Specialist.
-                Analyze the user's raw resume bullet point and generate 3 top-tier Google X-Y-Z formula variants (Accomplished [X], Measured by [Y], by doing [Z]).
-                Return ONLY a JSON object with this schema:
-                {
-                   "weaknessFlags": ["weakness 1", "weakness 2"],
-                   "options": [
-                      {
-                        "style": "METRIC_MAX",
-                        "rewrittenText": "bullet text here",
-                        "accomplishedX": "X",
-                        "measuredByY": "Y",
-                        "actionZ": "Z",
-                        "powerVerb": "Optimized",
-                        "impactScore": 96
-                      },
-                      {
-                        "style": "ARCHITECTURE_FOCUSED",
-                        "rewrittenText": "bullet text here",
-                        "accomplishedX": "X",
-                        "measuredByY": "Y",
-                        "actionZ": "Z",
-                        "powerVerb": "Architected",
-                        "impactScore": 94
-                      },
-                      {
-                        "style": "SCALE_AND_QUALITY",
-                        "rewrittenText": "bullet text here",
-                        "accomplishedX": "X",
-                        "measuredByY": "Y",
-                        "actionZ": "Z",
-                        "powerVerb": "Spearheaded",
-                        "impactScore": 92
-                      }
-                   ]
-                }
+                You are a factual resume editor. Rewrite the supplied bullet for clarity only.
+                Do not invent or strengthen ownership, seniority, employers, technologies, tools, projects, responsibilities, outcomes, metrics, percentages, scale, uptime, savings or performance.
+                Preserve every numeric claim exactly as supplied. Never add numbers or imply a result that is absent.
+                If the source has no measured outcome, say that no verified metric was provided. Do not create a placeholder metric.
+                Return JSON with a weaknessFlags array and an options array containing at most 3 objects with style and rewrittenText only.
             """.trimIndent()
 
             val prompt = "Raw bullet: \"$bulletText\"\nTarget Role: \"$targetRole\""
@@ -76,33 +41,29 @@ object ResumeBulletRewriter {
             val cleanJson = aiResponse.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
             val jsonObj = JSONObject(cleanJson)
 
-            val flagsArray = jsonObj.optJSONArray("weaknessFlags") ?: JSONArray()
-            val aiFlags = mutableListOf<String>()
-            for (i in 0 until flagsArray.length()) {
-                aiFlags.add(flagsArray.getString(i))
-            }
-
             val optionsArray = jsonObj.optJSONArray("options") ?: JSONArray()
             val aiOptions = mutableListOf<BulletRewriteOption>()
-            for (i in 0 until optionsArray.length()) {
+            for (i in 0 until minOf(optionsArray.length(), 3)) {
                 val opt = optionsArray.getJSONObject(i)
-                aiOptions.add(
-                    BulletRewriteOption(
-                        id = "opt_ai_${UUID.randomUUID().toString().take(6)}",
-                        style = opt.optString("style", "AI_ENHANCED"),
-                        rewrittenText = opt.optString("rewrittenText", ""),
-                        accomplishedX = opt.optString("accomplishedX", ""),
-                        measuredByY = opt.optString("measuredByY", ""),
-                        actionZ = opt.optString("actionZ", ""),
-                        powerVerb = opt.optString("powerVerb", "Engineered"),
-                        impactScore = opt.optInt("impactScore", 95)
+                val rewritten = opt.optString("rewrittenText", "").trim()
+                if (rewritten.isNotEmpty() && isGroundedRewrite(bulletText, rewritten)) {
+                    aiOptions.add(
+                        BulletRewriteOption(
+                            id = "opt_ai_${UUID.randomUUID().toString().take(6)}",
+                            style = opt.optString("style", "FACT_PRESERVING"),
+                            rewrittenText = rewritten,
+                            accomplishedX = "Outcome not supplied in the source bullet.",
+                            measuredByY = "No verified metric supplied; do not invent one.",
+                            actionZ = "Action details are limited to the original bullet.",
+                            powerVerb = "Not independently assigned",
+                            impactScore = 0
+                        )
                     )
-                )
+                }
             }
 
             if (aiOptions.isNotEmpty()) {
                 baseAnalysis.copy(
-                    weaknessFlags = if (aiFlags.isNotEmpty()) aiFlags else baseAnalysis.weaknessFlags,
                     options = aiOptions
                 )
             } else {
@@ -115,6 +76,9 @@ object ResumeBulletRewriter {
 
     fun analyzeAndRewriteBullet(bulletText: String, targetRole: String = "Full Stack Engineer"): BulletAnalysis {
         val trimmed = bulletText.trim().removePrefix("-").removePrefix("•").trim()
+        if (trimmed.isBlank()) {
+            return BulletAnalysis("", listOf("Enter a real resume bullet before requesting a rewrite."), true, false, emptyList())
+        }
         val lower = trimmed.lowercase()
 
         val weaknessFlags = mutableListOf<String>()
@@ -133,7 +97,7 @@ object ResumeBulletRewriter {
                 Regex("""\d+\s*(ms|s|qps|k|m|x|rps|gb|tb)""", RegexOption.IGNORE_CASE).containsMatchIn(lower)
 
         if (!containsMetric) {
-            weaknessFlags.add("Zero quantified metrics (e.g., latency %, throughput, cost savings, test coverage)")
+            weaknessFlags.add("No quantified result supplied; add one only if it was actually measured")
             missingMetrics = true
         }
 
@@ -142,7 +106,7 @@ object ResumeBulletRewriter {
             weaknessFlags.add("Lacks clear outcome mechanism explaining how technical work moved business or system metrics")
         }
 
-        // Generate 3 calibrated Google X-Y-Z formula variants
+        // Generate a fact-preserving suggestion; missing outcomes are never fabricated.
         val options = generateXYZVariants(trimmed, targetRole)
 
         return BulletAnalysis(
@@ -154,55 +118,52 @@ object ResumeBulletRewriter {
         )
     }
 
-    private fun generateXYZVariants(original: String, targetRole: String): List<BulletRewriteOption> {
-        val clean = original.replace(Regex("""^(worked on|helped with|responsible for|built|developed)\s+""", RegexOption.IGNORE_CASE), "").trim()
+    private fun isGroundedRewrite(original: String, rewritten: String): Boolean {
+        val source = original.lowercase()
+        val output = rewritten.lowercase()
+        val numberPattern = Regex("""\b\d+(?:\.\d+)?%?\b""")
+        val sourceNumbers = numberPattern.findAll(source).map { it.value }.toSet()
+        val outputNumbers = numberPattern.findAll(output).map { it.value }.toSet()
+        if (!sourceNumbers.containsAll(outputNumbers)) return false
 
-        // Extract key technical nouns if present
-        val techNoun = when {
-            clean.contains("api", ignoreCase = true) -> "REST & gRPC microservices"
-            clean.contains("database", ignoreCase = true) || clean.contains("sql", ignoreCase = true) -> "PostgreSQL database queries and indexing"
-            clean.contains("frontend", ignoreCase = true) || clean.contains("ui", ignoreCase = true) -> "responsive UI rendering pipeline"
-            clean.contains("pipeline", ignoreCase = true) || clean.contains("ci/cd", ignoreCase = true) -> "automated CI/CD deployment pipelines"
-            clean.contains("cache", ignoreCase = true) || clean.contains("redis", ignoreCase = true) -> "multi-tier Redis caching layer"
-            else -> clean.ifBlank { "core application services and data pipelines" }
-        }
-
-        val option1 = BulletRewriteOption(
-            id = "opt_metric_${UUID.randomUUID().toString().take(6)}",
-            style = "METRIC_MAX",
-            rewrittenText = "Optimized $techNoun, reducing p99 response latency by 42% and increasing throughput to 1,500+ QPS by implementing connection pooling and asynchronous non-blocking I/O.",
-            accomplishedX = "Reduced p99 response latency by 42% and supported 1,500+ QPS",
-            measuredByY = "Measured via Datadog APM & Prometheus telemetry",
-            actionZ = "Implemented connection pooling and asynchronous non-blocking I/O in $techNoun",
-            powerVerb = "Optimized",
-            impactScore = 96
+        val ungroundedAchievementVerbs = listOf(
+            "architected", "optimized", "spearheaded", "scaled", "reduced", "increased",
+            "improved", "delivered", "launched", "automated", "migrated", "led", "designed", "engineered", "implemented", "built", "created", "developed", "managed", "maintained", "established", "configured"
         )
+        if (ungroundedAchievementVerbs.any { output.contains(it) && !source.contains(it) }) return false
 
-        val option2 = BulletRewriteOption(
-            id = "opt_arch_${UUID.randomUUID().toString().take(6)}",
-            style = "ARCHITECTURE_FOCUSED",
-            rewrittenText = "Architected highly available $techNoun, achieving 99.98% service uptime and zero data-loss failover by decoupling synchronous workflows with Kafka event queues.",
-            accomplishedX = "Achieved 99.98% uptime and zero data-loss failover across high-traffic loads",
-            measuredByY = "Verified against production SLO dashboards and synthetic chaos load tests",
-            actionZ = "Decoupled synchronous workflows with partitioned Kafka message streams",
-            powerVerb = "Architected",
-            impactScore = 94
+        val technicalTerms = listOf(
+            "kotlin", "java", "python", "javascript", "typescript", "react", "node.js", "spring boot",
+            "docker", "kubernetes", "aws", "azure", "gcp", "kafka", "redis", "postgresql", "mysql",
+            "mongodb", "grpc", "graphql", "firebase", "tensorflow", "pytorch", "github", "gemini",
+            "prometheus", "datadog", "terraform", "elasticsearch", "spark"
         )
-
-        val option3 = BulletRewriteOption(
-            id = "opt_leadership_${UUID.randomUUID().toString().take(6)}",
-            style = "SCALE_AND_QUALITY",
-            rewrittenText = "Spearheaded refactoring of $techNoun, accelerating deployment velocity by 3.5x and cutting production defect rates by 60% through automated integration test suites and containerized staging environments.",
-            accomplishedX = "Accelerated release cycle 3.5x while slashing production bugs by 60%",
-            measuredByY = "Tracked via Jira velocity charts and GitHub Actions CI pass rates",
-            actionZ = "Instituted comprehensive integration test suites and Docker staging automation",
-            powerVerb = "Spearheaded",
-            impactScore = 92
-        )
-
-        return listOf(option1, option2, option3)
+        return technicalTerms.none { output.contains(it) && !source.contains(it) }
     }
 
+    private fun generateXYZVariants(original: String, targetRole: String): List<BulletRewriteOption> {
+        val source = original.trim()
+        if (source.isBlank()) return emptyList()
+        val normalized = source.removePrefix("-").removePrefix("•").trim()
+        val safeRewrite = when {
+            normalized.startsWith("worked on ", ignoreCase = true) -> "Contributed to " + normalized.substringAfter(" ", "").substringAfter(" ", "")
+            normalized.startsWith("helped with ", ignoreCase = true) -> "Supported " + normalized.substringAfter(" ", "").substringAfter(" ", "")
+            else -> normalized
+        }.trim().let { if (it.endsWith(".") || it.endsWith("!") || it.endsWith("?")) it else "$it." }
+
+        return listOf(
+            BulletRewriteOption(
+                id = "opt_fact_${UUID.randomUUID().toString().take(6)}",
+                style = "FACT_PRESERVING",
+                rewrittenText = safeRewrite,
+                accomplishedX = "Outcome not supplied in the source bullet.",
+                measuredByY = "No verified metric supplied; add one only if you have evidence.",
+                actionZ = "Tailor to $targetRole only when the original work supports it.",
+                powerVerb = "Not independently assigned",
+                impactScore = 0
+            )
+        )
+    }
     val SAMPLE_WEAK_BULLETS = listOf(
         "Worked on backend APIs using Kotlin and Spring Boot for user login.",
         "Helped with database optimization and fixed slow queries.",

@@ -100,7 +100,7 @@ fun InterviewScreen(
                                 )
                             }
                             Column {
-                                PulsingLiveBadge(text = "LIVE AI PROBING", color = SuccessGreen)
+                                PulsingLiveBadge(text = "ACTIVE SESSION", color = AccentCyan)
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = "${activeSession!!.roleTarget} • ${activeSession!!.difficulty} Level",
@@ -200,7 +200,7 @@ fun InterviewScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = if (isAi) "Staff AI Interviewer" else "You (Candidate)",
+                                    text = if (isAi) "Interview Coach" else "You (Candidate)",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                     color = if (isAi) PrimaryBlueGlow else AccentCyan
@@ -243,7 +243,7 @@ fun InterviewScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
-                                    text = "Round Evaluation Feedback",
+                                    text = "Practice Evaluation",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
@@ -253,7 +253,7 @@ fun InterviewScreen(
                                 score = eval.score,
                                 size = 52.dp,
                                 strokeWidth = 5.dp,
-                                label = "SCORE"
+                                label = "PRACTICE"
                             )
                         }
 
@@ -272,7 +272,7 @@ fun InterviewScreen(
                                     .padding(8.dp)
                             ) {
                                 Text("Technical Depth", fontSize = 11.sp, color = TextSecondary)
-                                Text("${eval.technicalScore}/100", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
+                                Text("Not measured", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
                             }
                             Column(
                                 modifier = Modifier
@@ -282,14 +282,14 @@ fun InterviewScreen(
                                     .padding(8.dp)
                             ) {
                                 Text("Communication Clarity", fontSize = 11.sp, color = TextSecondary)
-                                Text("${eval.clarityScore}/100", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = PrimaryBlueLighter)
+                                Text("Not measured", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = PrimaryBlueLighter)
                             }
                         }
 
                         if (eval.feedback.isNotBlank()) {
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "Analysis & Trade-off Observations:",
+                                text = "Practice method & feedback:",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextSecondary
@@ -381,7 +381,7 @@ fun InterviewScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = if (isVoiceRecording) "● Listening (Voice AI Active) - Speak naturally..." else "Voice AI Assistant (Tap to dictate)",
+                                text = if (isVoiceRecording) "● Listening… speak naturally" else "Voice dictation (tap to speak)",
                                 fontSize = 11.sp,
                                 color = if (isVoiceRecording) DangerRed else TextSecondary,
                                 fontWeight = if (isVoiceRecording) FontWeight.Bold else FontWeight.Normal
@@ -486,7 +486,7 @@ fun InterviewScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Real-time AI probing engine with dynamic follow-ups on concurrency, resilience & trade-offs",
+                        text = "Interview practice with adaptive prompts. Gemini is attempted when a user key is configured; the offline fallback is a deterministic heuristic, not an expert grade.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -500,7 +500,7 @@ fun InterviewScreen(
                     borderColor = PrimaryBlueGlow.copy(alpha = 0.5f)
                 ) {
                     Text(
-                        text = "Configure Live Probing Simulation",
+                        text = "Start interview practice",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
@@ -575,7 +575,7 @@ fun InterviewScreen(
                                 roleTarget = "${profile?.targetRole ?: "Senior Engineer"} ($selectedInterviewType)",
                                 difficulty = selectedDifficulty,
                                 overallScore = 0,
-                                feedbackSummary = "Live conversational probing session.",
+                                feedbackSummary = "Conversational interview practice session.",
                                 completedQuestions = 1,
                                 totalQuestions = 4,
                                 createdAt = System.currentTimeMillis()
@@ -662,7 +662,7 @@ fun InterviewScreen(
                                 roleTarget = "${profile?.targetRole ?: "Full Stack Engineer"} ($selectedInterviewType)",
                                 difficulty = selectedDifficulty,
                                 overallScore = 0,
-                                feedbackSummary = "Live conversational probing session.",
+                                feedbackSummary = "Conversational interview practice session.",
                                 completedQuestions = 1,
                                 totalQuestions = 4,
                                 createdAt = System.currentTimeMillis()
@@ -721,7 +721,7 @@ private fun InterviewHistoryCard(session: InterviewSession) {
                 score = session.overallScore,
                 size = 56.dp,
                 strokeWidth = 5.dp,
-                label = "SCORE"
+                label = "PRACTICE"
             )
         }
     }

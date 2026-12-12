@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { z } from 'zod';
 import crypto from 'crypto';
 import { getDatabase } from '../db/database.js';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth.js';
@@ -6,6 +7,7 @@ import { AIService } from '../services/ai.service.js';
 import { AnalyticsService } from '../services/analytics.service.js';
 
 const router = Router();
+const RoadmapStatusSchema = z.object({ status: z.enum(['completed', 'pending', 'in_progress']).optional() });
 router.use(authenticate);
 
 // GET /api/roadmap
@@ -38,7 +40,21 @@ router.post('/generate', async (req: AuthenticatedRequest, res: Response, next) 
     const db = getDatabase();
 
     const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(userId) as any;
-    const targetRole = req.body.targetRole || profile?.target_role || 'Full Stack Engineer';
+    const requestedRole = typeof req.body?.targetRole === 'string' ? req.body.targetRole.trim() : '';
+    const profileRole = typeof profile?.target_role === 'string' ? profile.target_role.trim() : '';
+    const targetRole = requestedRole || profileRole;
+    if (!targetRole) {
+      return res.status(422).json({
+        error: { code: 'TARGET_ROLE_REQUIRED', message: 'Choose a target role before generating a roadmap.' },
+        supportedRoles: AIService.getSupportedRoles()
+      });
+    }
+    if (!AIService.getSupportedRoles().includes(targetRole)) {
+      return res.status(422).json({
+        error: { code: 'ROLE_BENCHMARK_UNAVAILABLE', message: `No configured Career Hub benchmark exists for "${targetRole}".` },
+        supportedRoles: AIService.getSupportedRoles()
+      });
+    }
 
     // Fetch existing skill gaps for user
     let skillGaps = db.prepare(`
@@ -56,7 +72,13 @@ router.post('/generate', async (req: AuthenticatedRequest, res: Response, next) 
         WHERE us.user_id = ?
       `).all(userId) as Array<{ name: string; proficiency_level: number }>;
 
-      const analysis = await AIService.analyzeCareerReadinessAndGaps(userSkills, targetRole, profile?.experience_years || 1);
+      const analysis = await AIService.analyzeCareerReadinessAndGaps(userSkills, targetRole, AIService.normalizeExperienceYears(profile?.experience_years));
+      if (!analysis.assessmentAvailable) {
+        return res.status(422).json({
+          error: { code: 'ROLE_BENCHMARK_UNAVAILABLE', message: analysis.roleRequirementsSummary },
+          supportedRoles: AIService.getSupportedRoles()
+        });
+      }
       skillGaps = analysis.skillGaps.map(g => ({
         skillName: g.skillName,
         requiredLevel: g.requiredLevel,
@@ -65,17 +87,25 @@ router.post('/generate', async (req: AuthenticatedRequest, res: Response, next) 
       }));
     }
 
-    // Generate personalized roadmap
+    // Do not manufacture generic roadmap tasks when the saved role matrix has no actionable gaps.
+    if (skillGaps.length === 0) {
+      return res.status(409).json({
+        error: {
+          code: 'NO_ACTIONABLE_SKILL_GAPS',
+          message: 'No actionable skill gaps were found for this role. Your saved skills may already meet the configured matrix; update your skill evidence or select another supported role before generating a gap-based roadmap.'
+        }
+      });
+    }
+
+    // Generate tasks exclusively from saved, role-matched skill gaps.
     const generated = await AIService.generatePersonalizedRoadmap(targetRole, skillGaps);
 
     const roadmapId = `rdm_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     let totalTasks = 0;
 
     const createRoadmapTx = db.transaction(() => {
-      // Archive or remove old roadmaps for user (child items first for foreign key integrity)
-      db.prepare('DELETE FROM roadmap_items WHERE user_id = ?').run(userId);
-      db.prepare('DELETE FROM roadmaps WHERE user_id = ?').run(userId);
-
+      // Preserve prior roadmaps and their tasks as user history. The latest
+      // roadmap remains the active one through the GET /roadmap ordering.
       const taskCount = generated.phases.reduce((sum, phase) => sum + phase.items.length, 0);
 
       // Insert parent roadmap record BEFORE child items
@@ -142,7 +172,13 @@ router.patch('/items/:itemId', (req: AuthenticatedRequest, res: Response, next) 
   try {
     const userId = req.user!.id;
     const { itemId } = req.params;
-    const { status } = req.body; // 'completed' | 'pending' | 'in_progress'
+    const parsedStatus = RoadmapStatusSchema.safeParse(req.body ?? {});
+    if (!parsedStatus.success) {
+      return res.status(422).json({
+        error: { code: 'VALIDATION_ERROR', message: parsedStatus.error.issues.map(issue => issue.message).join(', ') }
+      });
+    }
+    const { status } = parsedStatus.data;
     const db = getDatabase();
 
     // Verify ownership
