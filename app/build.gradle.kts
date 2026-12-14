@@ -24,6 +24,10 @@ android {
         versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // UTP's default /sdcard/Android/media output directory is not writable by
+        // the emulator shell on the Android 15 CI image. Use the shell-writable
+        // Download directory so result collection does not crash instrumentation.
+        testInstrumentationRunnerArguments["additionalTestOutputDir"] = "/sdcard/Download/career-hub-instrumentation"
     }
 
     signingConfigs {
