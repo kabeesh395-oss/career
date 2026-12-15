@@ -186,7 +186,9 @@ jobs:
     env:
       ANDROID_I_WANT_MY_TCG: "yes"
     name: "TASK-005: Android Gradle Unit Tests"
-    runs-on: ubuntu-latest
+    # Pin emulator execution to the stable LTS runner; ubuntu-latest resolved to 26.04
+    # in the failing run, where ADB never became usable and the emulator console failed.
+    runs-on: ubuntu-24.04
     needs: [security-gate]
     steps:
       - name: Checkout Source Repository
