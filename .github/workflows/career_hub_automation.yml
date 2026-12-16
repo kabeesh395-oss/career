@@ -251,7 +251,16 @@ jobs:
           emulator-boot-timeout: 600000
           disable-animations: true
           script: |
-            set -eu; timeout 60s adb wait-for-device; package_manager_ready=false; package_check_output=""; for attempt in $(seq 1 24); do package_check_output="$(timeout 10s adb shell cmd package list packages 2>&1 || true)"; if printf '%s\\n' "$package_check_output" | grep -q '^package:'; then package_manager_ready=true; break; fi; sleep 5; done; if [ "$package_manager_ready" != "true" ]; then echo "Android package manager did not return package entries after 24 bounded checks."; printf '%s\\n' "$package_check_output"; exit 1; fi; timeout 20m ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace
+            set -eu; diag_dir="${RUNNER_TEMP:-/tmp}/career-hub-android-diagnostics"; mkdir -p "$diag_dir"; capture_diagnostics() { adb logcat -d -v threadtime -s AndroidRuntime:E ActivityManager:E AndroidJUnitRunner:E > "$diag_dir/system-errors.log" 2>&1 || true; adb shell dumpsys activity exit-info com.aistudio.careerpilot.vynwkq > "$diag_dir/app-exit-info.txt" 2>&1 || true; }; trap capture_diagnostics EXIT; timeout 60s adb wait-for-device; package_manager_ready=false; package_check_output=""; for attempt in $(seq 1 24); do package_check_output="$(timeout 10s adb shell cmd package list packages 2>&1 || true)"; if printf '%s\\n' "$package_check_output" | grep -q '^package:'; then package_manager_ready=true; break; fi; sleep 5; done; if [ "$package_manager_ready" != "true" ]; then echo "Android package manager did not return package entries after 24 bounded checks."; printf '%s\\n' "$package_check_output"; exit 1; fi; timeout 20m ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace
+
+      - name: Upload Android failure diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator-failure-diagnostics
+          path: ${{ runner.temp }}/career-hub-android-diagnostics
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload Android Instrumentation Test Reports
         if: always()
