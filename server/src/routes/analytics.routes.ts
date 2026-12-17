@@ -9,7 +9,11 @@ router.use(authenticate);
 export const TrackEventSchema = z.object({
   eventName: z.string().trim().min(1, 'Event name is required').max(80, 'Event name must be 80 characters or fewer'),
   eventData: z.record(z.string(), z.unknown()).optional().refine(
-    data => data === undefined || Buffer.byteLength(JSON.stringify(data), 'utf8') <= 8192,
+    data => {
+      if (data === undefined) return true;
+      const serialized = JSON.stringify(data);
+      return serialized !== undefined && Buffer.byteLength(serialized, 'utf8') <= 8192;
+    },
     'Event data must not exceed 8 KiB'
   ),
   idempotencyKey: z.string().max(128, 'Idempotency key must be 128 characters or fewer').optional()
