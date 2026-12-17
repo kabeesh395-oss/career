@@ -1,6 +1,7 @@
 import { initDatabase, getDatabase } from '../src/db/database.js';
 import { AIService } from '../src/services/ai.service.js';
 import { AnalyticsService } from '../src/services/analytics.service.js';
+import { TrackEventSchema } from '../src/routes/analytics.routes.js';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -17,6 +18,36 @@ async function runRuntimeQaPass() {
   console.log('=====================================================\n');
 
   const results: Array<{ area: string; result: 'PASS' | 'FAIL'; evidence: string }> = [];
+
+  // Bound authenticated analytics writes so arbitrary event payloads cannot
+  // consume unbounded SQLite storage or abuse idempotency indexes.
+  const normalEvent = TrackEventSchema.safeParse({
+    eventName: 'user_signup',
+    eventData: { email: 'candidate@example.test', fullName: 'Candidate' },
+    idempotencyKey: 'signup-123'
+  });
+  const oversizedEvent = TrackEventSchema.safeParse({
+    eventName: 'user_signup',
+    eventData: { payload: 'x'.repeat(8193) }
+  });
+  const oversizedName = TrackEventSchema.safeParse({ eventName: 'x'.repeat(81) });
+  const oversizedIdempotencyKey = TrackEventSchema.safeParse({
+    eventName: 'user_signup',
+    idempotencyKey: 'x'.repeat(129)
+  });
+  if (normalEvent.success && !oversizedEvent.success && !oversizedName.success && !oversizedIdempotencyKey.success) {
+    results.push({
+      area: 'Analytics payload limits',
+      result: 'PASS',
+      evidence: 'Normal event metadata is accepted; event payloads above 8 KiB, event names above 80 characters, and idempotency keys above 128 characters are rejected.'
+    });
+  } else {
+    results.push({
+      area: 'Analytics payload limits',
+      result: 'FAIL',
+      evidence: 'Analytics event payload bounds did not accept/reject the expected inputs.'
+    });
+  }
 
   const db = initDatabase();
 
