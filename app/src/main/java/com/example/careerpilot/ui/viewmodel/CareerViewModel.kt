@@ -11,6 +11,7 @@ import com.example.careerpilot.data.firebase.FirestoreSyncManager
 import com.example.careerpilot.data.local.AppDatabase
 import com.example.careerpilot.data.model.*
 import com.example.careerpilot.data.remote.gemini.GeminiClient
+import com.example.careerpilot.data.remote.gemini.GeminiConnectivityResult
 import com.example.careerpilot.data.remote.gemini.SearchGroundedResult
 import com.example.careerpilot.data.remote.gemini.SearchGroundingService
 import com.example.careerpilot.data.remote.github.GitHubRepoItem
@@ -64,11 +65,18 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     val authUserState: StateFlow<AuthUserState> = authManager.userState
     fun isFirebaseConfigured(): Boolean = authManager.isFirebaseConfigured()
-    val customGeminiApiKey: StateFlow<String> = userPreferencesManager.customGeminiApiKey.stateIn(
+    private val customGeminiApiKeyValue: StateFlow<String> = userPreferencesManager.customGeminiApiKey.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.Eagerly,
         initialValue = ""
     )
+    val hasCustomGeminiApiKey: StateFlow<Boolean> = customGeminiApiKeyValue
+        .map { it.isNotBlank() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val _geminiConnectivityResult = MutableStateFlow<GeminiConnectivityResult?>(null)
+    val geminiConnectivityResult: StateFlow<GeminiConnectivityResult?> = _geminiConnectivityResult.asStateFlow()
+    private val _isCheckingGeminiConnectivity = MutableStateFlow(false)
+    val isCheckingGeminiConnectivity: StateFlow<Boolean> = _isCheckingGeminiConnectivity.asStateFlow()
     
     private val _cloudSyncStatus = MutableStateFlow(CloudSyncStatus())
     val cloudSyncStatus: StateFlow<CloudSyncStatus> = _cloudSyncStatus.asStateFlow()
@@ -267,10 +275,10 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                         val parts = prof.targetSalary.split(";")
                         if (parts.size >= 5) {
                             _salaryNegotiation.value = SalaryNegotiationState(
-                                baseSalary = parts[0].toDoubleOrNull() ?: 165000.0,
-                                equityGrant = parts[1].toDoubleOrNull() ?: 200000.0,
-                                signOn = parts[2].toDoubleOrNull() ?: 20000.0,
-                                bonusPercent = parts[3].toDoubleOrNull() ?: 15.0,
+                                baseSalary = parts[0].toDoubleOrNull() ?: 0.0,
+                                equityGrant = parts[1].toDoubleOrNull() ?: 0.0,
+                                signOn = parts[2].toDoubleOrNull() ?: 0.0,
+                                bonusPercent = parts[3].toDoubleOrNull() ?: 0.0,
                                 selectedScenarioIndex = parts[4].toIntOrNull() ?: 0
                             )
                         }
@@ -351,7 +359,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         viewModelScope.launch {
-            customGeminiApiKey.collect { key ->
+            customGeminiApiKeyValue.collect { key ->
                 GeminiClient.setCustomApiKey(key)
             }
         }
@@ -449,7 +457,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 repository.applyCareerStarterTemplate(roleName)
                 refreshNextBestAction()
-                _userMessage.value = "Career preset applied for $roleName. Profile, roadmap, and skills updated!"
+                _userMessage.value = "Target role updated for $roleName. Existing skills and projects were preserved; your skill gaps and roadmap were recalculated."
             } catch (e: Exception) {
                 _userMessage.value = "Failed to apply preset: ${e.message}"
             } finally {
@@ -475,14 +483,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun addOrUpdateSkill(skillName: String, category: String, level: Int) {
         viewModelScope.launch {
-            repository.addOrUpdateUserSkill(
-                UserSkill(
-                    skillName = skillName,
-                    category = category,
-                    proficiencyLevel = level,
-                    verified = level >= 4
-                )
-            )
+            repository.addOrUpdateUserSkill(createSelfReportedSkill(skillName, category, level))
             refreshNextBestAction()
             _userMessage.value = "Skill '$skillName' updated (Level $level/5)."
         }
@@ -868,8 +869,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 location = location,
                 salaryOffered = salaryOffered,
                 notes = notes,
-                interviewDate = interviewDate,
-                matchScore = 85
+                interviewDate = interviewDate
             )
             repository.addJobApplication(app)
             _userMessage.value = "Added $company to application pipeline."
@@ -901,7 +901,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     // === PEER MATCHING ACTIONS ===
     fun bookPeerSession(peer: PeerMatch) {
         viewModelScope.launch {
-            _userMessage.value = "Peer mock session booked with ${peer.peerName}! Calendar invite generated."
+            _userMessage.value = "Peer scheduling is not connected. No session or calendar invitation was created."
         }
     }
 
@@ -913,10 +913,25 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun generateSkillSprintFromGap(gapId: Long) {
+        viewModelScope.launch {
+            val created = repository.generateSkillSprintFromGap(gapId)
+            _userMessage.value = if (created) {
+                "A practice sprint was generated from your saved skill gap."
+            } else {
+                "No new sprint was created. Refresh career analysis or check whether this gap already has a sprint."
+            }
+        }
+    }
+
     fun claimSprintReward(sprintId: String) {
         viewModelScope.launch {
-            repository.claimSprintReward(sprintId)
-            _userMessage.value = "GitHub milestone proof submitted & verified! Credential badge awarded."
+            val claimed = repository.claimSprintReward(sprintId)
+            _userMessage.value = if (claimed) {
+                "Sprint completion recorded as self-reported; no external proof was verified."
+            } else {
+                "Complete every sprint milestone before marking the sprint complete."
+            }
         }
     }
 
@@ -957,7 +972,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 if (result.isSuccess && result.rawText.isNotBlank()) {
                     _resumeUploadState.value = ResumeUploadState.Processing(
                         fileName = result.fileName,
-                        step = "Gemini AI ATS parsing skills, roles & experience...",
+                        step = "Extracting resume skills, roles and experience...",
                         progress = 0.65f,
                         details = "Recognizing technical competencies & career metrics"
                     )
@@ -966,7 +981,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     
                     _resumeUploadState.value = ResumeUploadState.Processing(
                         fileName = result.fileName,
-                        step = "Calibrating ATS benchmark score & skill matrix...",
+                        step = "Calculating resume fit estimate and skill matrix...",
                         progress = 0.90f,
                         details = "Running keyword density and readability audits"
                     )
@@ -1015,9 +1030,9 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     
                     _resumeUploadState.value = ResumeUploadState.Success(
                         info = pdfInfo,
-                        message = "PDF '${result.fileName}' parsed. ATS Audit calibrated."
+                        message = "PDF '${result.fileName}' parsed. Resume fit estimate updated."
                     )
-                    _userMessage.value = "PDF '${result.fileName}' uploaded and parsed successfully. ATS Audit score updated."
+                    _userMessage.value = "PDF '${result.fileName}' uploaded and parsed successfully. Resume fit estimate updated."
                 } else {
                     val errMsg = result.errorMessage ?: "Could not extract text. Ensure file is not scanned-image only."
                     _resumeUploadState.value = ResumeUploadState.Error(
@@ -1097,7 +1112,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     info = pdfInfo,
                     message = "Sample candidate '${sample.fileName}' loaded successfully."
                 )
-                _userMessage.value = "Sample PDF '${sample.fileName}' loaded and analyzed. ATS Audit calibrated."
+                _userMessage.value = "Sample PDF '${sample.fileName}' loaded and analyzed. Resume fit estimate updated."
             } catch (e: Exception) {
                 _resumeUploadState.value = ResumeUploadState.Error(
                     errorMessage = e.localizedMessage ?: "Failed to parse sample PDF",
@@ -1344,7 +1359,31 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     fun saveCustomGeminiApiKey(apiKey: String) {
         viewModelScope.launch {
             userPreferencesManager.setCustomGeminiApiKey(apiKey)
-            _userMessage.value = "Google AI Studio Key updated. Gemini Search Grounding Active."
+            _geminiConnectivityResult.value = null
+            _userMessage.value = if (apiKey.isBlank()) {
+                "Saved Gemini key cleared. AI features will use their documented offline fallback."
+            } else {
+                "User-supplied Gemini key saved encrypted on this device. Run the connection test to verify provider access."
+            }
+        }
+    }
+
+    fun verifyGeminiConnection() {
+        viewModelScope.launch {
+            _isCheckingGeminiConnectivity.value = true
+            try {
+                _geminiConnectivityResult.value = GeminiClient.verifyConnectivity()
+            } catch (_: Exception) {
+                _geminiConnectivityResult.value = GeminiConnectivityResult(
+                    configured = hasCustomGeminiApiKey.value,
+                    reachable = false,
+                    model = "gemini-2.5-flash",
+                    latencyMs = null,
+                    message = "Gemini connectivity could not be verified. Check the network and saved API key."
+                )
+            } finally {
+                _isCheckingGeminiConnectivity.value = false
+            }
         }
     }
 

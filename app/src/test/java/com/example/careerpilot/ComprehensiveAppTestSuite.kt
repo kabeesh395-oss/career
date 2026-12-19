@@ -248,15 +248,21 @@ class ComprehensiveAppTestSuite {
     // =========================================================================
     @Test
     fun test5_FunctionalityTest_EnginesAndFeatures() {
-        // Feature A: Resume Bullet Rewriter (Google X-Y-Z Formula)
+        // Feature A: Fact-preserving resume bullet review.
+        // Missing metrics or achievements must never be fabricated to fill an X-Y-Z template.
         val rawBullet = "Worked on backend APIs to improve system speed and helped with SQL database queries."
         val analysis = ResumeBulletRewriter.analyzeAndRewriteBullet(rawBullet, "Senior Backend Engineer")
         assertTrue("Should detect weak action verbs like 'worked on' or 'helped with'", analysis.passiveVoiceDetected)
         assertTrue("Should detect missing metrics", analysis.missingMetrics)
-        assertEquals("Should produce 3 calibrated X-Y-Z variants", 3, analysis.options.size)
-        assertTrue(analysis.options.any { it.style == "METRIC_MAX" })
-        assertTrue(analysis.options.any { it.style == "ARCHITECTURE_FOCUSED" })
-        assertTrue(analysis.options.any { it.style == "SCALE_AND_QUALITY" })
+        assertEquals("Should produce one fact-preserving rewrite", 1, analysis.options.size)
+        val safeOption = analysis.options.single()
+        assertEquals("FACT_PRESERVING", safeOption.style)
+        assertTrue(safeOption.rewrittenText.contains("backend APIs"))
+        assertTrue(safeOption.rewrittenText.contains("SQL database queries"))
+        assertFalse(safeOption.rewrittenText.contains("42%"))
+        assertFalse(safeOption.rewrittenText.contains("99.9%"))
+        assertEquals(0, safeOption.impactScore)
+        assertTrue(safeOption.measuredByY.contains("No verified metric"))
 
         // Feature B: Target Job Matcher ATS Evaluator
         val targetPosting = JobMatcherEngine.PRESET_JOB_POSTINGS.first { it.id == "preset_google_l4" }
@@ -295,6 +301,57 @@ class ComprehensiveAppTestSuite {
         assertTrue(matchResult.matchedKeywords.contains("Docker"))
         assertTrue(matchResult.matchedKeywords.contains("Kubernetes"))
         assertTrue(matchResult.atsRecommendations.isNotEmpty())
+
+        val emptyCandidateMatch = JobMatcherEngine.evaluateJobMatch(
+            jobPosting = targetPosting,
+            userProfile = UserProfile(id = "empty_job_match_user", fullName = "", experienceYears = 0f),
+            skills = emptyList(),
+            projects = emptyList(),
+            latestResume = null
+        )
+        assertEquals("No saved evidence must not receive a fabricated baseline match score", 0, emptyCandidateMatch.matchScore)
+
+        val genericCloudCandidate = JobMatcherEngine.evaluateJobMatch(
+            jobPosting = targetPosting,
+            userProfile = UserProfile(id = "generic_cloud_user", fullName = "Google JavaScript Candidate", targetRole = "Cloud Engineer", experienceYears = 0f),
+            skills = emptyList(),
+            projects = listOf(PortfolioProject(
+                id = 2,
+                title = "Distributed Container Project",
+                description = "A distributed service using a generic message queue and cache with JavaScript tests.",
+                repositoryUrl = "",
+                liveUrl = "",
+                status = "completed",
+                technologies = "JavaScript, Containers, Cache",
+                skillsTargeted = "Cloud"
+            )),
+            latestResume = null
+        )
+        assertFalse("Generic cloud wording must not claim GCP", genericCloudCandidate.matchedKeywords.contains("GCP"))
+        assertFalse("Distributed architecture must not claim microservices", genericCloudCandidate.matchedKeywords.contains("Microservices"))
+        assertFalse("A message queue must not claim Kafka", genericCloudCandidate.matchedKeywords.contains("Kafka"))
+        assertFalse("A generic cache must not claim Redis", genericCloudCandidate.matchedKeywords.contains("Redis"))
+        assertFalse("Containers must not claim Docker", genericCloudCandidate.matchedKeywords.contains("Docker"))
+        assertFalse("Google in a candidate name must not claim Go", genericCloudCandidate.matchedKeywords.contains("Go"))
+        assertFalse("JavaScript must not claim Java", genericCloudCandidate.matchedKeywords.contains("Java"))
+
+        val javascriptOnlyCandidate = JobMatcherEngine.evaluateJobMatch(
+            jobPosting = JobMatcherEngine.PRESET_JOB_POSTINGS.first { it.id == "preset_meta_fullstack" },
+            userProfile = UserProfile(id = "javascript_user", fullName = "JavaScript Candidate", experienceYears = 0f),
+            skills = emptyList(),
+            projects = listOf(PortfolioProject(
+                id = 3,
+                title = "Test Projects",
+                description = "JavaScript tests for projects.",
+                repositoryUrl = "",
+                liveUrl = "",
+                status = "completed",
+                technologies = "JavaScript",
+                skillsTargeted = ""
+            )),
+            latestResume = null
+        )
+        assertFalse("JavaScript and incidental 'ts' substrings must not claim TypeScript", javascriptOnlyCandidate.matchedKeywords.contains("TypeScript"))
     }
 
     // =========================================================================
@@ -465,13 +522,10 @@ class ComprehensiveAppTestSuite {
         val peers = BenchmarkCatalog.INITIAL_PEER_MATCHES
         assertTrue("Initial fake peer profiles must not be seeded", peers.isEmpty())
 
-        // 3. Check Skill Sprints
+        // 3. Generic, non-personalized sprint templates must not be seeded.
+        // Skill sprints are generated from the authenticated user's saved role-specific gaps.
         val sprints = BenchmarkCatalog.INITIAL_SKILL_SPRINTS
-        assertTrue("Skill sprints must exist", sprints.isNotEmpty())
-        sprints.forEach { sprint ->
-            assertTrue("Sprint must have milestone tasks", sprint.milestoneTasks.isNotEmpty())
-            assertTrue("Sprint reward XP must be > 0", sprint.rewardXp > 0)
-        }
+        assertTrue("Generic skill sprint templates must not be seeded", sprints.isEmpty())
 
         // 4. Check Opportunities
         val opps = BenchmarkCatalog.INITIAL_OPPORTUNITIES

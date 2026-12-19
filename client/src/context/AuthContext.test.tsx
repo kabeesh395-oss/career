@@ -9,6 +9,7 @@ vi.mock('../api/client', () => ({
   api: vi.fn(),
   setToken: vi.fn((token: string) => localStorage.setItem('cp_token', token)),
   clearToken: vi.fn(() => localStorage.removeItem('cp_token')),
+  isNativePlatform: vi.fn(() => false),
   getApiBase: vi.fn(() => '/api'),
 }));
 
@@ -54,7 +55,8 @@ describe('AuthContext & AuthProvider', () => {
     }
   });
 
-  it('initializes with loading: false and user: null when no token is present', async () => {
+  it('initializes with loading: false and user: null when no browser session cookie is present', async () => {
+    (apiClient.api as any).mockRejectedValueOnce(new Error('Session expired'));
     const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
 
     await waitFor(() => {
@@ -63,7 +65,7 @@ describe('AuthContext & AuthProvider', () => {
 
     expect(result.current.user).toBeNull();
     expect(result.current.profile).toBeNull();
-    expect(apiClient.api).not.toHaveBeenCalled();
+    expect(apiClient.api).toHaveBeenCalledWith('/auth/me');
   });
 
   it('restores user session automatically if a token exists in localStorage', async () => {
@@ -100,12 +102,14 @@ describe('AuthContext & AuthProvider', () => {
 
     expect(apiClient.clearToken).toHaveBeenCalled();
     expect(localStorage.getItem('cp_token')).toBeNull();
+    expect(localStorage.getItem('cp_logout_pending')).toBeNull();
     expect(result.current.user).toBeNull();
     expect(result.current.profile).toBeNull();
   });
 
   it('handles login successfully, sets token, and restores profile', async () => {
     (apiClient.api as any)
+      .mockRejectedValueOnce(new Error('No existing session'))
       .mockResolvedValueOnce({
         token: 'auth_jwt_token_123',
         user: mockUser,
@@ -136,7 +140,9 @@ describe('AuthContext & AuthProvider', () => {
   });
 
   it('propagates error when login fails', async () => {
-    (apiClient.api as any).mockRejectedValueOnce(new Error('Invalid email or password'));
+    (apiClient.api as any)
+      .mockRejectedValueOnce(new Error('No existing session'))
+      .mockRejectedValueOnce(new Error('Invalid email or password'));
 
     const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
 
@@ -154,7 +160,9 @@ describe('AuthContext & AuthProvider', () => {
   });
 
   it('handles signup successfully, sets token, and restores profile', async () => {
+    localStorage.setItem('cp_logout_pending', '1');
     (apiClient.api as any)
+      .mockRejectedValueOnce(new Error('No existing session'))
       .mockResolvedValueOnce({
         token: 'new_jwt_signup_token',
         user: mockUser,
@@ -184,8 +192,99 @@ describe('AuthContext & AuthProvider', () => {
     });
 
     expect(apiClient.setToken).toHaveBeenCalledWith('new_jwt_signup_token');
+    expect(localStorage.getItem('cp_logout_pending')).toBeNull();
     expect(result.current.user).toEqual(mockUser);
     expect(result.current.profile).toEqual(mockProfile);
+  });
+
+  it('clears the previous account profile while the newly authenticated profile is loading', async () => {
+    const nextUser = { ...mockUser, id: 'usr_second', email: 'second@test.com', fullName: 'Second Account' };
+    const nextProfile = { ...mockProfile, id: 'prof_second', user_id: 'usr_second', target_role: 'Android Developer' };
+    let meCalls = 0;
+    let resolveNextProfile: ((value: any) => void) | undefined;
+    (apiClient.api as any).mockImplementation((endpoint: string) => {
+      if (endpoint === '/auth/me') {
+        meCalls += 1;
+        if (meCalls === 1) return Promise.resolve({ user: mockUser, profile: mockProfile });
+        return new Promise(resolve => { resolveNextProfile = resolve; });
+      }
+      if (endpoint === '/auth/login') return Promise.resolve({ token: 'second-token', user: nextUser });
+      return Promise.resolve({});
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+    await waitFor(() => expect(result.current.profile).toEqual(mockProfile));
+
+    let loginPromise!: Promise<void>;
+    act(() => { loginPromise = result.current.login('second@test.com', 'password123'); });
+    await waitFor(() => {
+      expect(result.current.user).toEqual(nextUser);
+      expect(result.current.profile).toBeNull();
+      expect(result.current.loading).toBe(true);
+      expect(resolveNextProfile).toBeTypeOf('function');
+    });
+
+    await act(async () => {
+      resolveNextProfile?.({ user: nextUser, profile: nextProfile });
+      await loginPromise;
+    });
+    expect(result.current.profile).toEqual(nextProfile);
+  });
+
+  it('does not let a late session-restore response resurrect a user after logout', async () => {
+    let resolveRestore: ((value: any) => void) | undefined;
+    (apiClient.api as any).mockImplementation((endpoint: string) => {
+      if (endpoint === '/auth/me') {
+        return new Promise(resolve => { resolveRestore = resolve; });
+      }
+      if (endpoint === '/auth/logout') return Promise.resolve({ success: true });
+      return Promise.resolve({});
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+    await waitFor(() => expect(resolveRestore).toBeTypeOf('function'));
+
+    await act(async () => {
+      await result.current.logout();
+    });
+    expect(result.current.user).toBeNull();
+    expect(result.current.profile).toBeNull();
+
+    await act(async () => {
+      resolveRestore?.({ user: mockUser, profile: mockProfile });
+    });
+    expect(result.current.user).toBeNull();
+    expect(result.current.profile).toBeNull();
+  });
+
+  it('does not persist a stale offline-logout intent after a newer login', async () => {
+    let rejectLogout: ((reason?: any) => void) | undefined;
+    (apiClient.api as any).mockImplementation((endpoint: string) => {
+      if (endpoint === '/auth/me') return Promise.resolve({ user: mockUser, profile: mockProfile });
+      if (endpoint === '/auth/logout') return new Promise((_, reject) => { rejectLogout = reject; });
+      if (endpoint === '/auth/login') return Promise.resolve({ token: 'new-session-token', user: mockUser });
+      return Promise.resolve({});
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+    await waitFor(() => expect(result.current.user).toEqual(mockUser));
+
+    let pendingLogout!: Promise<void>;
+    act(() => { pendingLogout = result.current.logout(); });
+    await waitFor(() => expect(rejectLogout).toBeTypeOf('function'));
+
+    await act(async () => {
+      await result.current.login('candidate@test.com', 'password123');
+    });
+    expect(result.current.user).toEqual(mockUser);
+
+    await act(async () => {
+      rejectLogout?.(new Error('Network unavailable'));
+      await pendingLogout;
+    });
+
+    expect(localStorage.getItem('cp_logout_pending')).toBeNull();
+    expect(result.current.user).toEqual(mockUser);
   });
 
   it('revokes the server session before clearing local authentication state', async () => {
@@ -235,6 +334,7 @@ describe('AuthContext & AuthProvider', () => {
     expect(apiClient.api).toHaveBeenLastCalledWith('/auth/logout', { method: 'POST' });
     expect(apiClient.clearToken).toHaveBeenCalled();
     expect(localStorage.getItem('cp_token')).toBeNull();
+    expect(localStorage.getItem('cp_logout_pending')).toBe('1');
     expect(result.current.user).toBeNull();
     expect(result.current.profile).toBeNull();
   });

@@ -39,5 +39,10 @@
     "@rollup/rollup-linux-arm64-gnu": "^4.30.1",
     "@rollup/rollup-linux-x64-gnu": "^4.30.1",
     "@rollup/rollup-win32-x64-msvc": "^4.30.1"
+  },
+  "overrides": {
+    "glob": "14.0.9",
+    "minimatch": "11.0.12",
+    "tar": "8.1.5"
   }
 }

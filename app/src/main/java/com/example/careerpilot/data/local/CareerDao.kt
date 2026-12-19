@@ -49,10 +49,10 @@ interface CareerDao {
     suspend fun clearSkillGaps(userId: String)
 
     // Roadmaps
-    @Query("SELECT * FROM roadmaps WHERE userId = :userId ORDER BY id DESC LIMIT 1")
+    @Query("SELECT * FROM roadmaps WHERE userId = :userId ORDER BY rowid DESC LIMIT 1")
     fun getActiveRoadmapFlow(userId: String): Flow<Roadmap?>
 
-    @Query("SELECT * FROM roadmaps WHERE userId = :userId ORDER BY id DESC LIMIT 1")
+    @Query("SELECT * FROM roadmaps WHERE userId = :userId ORDER BY rowid DESC LIMIT 1")
     suspend fun getActiveRoadmap(userId: String): Roadmap?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -62,10 +62,10 @@ interface CareerDao {
     suspend fun clearRoadmaps(userId: String)
 
     // Roadmap Items
-    @Query("SELECT * FROM roadmap_items WHERE userId = :userId ORDER BY phaseNumber ASC, orderIndex ASC")
+    @Query("SELECT * FROM roadmap_items WHERE userId = :userId AND roadmapId = (SELECT id FROM roadmaps WHERE userId = :userId ORDER BY rowid DESC LIMIT 1) ORDER BY phaseNumber ASC, orderIndex ASC")
     fun getRoadmapItemsFlow(userId: String): Flow<List<RoadmapItem>>
 
-    @Query("SELECT * FROM roadmap_items WHERE userId = :userId ORDER BY phaseNumber ASC, orderIndex ASC")
+    @Query("SELECT * FROM roadmap_items WHERE userId = :userId AND roadmapId = (SELECT id FROM roadmaps WHERE userId = :userId ORDER BY rowid DESC LIMIT 1) ORDER BY phaseNumber ASC, orderIndex ASC")
     suspend fun getRoadmapItems(userId: String): List<RoadmapItem>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -141,14 +141,14 @@ interface CareerDao {
     suspend fun insertInterviewAnswer(answer: InterviewAnswer)
 
     // Learning Resources
-    @Query("SELECT * FROM learning_resources ORDER BY category ASC, id ASC")
-    fun getLearningResourcesFlow(): Flow<List<LearningResource>>
+    @Query("SELECT * FROM learning_resources WHERE userId = :userId ORDER BY category ASC, id ASC")
+    fun getLearningResourcesFlow(userId: String): Flow<List<LearningResource>>
 
-    @Query("SELECT * FROM learning_resources ORDER BY category ASC, id ASC")
-    suspend fun getLearningResources(): List<LearningResource>
+    @Query("SELECT * FROM learning_resources WHERE userId = :userId ORDER BY category ASC, id ASC")
+    suspend fun getLearningResources(userId: String): List<LearningResource>
 
-    @Query("SELECT * FROM learning_resources WHERE id = :id LIMIT 1")
-    suspend fun getLearningResource(id: Long): LearningResource?
+    @Query("SELECT * FROM learning_resources WHERE id = :id AND userId = :userId LIMIT 1")
+    suspend fun getLearningResource(id: Long, userId: String): LearningResource?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLearningResources(resources: List<LearningResource>)
@@ -156,8 +156,8 @@ interface CareerDao {
     @Update
     suspend fun updateLearningResource(resource: LearningResource)
 
-    @Query("DELETE FROM learning_resources")
-    suspend fun clearLearningResources()
+    @Query("DELETE FROM learning_resources WHERE userId = :userId")
+    suspend fun clearLearningResources(userId: String)
 
     // Integrations
     @Query("SELECT * FROM integrations WHERE userId = :userId")
@@ -267,11 +267,14 @@ interface CareerDao {
     suspend fun clearJobApplications(userId: String)
 
     // Coding Sandbox Challenges
-    @Query("SELECT * FROM coding_challenges ORDER BY isCompleted ASC, difficulty ASC")
-    fun getCodingChallengesFlow(): Flow<List<CodingChallenge>>
+    @Query("SELECT * FROM coding_challenges WHERE userId = :userId ORDER BY isCompleted ASC, difficulty ASC")
+    fun getCodingChallengesFlow(userId: String): Flow<List<CodingChallenge>>
 
-    @Query("SELECT * FROM coding_challenges WHERE id = :id LIMIT 1")
-    suspend fun getCodingChallenge(id: String): CodingChallenge?
+    @Query("SELECT * FROM coding_challenges WHERE userId = :userId")
+    suspend fun getCodingChallenges(userId: String): List<CodingChallenge>
+
+    @Query("SELECT * FROM coding_challenges WHERE id = :id AND userId = :userId LIMIT 1")
+    suspend fun getCodingChallenge(id: String, userId: String): CodingChallenge?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCodingChallenge(challenge: CodingChallenge)
@@ -293,14 +296,14 @@ interface CareerDao {
     suspend fun clearDummyPeerMatches()
 
     // Skill Sprints
-    @Query("SELECT * FROM skill_sprints ORDER BY isClaimed ASC, currentDay DESC")
-    fun getSkillSprintsFlow(): Flow<List<SkillSprint>>
+    @Query("SELECT * FROM skill_sprints WHERE userId = :userId ORDER BY isClaimed ASC, currentDay DESC")
+    fun getSkillSprintsFlow(userId: String): Flow<List<SkillSprint>>
 
-    @Query("SELECT * FROM skill_sprints")
-    suspend fun getSkillSprints(): List<SkillSprint>
+    @Query("SELECT * FROM skill_sprints WHERE userId = :userId")
+    suspend fun getSkillSprints(userId: String): List<SkillSprint>
 
-    @Query("SELECT * FROM skill_sprints WHERE id = :id LIMIT 1")
-    suspend fun getSkillSprint(id: String): SkillSprint?
+    @Query("SELECT * FROM skill_sprints WHERE id = :id AND userId = :userId LIMIT 1")
+    suspend fun getSkillSprint(id: String, userId: String): SkillSprint?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSkillSprint(sprint: SkillSprint)
@@ -312,17 +315,17 @@ interface CareerDao {
     suspend fun updateSkillSprint(sprint: SkillSprint)
 
     // Career Opportunities (Certifications, Hackathons, Fellowships, Open Source, Hiring)
-    @Query("SELECT * FROM career_opportunities ORDER BY isFeatured DESC, matchScore DESC, title ASC")
-    fun getOpportunitiesFlow(): Flow<List<CareerOpportunity>>
+    @Query("SELECT * FROM career_opportunities WHERE userId = :userId ORDER BY isFeatured DESC, matchScore DESC, title ASC")
+    fun getOpportunitiesFlow(userId: String): Flow<List<CareerOpportunity>>
 
-    @Query("SELECT * FROM career_opportunities WHERE category = :category ORDER BY isFeatured DESC, matchScore DESC")
-    fun getOpportunitiesByCategoryFlow(category: String): Flow<List<CareerOpportunity>>
+    @Query("SELECT * FROM career_opportunities WHERE category = :category AND userId = :userId ORDER BY isFeatured DESC, matchScore DESC")
+    fun getOpportunitiesByCategoryFlow(category: String, userId: String): Flow<List<CareerOpportunity>>
 
-    @Query("SELECT * FROM career_opportunities WHERE id = :id LIMIT 1")
-    suspend fun getOpportunityById(id: String): CareerOpportunity?
+    @Query("SELECT * FROM career_opportunities WHERE id = :id AND userId = :userId LIMIT 1")
+    suspend fun getOpportunityById(id: String, userId: String): CareerOpportunity?
 
-    @Query("SELECT * FROM career_opportunities")
-    suspend fun getAllOpportunities(): List<CareerOpportunity>
+    @Query("SELECT * FROM career_opportunities WHERE userId = :userId")
+    suspend fun getAllOpportunities(userId: String): List<CareerOpportunity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOpportunities(opportunities: List<CareerOpportunity>)
@@ -333,12 +336,12 @@ interface CareerDao {
     @Update
     suspend fun updateOpportunity(opportunity: CareerOpportunity)
 
-    @Query("UPDATE career_opportunities SET status = :status WHERE id = :id")
-    suspend fun updateOpportunityStatus(id: String, status: String)
+    @Query("UPDATE career_opportunities SET status = :status WHERE id = :id AND userId = :userId")
+    suspend fun updateOpportunityStatus(id: String, userId: String, status: String)
 
-    @Query("UPDATE career_opportunities SET userNotes = :notes WHERE id = :id")
-    suspend fun updateOpportunityNotes(id: String, notes: String)
+    @Query("UPDATE career_opportunities SET userNotes = :notes WHERE id = :id AND userId = :userId")
+    suspend fun updateOpportunityNotes(id: String, userId: String, notes: String)
 
-    @Query("UPDATE career_opportunities SET reminderSet = :reminderSet WHERE id = :id")
-    suspend fun updateOpportunityReminder(id: String, reminderSet: Boolean)
+    @Query("UPDATE career_opportunities SET reminderSet = :reminderSet WHERE id = :id AND userId = :userId")
+    suspend fun updateOpportunityReminder(id: String, userId: String, reminderSet: Boolean)
 }

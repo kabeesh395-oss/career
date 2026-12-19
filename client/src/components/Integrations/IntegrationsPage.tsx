@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 
 export default function IntegrationsPage() {
   const [integrations, setIntegrations] = useState<any[]>([]);
@@ -7,27 +8,41 @@ export default function IntegrationsPage() {
   const [connecting, setConnecting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  const loadIntegrations = async () => {
-    setError('');
-    try {
-      const data = await api('/integrations');
-      setIntegrations(data.integrations || []);
-    } catch (err: any) {
-      setError(err?.message || 'Failed to load integrations.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { user } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
 
   useEffect(() => {
-    loadIntegrations();
-  }, []);
+    let cancelled = false;
+    setIntegrations([]);
+    setGithubUser('');
+    setConnecting(false);
+    setError('');
+    if (!user?.id) {
+      setLoading(false);
+      return () => { cancelled = true; };
+    }
+
+    const requestedUserId = user.id;
+    setLoading(true);
+    api('/integrations')
+      .then(data => {
+        if (!cancelled && activeUserId.current === requestedUserId) setIntegrations(data.integrations || []);
+      })
+      .catch((err: any) => {
+        if (!cancelled && activeUserId.current === requestedUserId) setError(err?.message || 'Failed to load integrations.');
+      })
+      .finally(() => {
+        if (!cancelled && activeUserId.current === requestedUserId) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   const github = integrations.find(i => i.provider === 'github');
 
   const lookupGitHub = async () => {
-    if (!githubUser.trim()) return;
+    if (!githubUser.trim() || !user?.id) return;
+    const requestedUserId = user.id;
     setConnecting(true);
     setError('');
     try {
@@ -35,25 +50,29 @@ export default function IntegrationsPage() {
         method: 'POST',
         body: JSON.stringify({ username: githubUser.trim() }),
       });
-      setIntegrations(prev => {
-        const filtered = prev.filter(i => i.provider !== 'github');
-        return [...filtered, data.integration];
-      });
-      setGithubUser('');
+      if (activeUserId.current === requestedUserId) {
+        setIntegrations(prev => {
+          const filtered = prev.filter(i => i.provider !== 'github');
+          return [...filtered, data.integration];
+        });
+        setGithubUser('');
+      }
     } catch (err: any) {
-      setError(err?.message || 'Failed to lookup GitHub public profile.');
+      if (activeUserId.current === requestedUserId) setError(err?.message || 'Failed to lookup GitHub public profile.');
     } finally {
-      setConnecting(false);
+      if (activeUserId.current === requestedUserId) setConnecting(false);
     }
   };
 
   const disconnect = async (provider: string) => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
     setError('');
     try {
       await api(`/integrations/${provider}`, { method: 'DELETE' });
-      setIntegrations(prev => prev.filter(i => i.provider !== provider));
+      if (activeUserId.current === requestedUserId) setIntegrations(prev => prev.filter(i => i.provider !== provider));
     } catch (err: any) {
-      setError(err?.message || 'Failed to disconnect integration.');
+      if (activeUserId.current === requestedUserId) setError(err?.message || 'Failed to disconnect integration.');
     }
   };
 
@@ -133,7 +152,7 @@ export default function IntegrationsPage() {
         </div>
 
         <p style={{ color: 'hsl(var(--text-secondary))', fontSize: 12.5, marginBottom: 14, lineHeight: 1.5 }}>
-          Retrieves publicly accessible repositories, stars, and language counts from GitHub without claiming OAuth account ownership.
+          Retrieves public GitHub profile metadata and analyzes up to the 100 most recently updated repositories. Star and fork totals cover only the analyzed repositories, not every public repository.
         </p>
 
         {!github?.isConnected ? (
@@ -166,9 +185,9 @@ export default function IntegrationsPage() {
                 marginBottom: 16,
               }}
             >
-              <MiniStat label="Public Repos" value={github.data.publicRepoCount ?? 0} />
-              <MiniStat label="Total Stars" value={github.data.totalStars ?? 0} />
-              <MiniStat label="Total Forks" value={github.data.totalForks ?? 0} />
+              <MiniStat label="Public Repos (all)" value={github.data.publicRepoCount ?? 0} />
+              <MiniStat label={`Stars (latest ${github.data.repositoriesAnalyzed ?? 0})`} value={github.data.totalStars ?? 0} />
+              <MiniStat label={`Forks (latest ${github.data.repositoriesAnalyzed ?? 0})`} value={github.data.totalForks ?? 0} />
             </div>
 
             {github.data.topLanguages?.length > 0 && (

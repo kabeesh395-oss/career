@@ -57,7 +57,7 @@ object ConversationalInterviewEngine {
         val lower = userAnswer.lowercase()
         return PROBING_CATALOG.firstOrNull { probe ->
             lower.contains(probe.triggerPhrase) || lower.contains(probe.category.lowercase().take(5))
-        } ?: PROBING_CATALOG.random()
+        } ?: PROBING_CATALOG[Math.floorMod(userAnswer.lowercase().hashCode(), PROBING_CATALOG.size)]
     }
 
     suspend fun evaluateAnswerAndGenerateResponseWithAi(
@@ -137,29 +137,34 @@ object ConversationalInterviewEngine {
 
         val finalScore = score.coerceIn(35, 98)
 
-        val feedbackSnippet = when {
-            finalScore >= 85 -> "Excellent technical depth. You articulated architectural trade-offs, scale thresholds, and mitigation mechanisms clearly."
-            finalScore >= 70 -> "Solid answer. Consider quantifying real-world performance impacts (e.g. latency in ms, QPS, failure recovery time)."
-            else -> "Surface-level response. Focus on concrete engineering mechanics (e.g., locking strategies, consensus protocols, and specific failure modes)."
+        val feedbackSnippet = buildString {
+            append("Offline practice heuristic — not an AI evaluation or expert assessment. ")
+            append("It detected $matchedTerms listed technical terms across $wordCount words. ")
+            when {
+                wordCount < 20 -> append("Consider explaining the approach, trade-offs and failure handling in more detail.")
+                matchedTerms == 0 -> append("Consider naming the concrete mechanisms, constraints and failure cases relevant to the question.")
+                else -> append("Review technical correctness and completeness yourself; keyword presence does not establish answer quality.")
+            }
         }
 
         val aiContent = if (!isFollowUp) {
             val probe = detectFollowUpProbe(userAnswer)
             """
-                Follow-up architectural challenge:
+                Follow-up practice challenge:
                 
                 **Follow-Up Challenge**: ${probe.probeQuestion}
                 
-                *(Evaluation focus: ${probe.category})*
+                *(Practice topic: ${probe.category}. This prompt is selected from a fixed local catalog.)*
             """.trimIndent()
         } else {
             """
-                Thanks for addressing the probe. Here is your round evaluation:
+                Practice round complete.
                 
-                • **Score**: $finalScore / 100
+                • **Offline practice estimate**: $finalScore / 100
+                • **Method**: deterministic keyword and answer-length heuristic, not an expert or AI grade
                 • **Feedback**: $feedbackSnippet
                 
-                You demonstrated clear grasp of architectural resilience. Ready for the next core technical question!
+                Use this only as a practice prompt. It does not verify technical correctness.
             """.trimIndent()
         }
 

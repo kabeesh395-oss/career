@@ -46,14 +46,14 @@ fun PeerMockScreen(
         item {
             Column {
                 Text(
-                    text = "Peer Mock & Mentor Matchmaking",
+                    text = "Peer Mock Sessions",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Schedule 1-on-1 technical mock sessions with verified peer engineers",
+                    text = "Peer directory and calendar scheduling are not connected in this build.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -79,13 +79,13 @@ fun PeerMockScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Smart Pairing Algorithm",
+                            text = "Integration Status",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
                         Text(
-                            text = "Matched by target tier, seniority & system design skill gaps.",
+                            text = "No verified peer directory or scheduling provider is connected. This screen does not create matches or calendar invitations.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
@@ -99,8 +99,8 @@ fun PeerMockScreen(
             item {
                 EmptyStateCard(
                     icon = Icons.Default.People,
-                    title = "No Peer Mocks Scheduled",
-                    description = "Pair with verified peer engineers for technical mock interviews, system design trade-off defenses, and rubric feedback once matches become available.",
+                    title = "Peer matching unavailable",
+                    description = "Use the built-in mock interview practice while a real peer directory and booking integration are unavailable.",
                     actionLabel = null,
                     onActionClick = {}
                 )
@@ -135,7 +135,7 @@ private fun PeerCard(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
-                    StatusBadge(text = "VERIFIED PEER", statusType = "primary")
+                    StatusBadge(text = "UNVERIFIED LISTING", statusType = "warning")
                 }
                 Text(
                     text = peer.peerHeadline,
@@ -144,7 +144,7 @@ private fun PeerCard(
                 )
             }
 
-            StatusBadge(text = peer.availabilityStatus, color = SuccessGreen)
+            StatusBadge(text = "AVAILABILITY UNVERIFIED", color = WarningAmber)
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -182,6 +182,7 @@ private fun PeerCard(
         ) {
             Button(
                 onClick = onBook,
+                enabled = false,
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                 shape = RoundedCornerShape(8.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -195,7 +196,7 @@ private fun PeerCard(
                 ) {
                     Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Schedule 45m Mock Session", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Scheduling unavailable", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

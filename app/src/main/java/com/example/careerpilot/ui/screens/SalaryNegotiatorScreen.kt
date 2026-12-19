@@ -40,10 +40,10 @@ fun SalaryNegotiatorScreen(
     val clipboardManager = LocalClipboardManager.current
     val salaryState by viewModel.salaryNegotiation.collectAsState()
 
-    var baseSalaryInput by remember(salaryState.baseSalary) { mutableStateOf(salaryState.baseSalary.toLong().toString()) }
-    var equityGrantInput by remember(salaryState.equityGrant) { mutableStateOf(salaryState.equityGrant.toLong().toString()) }
-    var signOnInput by remember(salaryState.signOn) { mutableStateOf(salaryState.signOn.toLong().toString()) }
-    var bonusPercentInput by remember(salaryState.bonusPercent) { mutableStateOf(salaryState.bonusPercent.toLong().toString()) }
+    var baseSalaryInput by remember(salaryState.baseSalary) { mutableStateOf(if (salaryState.baseSalary > 0) salaryState.baseSalary.toLong().toString() else "") }
+    var equityGrantInput by remember(salaryState.equityGrant) { mutableStateOf(if (salaryState.equityGrant > 0) salaryState.equityGrant.toLong().toString() else "") }
+    var signOnInput by remember(salaryState.signOn) { mutableStateOf(if (salaryState.signOn > 0) salaryState.signOn.toLong().toString() else "") }
+    var bonusPercentInput by remember(salaryState.bonusPercent) { mutableStateOf(if (salaryState.bonusPercent > 0) salaryState.bonusPercent.toLong().toString() else "") }
     var selectedScenarioIndex by remember(salaryState.selectedScenarioIndex) { mutableIntStateOf(salaryState.selectedScenarioIndex) }
     var showCopiedToast by remember { mutableStateOf(false) }
     var triggerCelebration by remember { mutableStateOf(false) }
@@ -56,18 +56,18 @@ fun SalaryNegotiatorScreen(
         scenario: Int = selectedScenarioIndex
     ) {
         viewModel.updateSalaryNegotiation(
-            baseSalary = base.toDoubleOrNull() ?: 165000.0,
-            equityGrant = equity.toDoubleOrNull() ?: 200000.0,
-            signOn = sign.toDoubleOrNull() ?: 20000.0,
-            bonusPercent = bonus.toDoubleOrNull() ?: 15.0,
+            baseSalary = base.toDoubleOrNull() ?: 0.0,
+            equityGrant = equity.toDoubleOrNull() ?: 0.0,
+            signOn = sign.toDoubleOrNull() ?: 0.0,
+            bonusPercent = bonus.toDoubleOrNull() ?: 0.0,
             scenarioIndex = scenario
         )
     }
 
-    val baseSalary = baseSalaryInput.toDoubleOrNull() ?: 165000.0
-    val equityGrant = equityGrantInput.toDoubleOrNull() ?: 200000.0
-    val signOn = signOnInput.toDoubleOrNull() ?: 20000.0
-    val bonusPercent = bonusPercentInput.toDoubleOrNull() ?: 15.0
+    val baseSalary = baseSalaryInput.toDoubleOrNull() ?: 0.0
+    val equityGrant = equityGrantInput.toDoubleOrNull() ?: 0.0
+    val signOn = signOnInput.toDoubleOrNull() ?: 0.0
+    val bonusPercent = bonusPercentInput.toDoubleOrNull() ?: 0.0
 
     val breakdown = SalaryNegotiationEngine.calculateCompensation(
         baseSalary = baseSalary,
@@ -76,7 +76,7 @@ fun SalaryNegotiatorScreen(
         bonusPercent = bonusPercent
     )
 
-    val currencyFormatter = NumberFormat.getCurrencyInstance(Locale.US).apply {
+    val currencyFormatter = NumberFormat.getCurrencyInstance(Locale.getDefault()).apply {
         maximumFractionDigits = 0
     }
 
@@ -101,7 +101,7 @@ fun SalaryNegotiatorScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Model 4-year equity vesting, cash bonuses & counter-offer scenarios",
+                    text = "Enter an actual offer to model cash, equity and bonus. No market benchmark is built in.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -121,7 +121,7 @@ fun SalaryNegotiatorScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Year 1 Total Compensation (TC)",
+                            text = "Year 1 Estimated Compensation",
                             fontSize = 12.sp,
                             color = TextSecondary
                         )
@@ -133,7 +133,7 @@ fun SalaryNegotiatorScreen(
                         )
                     }
 
-                    PulsingLiveBadge(text = "TIER-1 TECH BAND", color = SuccessGreen)
+                    PulsingLiveBadge(text = "INPUT-BASED MODEL", color = PrimaryBlueGlow)
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))

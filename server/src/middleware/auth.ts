@@ -9,12 +9,12 @@ const JWT_AUDIENCE = 'career-hub-client';
 
 export function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET?.trim();
-  if (secret && secret.length >= 16) {
+  if (secret && secret.length >= 32) {
     return secret;
   }
 
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('FATAL: JWT_SECRET environment variable is missing or insecure in production. Minimum 16 characters required.');
+    throw new Error('FATAL: JWT_SECRET environment variable is missing or insecure in production. Minimum 32 characters required.');
   }
 
   // Development/Test ephemeral random key generated once per server instance (never hardcoded, never predictable)
@@ -27,8 +27,8 @@ export function getJwtSecret(): string {
 export function validateAuthConfig(): void {
   if (process.env.NODE_ENV === 'production') {
     const secret = process.env.JWT_SECRET?.trim();
-    if (!secret || secret.length < 16) {
-      console.error('[FATAL CONFIG ERROR] JWT_SECRET must be set with at least 16 characters in production.');
+    if (!secret || secret.length < 32) {
+      console.error('[FATAL CONFIG ERROR] JWT_SECRET must be set with at least 32 characters in production.');
       process.exit(1);
     }
   }
@@ -52,10 +52,58 @@ export function generateToken(user: AuthenticatedUser, tokenVersion = 0): string
   );
 }
 
+function readCookie(req: Request, name: string): string | null {
+  const header = req.headers.cookie;
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const separator = part.indexOf('=');
+    if (separator < 0 || part.slice(0, separator).trim() !== name) continue;
+    try { return decodeURIComponent(part.slice(separator + 1).trim()); }
+    catch { return null; }
+  }
+  return null;
+}
+
+function cookieSameSite(): 'Lax' | 'Strict' | 'None' {
+  const setting = process.env.AUTH_COOKIE_SAME_SITE?.toLowerCase();
+  if (setting === 'strict') return 'Strict';
+  if (setting === 'none') return 'None';
+  if (setting === 'lax') return 'Lax';
+  return process.env.NODE_ENV === 'production' ? 'None' : 'Lax';
+}
+
+export function setAuthCookies(res: Response, token: string): void {
+  const sameSite = cookieSameSite();
+  const secure = process.env.NODE_ENV === 'production' || sameSite === 'None';
+  const sessionAttributes = `Path=/api; Max-Age=604800; SameSite=${sameSite}${secure ? '; Secure' : ''}`;
+  const csrfAttributes = `Path=/; Max-Age=604800; SameSite=${sameSite}${secure ? '; Secure' : ''}`;
+  const csrfToken = crypto.randomBytes(32).toString('hex');
+  res.setHeader('Set-Cookie', [
+    `cp_session=${encodeURIComponent(token)}; ${sessionAttributes}; HttpOnly`,
+    `cp_csrf=${encodeURIComponent(csrfToken)}; ${csrfAttributes}`
+  ]);
+  res.setHeader('X-CSRF-Token', csrfToken);
+}
+
+export function clearAuthCookies(res: Response): void {
+  const sameSite = cookieSameSite();
+  const secure = process.env.NODE_ENV === 'production' || sameSite === 'None';
+  const sessionAttributes = `Path=/api; Max-Age=0; SameSite=${sameSite}${secure ? '; Secure' : ''}`;
+  const csrfAttributes = `Path=/; Max-Age=0; SameSite=${sameSite}${secure ? '; Secure' : ''}`;
+  res.setHeader('Set-Cookie', [
+    `cp_session=; ${sessionAttributes}; HttpOnly`,
+    `cp_csrf=; ${csrfAttributes}`
+  ]);
+}
+
 export function authenticate(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
+  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const cookieToken = readCookie(req, 'cp_session');
+  const usingCookie = !bearerToken && Boolean(cookieToken);
+  const token = bearerToken || cookieToken || '';
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  if (!token) {
     return res.status(401).json({
       error: {
         code: 'UNAUTHORIZED',
@@ -64,7 +112,22 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
     });
   }
 
-  const token = authHeader.split(' ')[1];
+  if (usingCookie) {
+    const csrfCookie = readCookie(req, 'cp_csrf');
+    if (csrfCookie) res.setHeader('X-CSRF-Token', csrfCookie);
+  }
+  if (usingCookie && !['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase())) {
+    const csrfCookie = readCookie(req, 'cp_csrf');
+    const csrfHeader = req.headers['x-csrf-token'];
+    const supplied = typeof csrfHeader === 'string' ? csrfHeader : '';
+    const valid = Boolean(csrfCookie && supplied && csrfCookie.length === supplied.length
+      && crypto.timingSafeEqual(Buffer.from(csrfCookie), Buffer.from(supplied)));
+    if (!valid) {
+      return res.status(403).json({
+        error: { code: 'CSRF_VALIDATION_FAILED', message: 'A valid CSRF token is required for this browser request.' }
+      });
+    }
+  }
 
   try {
     const decoded = jwt.verify(token, getJwtSecret(), {
@@ -89,6 +152,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
     } | undefined;
     const tokenVersion = Number((decoded as AuthenticatedUser & { ver?: number }).ver ?? 0);
     if (!currentUser || tokenVersion !== Number(currentUser.token_version ?? 0)) {
+      if (usingCookie) clearAuthCookies(res);
       return res.status(401).json({
         error: {
           code: 'SESSION_REVOKED',
@@ -106,6 +170,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
     next();
   } catch (err: any) {
     if (err.name === 'TokenExpiredError') {
+      if (usingCookie) clearAuthCookies(res);
       return res.status(401).json({
         error: {
           code: 'TOKEN_EXPIRED',
@@ -114,6 +179,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
       });
     }
 
+    if (usingCookie) clearAuthCookies(res);
     return res.status(401).json({
       error: {
         code: 'INVALID_TOKEN',

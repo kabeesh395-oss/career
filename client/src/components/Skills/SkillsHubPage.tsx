@@ -30,7 +30,7 @@ export default function SkillsHubPage({ initialTab = 'my-skills', onNavigate }: 
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 2px' }}>Skills & Progression</h1>
           <p style={{ color: '#94a3b8', fontSize: 13.5, margin: 0 }}>
-            Record verified skills, measure role gaps, follow milestones, and showcase portfolio builds.
+            Record your skills and evidence, measure role gaps, follow milestones, and showcase portfolio builds.
           </p>
         </div>
 
@@ -78,7 +78,7 @@ export default function SkillsHubPage({ initialTab = 'my-skills', onNavigate }: 
 
       {activeTab !== 'my-skills' && (
         <Suspense fallback={<div style={{ color: '#94a3b8', padding: 32 }}>Loading view…</div>}>
-          {activeTab === 'gaps' && <CareerPage />}
+          {activeTab === 'gaps' && <CareerPage onNavigate={onNavigate} />}
           {activeTab === 'roadmap' && <RoadmapPage />}
           {activeTab === 'projects' && <ProjectsPage />}
         </Suspense>

@@ -79,7 +79,6 @@ function NavButton({
       onMouseLeave={() => setIsHovered(false)}
       onClick={() => onNavigate(item.id)}
       id={`nav-${item.id}`}
-      role="menuitem"
       aria-current={isActive ? 'page' : undefined}
       className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
       style={{
@@ -111,7 +110,6 @@ function NavButton({
         textAlign: 'left',
         width: '100%',
         boxSizing: 'border-box',
-        outline: 'none',
         transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
       }}
     >
@@ -208,12 +206,23 @@ export default function Sidebar({ activePage, onNavigate, isOpenMobile = false, 
             borderBottom: '1px solid rgba(51, 65, 85, 0.35)',
           }}
         >
-          <div
+          <button
+            type="button"
             onClick={() => handleNav('home')}
-            style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}
+            aria-label="Go to Home"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              cursor: 'pointer',
+              padding: 0,
+              border: 0,
+              background: 'transparent',
+              color: 'inherit',
+              font: 'inherit'
+            }}
           >
             <CareerHubLogo size={34} showSubtitle={true} />
-          </div>
+          </button>
           <button
             type="button"
             className="sidebar-mobile-close-btn"
@@ -225,7 +234,7 @@ export default function Sidebar({ activePage, onNavigate, isOpenMobile = false, 
         </div>
 
         {/* 5 Primary Navigation Sections */}
-        <nav className="sidebar-nav" role="menu">
+        <nav className="sidebar-nav" aria-label="Primary navigation">
           {navSections.map((section) => (
             <div key={section.title} className="sidebar-category-group">
               <div className="sidebar-category-header">{section.title}</div>
