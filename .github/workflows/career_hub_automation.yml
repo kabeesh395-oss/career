@@ -183,8 +183,6 @@ jobs:
   # TASK-005: Android app/ Gradle Kotlin DSL Build & Unit Tests
   android-verification:
     timeout-minutes: 45
-    env:
-      ANDROID_I_WANT_MY_TCG: "yes"
     name: "TASK-005: Android Gradle Unit Tests"
     # Pin emulator execution to the stable LTS runner; ubuntu-latest resolved to 26.04
     # in the failing run, where ADB never became usable and the emulator console failed.
@@ -219,6 +217,20 @@ jobs:
           set -euo pipefail
           test -d "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/platforms/android-35"
           test -x "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/35.0.0/aapt"
+
+      - name: Enable hardware acceleration when KVM is available
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm
+          fi
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "KVM is available; Android Emulator can use hardware acceleration."
+          else
+            echo "KVM is unavailable; using the emulator's software fallback."
+            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+          fi
 
       - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v4
