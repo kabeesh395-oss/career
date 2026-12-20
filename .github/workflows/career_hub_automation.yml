@@ -308,6 +308,7 @@ jobs:
           ref: ${{ github.head_ref }}
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: Set up Node.js 22 LTS
         uses: actions/setup-node@v4
@@ -334,13 +335,17 @@ jobs:
 
       - name: Commit verified dependency lockfile updates
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+users.noreply.github.com"
           git add server/package-lock.json client/package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m "security(deps): apply compatible npm audit fixes"
-            git push origin "HEAD:${{ github.head_ref }}"
+            auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth_header" push origin "HEAD:${{ github.head_ref }}"
           else
             echo "No additional compatible lockfile updates."
           fi
