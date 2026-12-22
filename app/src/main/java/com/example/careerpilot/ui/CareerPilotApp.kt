@@ -1,6 +1,9 @@
 package com.example.careerpilot.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -212,6 +215,13 @@ fun CareerPilotApp(
                     primaryNavItems.forEach { screen ->
                         val selected = currentRoute == screen.route ||
                             (screen == Screen.Hub && hubChildRoutes.contains(currentRoute))
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (selected) 1.12f else 1f,
+                            animationSpec = spring(stiffness = 700f, dampingRatio = 0.85f),
+                            label = "navigationIconScale"
+                        )
+                        val selectedAccent = if (androidx.compose.foundation.isSystemInDarkTheme())
+                            Color(0xFF93C5FD) else PrimaryBlue
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
@@ -226,7 +236,8 @@ fun CareerPilotApp(
                             icon = {
                                 Icon(
                                     imageVector = screen.icon,
-                                    contentDescription = screen.title
+                                    contentDescription = screen.title,
+                                    modifier = Modifier.scale(iconScale)
                                 )
                             },
                             label = {
@@ -237,8 +248,8 @@ fun CareerPilotApp(
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = PrimaryBlue,
-                                selectedTextColor = PrimaryBlueLighter,
+                                selectedIconColor = selectedAccent,
+                                selectedTextColor = selectedAccent,
                                 indicatorColor = PrimaryBlue.copy(alpha = 0.15f),
                                 unselectedIconColor = TextSecondary,
                                 unselectedTextColor = TextSecondary
