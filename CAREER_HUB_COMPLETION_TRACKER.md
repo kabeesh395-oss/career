@@ -1,6 +1,6 @@
 # Career Hub Completion Tracker
 
-Last updated: 2026-12-10 (PR #11 exact-head revalidation)
+Last updated: 2026-12-22 (PR #11 dependency remediation)
 Repository: https://github.com/kabeesh395-oss/career
 Working branch: `maintenance/daily-2026-12-08`
 PR #11: https://github.com/kabeesh395-oss/career/pull/11
@@ -9,6 +9,12 @@ PR #12: https://github.com/kabeesh395-oss/career/pull/12
 A feature is VERIFIED only when its real data path, validation, regression tests and applicable CI pass. A UI control or backend route alone is not completion.
 
 ## Current verification checkpoint
+
+- PR #11 prior head `dce9e90a3ed5ba33d1b0c1feb6337c0ee5422ec9` failed [run #442](https://github.com/kabeesh395-oss/career/actions/runs/50994322944) at the production client audit. Client build and tests were skipped.
+- Keep the build-time CLI in devDependencies. Pin plist 5.0.1 for GHSA-rwwr-mcmf-whxp and upgrade parse5 to 8.1.1. Both full and production-only client npm audits returned zero findings on the revised lockfile. The plist override crosses upstream major versions. Run `npm ci && npm test` under client on Node 22.22+ to verify CLI startup and each consumer's synchronous API before Vitest. Revisit the pin when upstream accepts a patched version.
+- CI for the new revision, physical device testing, authenticated Gemini and production health remain independent release gates. Both production / and /api/v1/health returned HTTP 404 at the last check.
+
+## Historical verification checkpoint
 
 - PR #11 head before current corrections: `34807f3b0e013f9d5e79307bd845e115fc85279d`; open and unmerged.
 - Exact-head Quality Gate #399 (`48498008149`) is pending with no jobs reported at the last check. Earlier run #395 failed client tests and had an Android Compose journey still running; do not infer success for later commits until a complete exact-head run finishes.
