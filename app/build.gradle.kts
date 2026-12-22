@@ -14,12 +14,12 @@ if (file("google-services.json").isFile) {
 
 android {
     namespace = "com.example"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.aistudio.careerpilot.vynwkq"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 2
         versionName = "1.1"
 
@@ -30,32 +30,34 @@ android {
         testInstrumentationRunnerArguments["additionalTestOutputDir"] = "/sdcard/Download/career-hub-instrumentation"
     }
 
-    signingConfigs {
-        create("release") {
-            val keystorePath = providers.gradleProperty("RELEASE_STORE_FILE")
-                .orElse(providers.environmentVariable("RELEASE_STORE_FILE"))
-                .orElse("debug.keystore")
-            val keystorePassword = providers.gradleProperty("RELEASE_STORE_PASSWORD")
-                .orElse(providers.environmentVariable("RELEASE_STORE_PASSWORD"))
-                .orElse("")
-            val keyAliasValue = providers.gradleProperty("RELEASE_KEY_ALIAS")
-                .orElse(providers.environmentVariable("RELEASE_KEY_ALIAS"))
-                .orElse("")
-            val keyPasswordValue = providers.gradleProperty("RELEASE_KEY_PASSWORD")
-                .orElse(providers.environmentVariable("RELEASE_KEY_PASSWORD"))
-                .orElse("")
-
-            storeFile = rootProject.file(keystorePath.get())
-            storePassword = keystorePassword.get()
-            keyAlias = keyAliasValue.get()
-            keyPassword = keyPasswordValue.get()
+    // No credentials means an unsigned verification bundle. Never substitute a debug key.
+    val uploadSettings = listOf(
+        "RELEASE_STORE_FILE", "RELEASE_STORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD"
+    ).associateWith { name ->
+        providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orNull
+    }
+    if (uploadSettings.values.any { it != null }) {
+        require(uploadSettings.values.all { !it.isNullOrBlank() }) {
+            "Release signing requires all four nonblank RELEASE_* settings."
+        }
+        val uploadStore = rootProject.file(uploadSettings.getValue("RELEASE_STORE_FILE")!!).canonicalFile
+        val uploadAlias = uploadSettings.getValue("RELEASE_KEY_ALIAS")!!
+        require(uploadStore.isFile && !uploadStore.name.equals("debug.keystore", ignoreCase = true) &&
+            !uploadAlias.trim().equals("androiddebugkey", ignoreCase = true)) {
+            "Provide an existing upload keystore and a non-debug key alias."
+        }
+        signingConfigs.create("release") {
+            storeFile = uploadStore
+            storePassword = uploadSettings.getValue("RELEASE_STORE_PASSWORD")
+            keyAlias = uploadAlias
+            keyPassword = uploadSettings.getValue("RELEASE_KEY_PASSWORD")
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
