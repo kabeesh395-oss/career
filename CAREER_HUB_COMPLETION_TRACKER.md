@@ -10,6 +10,8 @@ A feature is VERIFIED only when its real data path, validation, regression tests
 
 ## Current verification checkpoint
 
+- [Run #443, Android retry](https://github.com/kabeesh395-oss/career/actions/runs/51110317238/job/157833674201) ran both Android 15 emulator tests. One failed at the Skill Sprints checkbox assertion after a successful Room read. The revised test awaits each real callback job, checks the exact persisted count and waits for the tagged checkbox to render the expected state. The rejected skip must remain off. No timeouts were relaxed or checks removed. Recheck the full workflow on the new commit.
+
 - PR #11 prior head `dce9e90a3ed5ba33d1b0c1feb6337c0ee5422ec9` failed [run #442](https://github.com/kabeesh395-oss/career/actions/runs/50994322944) at the production client audit. Client build and tests were skipped.
 - Keep the build-time CLI in devDependencies. Pin plist 5.0.1 for GHSA-rwwr-mcmf-whxp and upgrade parse5 to 8.1.1. Both full and production-only client npm audits returned zero findings on the revised lockfile. The plist override crosses upstream major versions. Run `npm ci && npm test` under client on Node 22.22+ to verify CLI startup and each consumer's synchronous API before Vitest. Revisit the pin when upstream accepts a patched version.
 - CI for the new revision, physical device testing, authenticated Gemini and production health remain independent release gates. Both production / and /api/v1/health returned HTTP 404 at the last check.
