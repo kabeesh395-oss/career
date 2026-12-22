@@ -5,8 +5,11 @@
 ## Last verified baseline
 1595be98bf1b4350b131cd1cad38073d9d99e3ac passed all six jobs in [CI #444](https://github.com/kabeesh395-oss/career/actions/runs/51113912718), including Android emulator checks after Skill Sprints synchronization fixes. Dependency remediation is on this branch. Account deletion remains a separate PR #12 review.
 
+## Changes awaiting verification
+Latest implementation 6ac9e092098d0b27e77d311f3f3ef92a104ebc92. AGP 8.9.1 (1bd177f), compile/target 36 (d6abb62), unchanged minSdk, application ID and Gradle wrapper. No signing settings yields an unsigned bundle. Partial settings and known debug defaults are rejected. CI now installs platform 36, checks unsigned AAB structure and tests partial configuration rejection. Existing emulator remains API 35. Workflow YAML and both new shell snippets passed local syntax checks. Remote workflow content matched. No PR run was visible at first lookup. No new Gradle pass or signed artifact claimed.
+
 ## Next task
-Upgrade AGP 8.9.0 to 8.9.1 and compile/target 35 to 36. Install the matching SDK in CI, remove release debug-key fallback and verify an unsigned bundle without credentials. Preserve app ID, minSdk and data.
+Check Actions on the latest PR #11 head, especially :app:bundleRelease, the signing rejection check and emulator journeys. Resolve failures and record run URL and SHA. Then add API 36 device coverage and test offline core flows with AI disabled.
 
 ## Remaining gates
 - Verify backend hosting/configuration. Production root and health probes returned 404. Retest real auth, sync, deletion and failure recovery.
