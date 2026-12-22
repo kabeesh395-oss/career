@@ -126,6 +126,5 @@ class SkillSprintsJourneyTest {
         }
         assertEquals(2, runBlocking { database.careerDao().getSkillSprint(sprint.id, userId)?.completedMilestones })
         composeRule.onNodeWithTag("sprint_milestone_${sprint.id}_1").assertIsOn()
-        composeRule.setContent { }
     }
 }
