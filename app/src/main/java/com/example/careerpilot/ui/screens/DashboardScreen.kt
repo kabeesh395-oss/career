@@ -34,6 +34,7 @@ import com.example.careerpilot.ui.viewmodel.CareerViewModel
 import java.text.SimpleDateFormat
 import java.util.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(
     viewModel: CareerViewModel,
@@ -65,6 +66,7 @@ fun DashboardScreen(
 
     val nextPendingRoadmapTask = roadmapItems.firstOrNull { !it.isCompleted }
     val hasReadinessScore = profile?.readinessScore != null
+    val dashboardAccent = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF93C5FD) else PrimaryBlue
 
     LazyColumn(
         modifier = modifier
@@ -76,52 +78,39 @@ fun DashboardScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sectionSpacing)
     ) {
-        // User Greeting Header
+        // A compact, responsive introduction with no invented career target.
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = DesignSystem.Spacing.xs),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Workspace",
-                        style = DesignSystem.TypographyTokens.bodySmall,
-                        color = DesignSystem.Colors.TextSecondary
-                    )
-                    Spacer(modifier = Modifier.height(DesignSystem.Spacing.xxs))
-                    Text(
-                        text = profile?.fullName?.split(" ")?.firstOrNull() ?: "Engineer",
-                        style = DesignSystem.TypographyTokens.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = DesignSystem.Colors.TextPrimary
-                    )
-                }
-
-                Surface(
-                    color = DesignSystem.Colors.Primary.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(DesignSystem.Shapes.radiusSm),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DesignSystem.Colors.Primary.copy(alpha = 0.35f))
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                Text(
+                    text = "Your career workspace",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = profile?.fullName?.trim()?.split(" ")?.firstOrNull()
+                        ?.takeIf { it.isNotBlank() }?.let { "Welcome, $it" } ?: "Welcome",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                profile?.targetRole?.takeIf { it.isNotBlank() }?.let { role ->
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.WorkOutline,
-                            contentDescription = null,
-                            tint = DesignSystem.Colors.PrimaryLight,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = profile?.targetRole ?: "Full Stack Engineer",
-                            style = DesignSystem.TypographyTokens.labelSmall,
-                            color = DesignSystem.Colors.PrimaryLight,
-                            maxLines = 1
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.WorkOutline, contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp))
+                            Text(role, style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -141,7 +130,7 @@ fun DashboardScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "CAREER READINESS INDEX",
+                                text = "Career readiness",
                                 style = DesignSystem.TypographyTokens.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = DesignSystem.Colors.TextSecondary,
@@ -149,7 +138,7 @@ fun DashboardScreen(
                             )
                             Spacer(modifier = Modifier.height(DesignSystem.Spacing.xs))
                             Text(
-                                text = "${profile!!.readinessScore}% Match Readiness",
+                                text = "${profile!!.readinessScore}%",
                                 style = DesignSystem.TypographyTokens.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = DesignSystem.Colors.TextPrimary
@@ -163,21 +152,6 @@ fun DashboardScreen(
 
                             Spacer(modifier = Modifier.height(DesignSystem.Spacing.md))
 
-                            // Strictly real verified sub-metrics
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (latestResumeAudit != null) {
-                                    StatusBadge(text = "Resume fit: ${latestResumeAudit!!.overallScore}%", statusType = "primary")
-                                } else {
-                                    StatusBadge(text = "No Resume Audit", statusType = "neutral")
-                                }
-                                StatusBadge(text = "${userSkills.size} Skills", statusType = if (userSkills.isNotEmpty()) "success" else "neutral")
-                                if (projects.isNotEmpty()) {
-                                    StatusBadge(text = "${projects.size} Projects", statusType = "primary")
-                                }
-                            }
                         }
 
                         Box(
@@ -194,6 +168,16 @@ fun DashboardScreen(
                         }
                     }
 
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StatusBadge(text = latestResumeAudit?.let { "Resume fit: ${it.overallScore}%" }
+                            ?: "No Resume Audit", statusType = "neutral")
+                        StatusBadge(text = "${userSkills.size} Skills", statusType = "neutral")
+                        StatusBadge(text = "${projects.size} Projects", statusType = "neutral")
+                    }
                     Spacer(modifier = Modifier.height(DesignSystem.Spacing.md))
 
                     Row(
@@ -208,13 +192,13 @@ fun DashboardScreen(
                             Text(
                                 text = "View Skill Matrix & Rubric",
                                 style = DesignSystem.TypographyTokens.labelSmall,
-                                color = DesignSystem.Colors.PrimaryLight,
+                                color = dashboardAccent,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = null,
-                                tint = DesignSystem.Colors.PrimaryLight,
+                                tint = dashboardAccent,
                                 modifier = Modifier.size(12.dp)
                             )
                         }
@@ -245,7 +229,7 @@ fun DashboardScreen(
                                 Icon(
                                     imageVector = Icons.Default.Assessment,
                                     contentDescription = null,
-                                    tint = DesignSystem.Colors.PrimaryLight,
+                                    tint = dashboardAccent,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -257,7 +241,7 @@ fun DashboardScreen(
                                     color = DesignSystem.Colors.TextPrimary
                                 )
                                 Text(
-                                    text = "Target: ${profile?.targetRole ?: "Full Stack Engineer"}",
+                                    text = profile?.targetRole?.takeIf { it.isNotBlank() }?.let { "Target: $it" } ?: "Choose your target role",
                                     style = DesignSystem.TypographyTokens.labelSmall,
                                     color = DesignSystem.Colors.TextSecondary
                                 )
@@ -275,15 +259,15 @@ fun DashboardScreen(
 
                         Spacer(modifier = Modifier.height(DesignSystem.Spacing.md))
 
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm),
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Button(
                                 onClick = { onNavigate("career") },
                                 colors = ButtonDefaults.buttonColors(containerColor = DesignSystem.Colors.Primary),
                                 shape = RoundedCornerShape(DesignSystem.Shapes.radiusSm),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) {
                                 Text("Run Assessment", fontWeight = FontWeight.SemiBold)
                             }
@@ -292,7 +276,7 @@ fun DashboardScreen(
                                 shape = RoundedCornerShape(DesignSystem.Shapes.radiusSm),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = DesignSystem.Colors.TextPrimary),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, DesignSystem.Colors.BorderMedium),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) {
                                 Text("Audit Resume")
                             }
@@ -311,7 +295,7 @@ fun DashboardScreen(
                     .fillMaxWidth()
                     .testTag("dashboard_audit_banner"),
                 borderColor = if (auditSummary.criticalCount > 0) DesignSystem.Colors.Error.copy(alpha = 0.45f) else DesignSystem.Colors.BorderSubtle,
-                backgroundColor = if (auditSummary.criticalCount > 0) Color(0xFF1E1424) else DesignSystem.Colors.Card,
+                backgroundColor = DesignSystem.Colors.Card,
                 onClick = { onNavigate("audit") }
             ) {
                 Row(
@@ -337,7 +321,7 @@ fun DashboardScreen(
                             Icon(
                                 imageVector = if (auditSummary.criticalCount > 0) Icons.Default.GppMaybe else Icons.Default.VerifiedUser,
                                 contentDescription = null,
-                                tint = if (auditSummary.criticalCount > 0) DesignSystem.Colors.ErrorLight else DesignSystem.Colors.PrimaryLight,
+                                tint = if (auditSummary.criticalCount > 0) DesignSystem.Colors.ErrorLight else dashboardAccent,
                                 modifier = Modifier.size(DesignSystem.Components.iconLg)
                             )
                         }
@@ -510,13 +494,13 @@ fun DashboardScreen(
                             Text(
                                 text = "View All",
                                 style = DesignSystem.TypographyTokens.labelMedium,
-                                color = DesignSystem.Colors.PrimaryLight,
+                                color = dashboardAccent,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = null,
-                                tint = DesignSystem.Colors.PrimaryLight,
+                                tint = dashboardAccent,
                                 modifier = Modifier.size(14.dp)
                             )
                         }
@@ -540,7 +524,7 @@ fun DashboardScreen(
                             text = "$roadmapPercent%",
                             style = DesignSystem.TypographyTokens.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = DesignSystem.Colors.PrimaryLight
+                            color = dashboardAccent
                         )
                     }
 
@@ -572,7 +556,7 @@ fun DashboardScreen(
                                     Text(
                                         text = "UP NEXT: PHASE ${nextPendingRoadmapTask.phaseNumber}",
                                         style = DesignSystem.TypographyTokens.labelSmall,
-                                        color = DesignSystem.Colors.PrimaryLight,
+                                        color = dashboardAccent,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Spacer(modifier = Modifier.height(DesignSystem.Spacing.xxs))
@@ -586,12 +570,12 @@ fun DashboardScreen(
                                 }
                                 IconButton(
                                     onClick = { viewModel.toggleRoadmapTask(nextPendingRoadmapTask.id) },
-                                    modifier = Modifier.size(44.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.CheckCircle,
                                         contentDescription = "Mark completed",
-                                        tint = DesignSystem.Colors.PrimaryLight,
+                                        tint = dashboardAccent,
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -626,8 +610,8 @@ fun DashboardScreen(
         // Quick Navigation Grid (Engineering Workspace)
         item {
             SectionHeader(
-                title = "Engineering Workspace",
-                subtitle = "Core modules and preparation tools"
+                title = "Career tools",
+                subtitle = "Prepare, practice and track your progress"
             )
         }
 
@@ -644,17 +628,22 @@ fun DashboardScreen(
                 Triple("Integrations", Icons.Default.Sync, "integrations"),
                 Triple("Export Center", Icons.Default.FileDownload, "export")
             )
-            Column(verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.itemSpacing)) {
-                val rows = (quickLinks.size + 1) / 2
-                for (row in 0 until rows) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val columns = when {
+                    maxWidth >= 720.dp -> 4
+                    maxWidth >= 520.dp -> 3
+                    maxWidth >= 280.dp -> 2
+                    else -> 1
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.itemSpacing)) {
+                    for (links in quickLinks.chunked(columns)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.itemSpacing)
                     ) {
-                        for (col in 0 until 2) {
-                            val index = row * 2 + col
-                            if (index < quickLinks.size) {
-                                val link = quickLinks[index]
+                        for (col in 0 until columns) {
+                            if (col < links.size) {
+                                val link = links[col]
                                 QuickLinkCard(
                                     title = link.first,
                                     icon = link.second,
@@ -667,6 +656,7 @@ fun DashboardScreen(
                         }
                     }
                 }
+            }
             }
         }
 
@@ -754,53 +744,32 @@ private fun QuickLinkCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(10.dp)
-    Row(
+    val shape = RoundedCornerShape(18.dp)
+    Column(
         modifier = modifier
-            .defaultMinSize(minHeight = 52.dp)
+            .defaultMinSize(minHeight = 106.dp)
             .clip(shape)
-            .background(BgCard)
-            .border(1.dp, BorderSubtle, shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             .clickable(onClick = onClick)
-            .padding(
-                horizontal = DesignSystem.Spacing.md,
-                vertical = DesignSystem.Spacing.sm
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm),
-            modifier = Modifier.weight(1f)
+        Box(
+            modifier = Modifier.size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(DesignSystem.Colors.Primary.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = DesignSystem.Colors.PrimaryLight,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Text(
-                text = title,
-                style = DesignSystem.TypographyTokens.labelMedium,
-                color = DesignSystem.Colors.TextPrimary,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1
-            )
+            Icon(icon, contentDescription = null,
+                tint = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF93C5FD) else PrimaryBlue,
+                modifier = Modifier.size(22.dp))
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-            contentDescription = null,
-            tint = DesignSystem.Colors.TextMuted,
-            modifier = Modifier.size(14.dp)
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold
         )
     }
 }
