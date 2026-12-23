@@ -55,7 +55,7 @@ class ApplicationFormJourneyTest {
             assertEquals(1, savedRows().size)
 
             compose.activityRule.scenario.recreate()
-            compose.waitForIdle()
+            awaitAppNavigation()
             if (compose.onAllNodesWithTag("application_tracker").fetchSemanticsNodes().isEmpty()) {
                 openApplicationTracker()
             }
@@ -68,8 +68,17 @@ class ApplicationFormJourneyTest {
         }
     }
 
+    private fun awaitAppNavigation() {
+        // MainActivity shows a real delayed splash on every launch/recreation.
+        compose.waitUntil(timeoutMillis = 15_000) {
+            compose.onAllNodesWithTag("nav_hub", useUnmergedTree = true)
+                .fetchSemanticsNodes().size == 1
+        }
+    }
+
     private fun openApplicationTracker() {
-        compose.onNodeWithTag("nav_hub").performClick()
+        awaitAppNavigation()
+        compose.onNodeWithTag("nav_hub", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("career_hub_modules").performScrollToNode(hasTestTag("hub_item_applications"))
         compose.onNodeWithTag("hub_item_applications").performClick()
     }
