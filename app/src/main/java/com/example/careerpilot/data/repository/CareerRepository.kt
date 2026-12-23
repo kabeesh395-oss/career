@@ -156,12 +156,14 @@ class CareerRepository(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val latestResumeAuditFlow: Flow<ResumeAudit?> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(null) else dao.getLatestResumeAuditFlow(uid)
+        val owner = resolveAuditOwner(uid)
+        if (owner == null) flowOf(null) else dao.getLatestResumeAuditFlow(owner)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val resumeAuditsFlow: Flow<List<ResumeAudit>> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getResumeAuditsFlow(uid)
+        val owner = resolveAuditOwner(uid)
+        if (owner == null) flowOf(emptyList()) else dao.getResumeAuditsFlow(owner)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -689,8 +691,13 @@ class CareerRepository(
         )
     }
 
-    suspend fun analyzeResumeText(rawText: String, filename: String): ResumeAudit = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+    suspend fun analyzeResumeText(
+        rawText: String,
+        filename: String,
+        expectedOwner: String? = currentAuditOwner()
+    ): ResumeAudit = withContext(Dispatchers.IO) {
+        val uid = requireNotNull(expectedOwner) { "Sign in before saving resume analysis." }
+        require(uid == currentAuditOwner()) { "The resume workspace changed before saving." }
         val lower = rawText.lowercase()
         val profile = dao.getUserProfile(uid)
         val targetRole = profile?.targetRole ?: "Full Stack Engineer"
@@ -838,9 +845,9 @@ class CareerRepository(
     }
 
     suspend fun getNextBestAction(): NextBestAction = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        val profile = dao.getUserProfile(uid)
-        if (profile == null || profile.targetRole.isBlank()) {
+        val uid = currentAuditOwner()
+        val profile = uid?.let { dao.getUserProfile(it) }
+        if (uid == null || profile == null || profile.targetRole.isBlank()) {
             return@withContext NextBestAction(
                 actionId = "nba_onboarding",
                 title = "Define Target Role & Objectives",
@@ -1382,7 +1389,7 @@ class CareerRepository(
     }
 
     suspend fun applyBulletReplacement(originalBullet: String, newBulletText: String) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+        val uid = currentAuditOwner() ?: return@withContext
         val latest = dao.getLatestResumeAudit(uid)
         if (latest != null) {
             val updatedResumeText = if (latest.rawText.contains(originalBullet)) {
@@ -1390,9 +1397,7 @@ class CareerRepository(
             } else {
                 "${latest.rawText}\n• $newBulletText"
             }
-            val reAudited = analyzeResumeText(updatedResumeText, latest.filename).copy(userId = uid)
-            dao.insertResumeAudit(reAudited)
-            recalibrateAudit(uid)
+            analyzeResumeText(updatedResumeText, latest.filename, expectedOwner = uid)
         }
     }
 

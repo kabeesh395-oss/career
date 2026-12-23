@@ -6,21 +6,13 @@ import com.example.careerpilot.data.local.CareerDao
 import com.example.careerpilot.data.model.*
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-
-data class CloudSyncStatus(
-    val isSyncing: Boolean = false,
-    val lastSyncTimestamp: String = "Never",
-    val itemsSynced: Int = 0,
-    val itemsDownloaded: Int = 0,
-    val syncStatus: String = "Ready for Firestore cloud sync",
-    val isSuccess: Boolean = true,
-    val errorMessage: String? = null
-)
 
 class FirestoreSyncManager(
     private val authManager: FirebaseAuthManager,
@@ -77,37 +69,30 @@ class FirestoreSyncManager(
         profile: UserProfile,
         fs: FirebaseFirestore,
         owner: CloudSyncOwner
-    ): Boolean {
+    ) {
         val userId = owner.requireCurrentUid()
-        return try {
-            val profileMap = mapOf(
-                "id" to profile.id,
-                "fullName" to profile.fullName,
-                "headline" to profile.headline,
-                "email" to profile.email,
-                "targetRole" to profile.targetRole,
-                "targetIndustry" to profile.targetIndustry,
-                "targetSalary" to profile.targetSalary,
-                "targetCompanyTier" to profile.targetCompanyTier,
-                "location" to profile.location,
-                "bio" to profile.bio,
-                "education" to profile.education,
-                "experienceYears" to profile.experienceYears,
-                "readinessScore" to (profile.readinessScore ?: 70),
-                "updatedAt" to System.currentTimeMillis()
-            )
-            owner.requireCurrentUid()
-            fs.collection("users").document(userId)
-                .collection("profile").document("current")
-                .set(profileMap, SetOptions.merge())
-                .await()
-            Log.d("FirestoreSync", "User profile synced to Firestore: $userId")
-            true
-        } catch (e: Exception) {
-            if (e is CloudSyncAccountChangedException || e is CancellationException) throw e
-            Log.w("FirestoreSync", "Profile sync note: ${e.message}")
-            false
-        }
+        val profileMap = mapOf(
+            "id" to profile.id,
+            "fullName" to profile.fullName,
+            "headline" to profile.headline,
+            "email" to profile.email,
+            "targetRole" to profile.targetRole,
+            "targetIndustry" to profile.targetIndustry,
+            "targetSalary" to profile.targetSalary,
+            "targetCompanyTier" to profile.targetCompanyTier,
+            "location" to profile.location,
+            "bio" to profile.bio,
+            "education" to profile.education,
+            "experienceYears" to profile.experienceYears,
+            "readinessScore" to (profile.readinessScore ?: 70),
+            "updatedAt" to System.currentTimeMillis()
+        )
+        owner.requireCurrentUid()
+        fs.collection("users").document(userId)
+            .collection("profile").document("current")
+            .set(profileMap, SetOptions.merge())
+            .await()
+        Log.d("FirestoreSync", "User profile synced to Firestore: $userId")
     }
 
     /**
@@ -117,70 +102,27 @@ class FirestoreSyncManager(
         app: JobApplication,
         fs: FirebaseFirestore,
         owner: CloudSyncOwner
-    ): Boolean {
+    ) {
         val userId = owner.requireCurrentUid()
-        return try {
-            val appMap = mapOf(
-                "id" to app.id,
-                "company" to app.company,
-                "roleTitle" to app.roleTitle,
-                "location" to app.location,
-                "salaryOffered" to app.salaryOffered,
-                "stage" to app.stage,
-                "appliedDate" to app.appliedDate,
-                "matchScore" to app.matchScore,
-                "notes" to app.notes,
-                "interviewDate" to app.interviewDate,
-                "updatedAt" to System.currentTimeMillis()
-            )
-            owner.requireCurrentUid()
-            fs.collection("users").document(userId)
-                .collection("applications").document(app.id)
-                .set(appMap, SetOptions.merge())
-                .await()
-            Log.d("FirestoreSync", "Application synced to Firestore: ${app.id}")
-            true
-        } catch (e: Exception) {
-            if (e is CloudSyncAccountChangedException || e is CancellationException) throw e
-            Log.w("FirestoreSync", "App sync note: ${e.message}")
-            false
-        }
-    }
-
-    /**
-     * Sync Interview Session to Cloud Firestore
-     */
-    private suspend fun syncInterviewSessionToCloud(
-        session: InterviewSession,
-        fs: FirebaseFirestore,
-        owner: CloudSyncOwner
-    ): Boolean {
-        val userId = owner.requireCurrentUid()
-        return try {
-            val sessionMap = mapOf(
-                "id" to session.id,
-                "roleTarget" to session.roleTarget,
-                "difficulty" to session.difficulty,
-                "overallScore" to session.overallScore,
-                "feedbackSummary" to session.feedbackSummary,
-                "createdAt" to session.createdAt,
-                "totalQuestions" to session.totalQuestions,
-                "completedQuestions" to session.completedQuestions,
-                "status" to session.status,
-                "updatedAt" to System.currentTimeMillis()
-            )
-            owner.requireCurrentUid()
-            fs.collection("users").document(userId)
-                .collection("interviews").document(session.id)
-                .set(sessionMap, SetOptions.merge())
-                .await()
-            Log.d("FirestoreSync", "Interview synced to Firestore: ${session.id}")
-            true
-        } catch (e: Exception) {
-            if (e is CloudSyncAccountChangedException || e is CancellationException) throw e
-            Log.w("FirestoreSync", "Interview sync note: ${e.message}")
-            false
-        }
+        val appMap = mapOf(
+            "id" to app.id,
+            "company" to app.company,
+            "roleTitle" to app.roleTitle,
+            "location" to app.location,
+            "salaryOffered" to app.salaryOffered,
+            "stage" to app.stage,
+            "appliedDate" to app.appliedDate,
+            "matchScore" to app.matchScore,
+            "notes" to app.notes,
+            "interviewDate" to app.interviewDate,
+            "updatedAt" to System.currentTimeMillis()
+        )
+        owner.requireCurrentUid()
+        fs.collection("users").document(userId)
+            .collection("applications").document(app.id)
+            .set(appMap, SetOptions.merge())
+            .await()
+        Log.d("FirestoreSync", "Application synced to Firestore: ${app.id}")
     }
 
     /**
@@ -190,33 +132,26 @@ class FirestoreSyncManager(
         skills: List<UserSkill>,
         fs: FirebaseFirestore,
         owner: CloudSyncOwner
-    ): Boolean {
+    ) {
         val userId = owner.requireCurrentUid()
-        return try {
-            val batch = fs.batch()
-            val collection = fs.collection("users").document(userId).collection("skills")
+        val batch = fs.batch()
+        val collection = fs.collection("users").document(userId).collection("skills")
 
-            skills.forEach { skill ->
-                val docRef = collection.document(skill.skillName.replace("/", "_"))
-                val data = mapOf(
-                    "skillName" to skill.skillName,
-                    "category" to skill.category,
-                    "proficiencyLevel" to skill.proficiencyLevel,
-                    "verified" to skill.verified,
-                    "source" to skill.source,
-                    "updatedAt" to System.currentTimeMillis()
-                )
-                batch.set(docRef, data, SetOptions.merge())
-            }
-            owner.requireCurrentUid()
-            batch.commit().await()
-            Log.d("FirestoreSync", "Batch synced ${skills.size} skills to Firestore.")
-            true
-        } catch (e: Exception) {
-            if (e is CloudSyncAccountChangedException || e is CancellationException) throw e
-            Log.w("FirestoreSync", "Skills sync note: ${e.message}")
-            false
+        skills.forEach { skill ->
+            val docRef = collection.document(skill.skillName.replace("/", "_"))
+            val data = mapOf(
+                "skillName" to skill.skillName,
+                "category" to skill.category,
+                "proficiencyLevel" to skill.proficiencyLevel,
+                "verified" to skill.verified,
+                "source" to skill.source,
+                "updatedAt" to System.currentTimeMillis()
+            )
+            batch.set(docRef, data, SetOptions.merge())
         }
+        owner.requireCurrentUid()
+        batch.commit().await()
+        Log.d("FirestoreSync", "Batch synced ${skills.size} skills to Firestore.")
     }
 
     /**
@@ -226,35 +161,28 @@ class FirestoreSyncManager(
         projects: List<PortfolioProject>,
         fs: FirebaseFirestore,
         owner: CloudSyncOwner
-    ): Boolean {
+    ) {
         val userId = owner.requireCurrentUid()
-        return try {
-            val batch = fs.batch()
-            val collection = fs.collection("users").document(userId).collection("projects")
+        val batch = fs.batch()
+        val collection = fs.collection("users").document(userId).collection("projects")
 
-            projects.forEach { proj ->
-                val docRef = collection.document(proj.id.toString())
-                val data = mapOf(
-                    "id" to proj.id,
-                    "title" to proj.title,
-                    "description" to proj.description,
-                    "repositoryUrl" to proj.repositoryUrl,
-                    "liveUrl" to proj.liveUrl,
-                    "technologies" to proj.technologies,
-                    "status" to proj.status,
-                    "skillsTargeted" to proj.skillsTargeted,
-                    "updatedAt" to System.currentTimeMillis()
-                )
-                batch.set(docRef, data, SetOptions.merge())
-            }
-            owner.requireCurrentUid()
-            batch.commit().await()
-            true
-        } catch (e: Exception) {
-            if (e is CloudSyncAccountChangedException || e is CancellationException) throw e
-            Log.w("FirestoreSync", "Projects sync note: ${e.message}")
-            false
+        projects.forEach { proj ->
+            val docRef = collection.document(proj.id.toString())
+            val data = mapOf(
+                "id" to proj.id,
+                "title" to proj.title,
+                "description" to proj.description,
+                "repositoryUrl" to proj.repositoryUrl,
+                "liveUrl" to proj.liveUrl,
+                "technologies" to proj.technologies,
+                "status" to proj.status,
+                "skillsTargeted" to proj.skillsTargeted,
+                "updatedAt" to System.currentTimeMillis()
+            )
+            batch.set(docRef, data, SetOptions.merge())
         }
+        owner.requireCurrentUid()
+        batch.commit().await()
     }
 
     /**
@@ -263,15 +191,15 @@ class FirestoreSyncManager(
     private suspend fun downloadAllFromCloud(
         targetDao: CareerDao,
         fs: FirebaseFirestore,
-        owner: CloudSyncOwner
-    ): Int {
+        owner: CloudSyncOwner,
+        outcome: CloudSyncOutcome
+    ) {
         val userId = owner.requireCurrentUid()
-        var downloadCount = 0
-        return try {
-            // 1. Download Profile
+        attempt(outcome, "Profile restore") {
+            owner.requireCurrentUid()
             val profileDoc = fs.collection("users").document(userId)
                 .collection("profile").document("current")
-                .get()
+                .get(Source.SERVER)
                 .await()
 
             owner.requireCurrentUid()
@@ -296,15 +224,15 @@ class FirestoreSyncManager(
                     )
                     owner.requireCurrentUid()
                     targetDao.insertOrUpdateProfile(mergedProfile)
-                    downloadCount++
+                    outcome.downloaded++
                 }
             }
-
-            // 2. Download Job Applications
+        }
+        attempt(outcome, "Application restore") {
             owner.requireCurrentUid()
             val appsSnapshot = fs.collection("users").document(userId)
                 .collection("applications")
-                .get()
+                .get(Source.SERVER)
                 .await()
 
             for (doc in appsSnapshot.documents) {
@@ -323,14 +251,18 @@ class FirestoreSyncManager(
                     interviewDate = (d["interviewDate"] as? String) ?: ""
                 )
                 owner.requireCurrentUid()
-                if (targetDao.mergeOwnedCloudJobApplication(app)) downloadCount++
+                if (targetDao.mergeOwnedCloudJobApplication(app)) {
+                    outcome.downloaded++
+                } else {
+                    outcome.fail("Conflicting application restore")
+                }
             }
-
-            // 3. Download Skills
+        }
+        attempt(outcome, "Skill restore") {
             owner.requireCurrentUid()
             val skillsSnapshot = fs.collection("users").document(userId)
                 .collection("skills")
-                .get()
+                .get(Source.SERVER)
                 .await()
 
             val cloudSkills = mutableListOf<UserSkill>()
@@ -350,28 +282,33 @@ class FirestoreSyncManager(
             if (cloudSkills.isNotEmpty()) {
                 owner.requireCurrentUid()
                 targetDao.insertUserSkills(cloudSkills)
-                downloadCount += cloudSkills.size
+                outcome.downloaded += cloudSkills.size
             }
+        }
+    }
 
-            owner.requireCurrentUid()
-            Log.d("FirestoreSync", "Downloaded & merged $downloadCount entities from Firestore.")
-            downloadCount
+    private suspend fun attempt(outcome: CloudSyncOutcome, operation: String, block: suspend () -> Unit) {
+        try {
+            block()
         } catch (e: Exception) {
             if (e is CloudSyncAccountChangedException || e is CancellationException) throw e
-            Log.w("FirestoreSync", "Cloud download error: ${e.message}")
-            0
+            val code = (e as? FirebaseFirestoreException)?.code
+            outcome.fail(operation, code == FirebaseFirestoreException.Code.PERMISSION_DENIED ||
+                code == FirebaseFirestoreException.Code.UNAUTHENTICATED)
+            Log.w("FirestoreSync", "$operation did not complete")
         }
     }
 
     /**
-     * Trigger full two-way cloud synchronization (Upload local + Download cloud)
+     * Upload and restore supported cloud data for the captured owner.
      */
     internal suspend fun triggerFullCloudSync(
         profile: UserProfile,
         apps: List<JobApplication>,
         skills: List<UserSkill>,
         projects: List<PortfolioProject> = emptyList(),
-        interviews: List<InterviewSession> = emptyList(),
+        // Retained for existing callers; sessions are deliberately not sent to cloud.
+        @Suppress("UNUSED_PARAMETER") interviews: List<InterviewSession> = emptyList(),
         targetDao: CareerDao? = dao,
         // Default arguments are evaluated before this call switches to the IO dispatcher.
         owner: CloudSyncOwner? = captureCloudSyncOwner()
@@ -401,46 +338,42 @@ class FirestoreSyncManager(
             )
         }
 
-        var uploadedCount = 0
+        val outcome = CloudSyncOutcome()
         try {
             owner.requireCurrentUid()
-            // UI flows may briefly hold the previous account's rows after an auth transition.
-            // Never relabel those rows (or local-only rows) as belonging to the current account.
-            if (owner.owns(profile.id) && syncProfileToCloud(profile, fs, owner)) uploadedCount++
+            // Flows may still contain rows from the prior owner; the pinned owner filters them.
+            if (owner.owns(profile.id)) attempt(outcome, "Profile upload") {
+                syncProfileToCloud(profile, fs, owner)
+                outcome.uploaded++
+            }
 
             apps.filter { owner.owns(it.userId) }.forEach { app ->
-                if (syncJobApplicationToCloud(app, fs, owner)) uploadedCount++
+                attempt(outcome, "Application upload") {
+                    syncJobApplicationToCloud(app, fs, owner)
+                    outcome.uploaded++
+                }
             }
 
             val ownedSkills = skills.filter { owner.owns(it.userId) }
-            if (ownedSkills.isNotEmpty() && syncSkillsToCloud(ownedSkills, fs, owner)) {
-                uploadedCount += ownedSkills.size
+            if (ownedSkills.isNotEmpty()) attempt(outcome, "Skill upload") {
+                syncSkillsToCloud(ownedSkills, fs, owner)
+                outcome.uploaded += ownedSkills.size
             }
 
             val ownedProjects = projects.filter { owner.owns(it.userId) }
-            if (ownedProjects.isNotEmpty() && syncProjectsToCloud(ownedProjects, fs, owner)) {
-                uploadedCount += ownedProjects.size
+            if (ownedProjects.isNotEmpty()) attempt(outcome, "Project upload") {
+                syncProjectsToCloud(ownedProjects, fs, owner)
+                outcome.uploaded += ownedProjects.size
             }
 
-            interviews.filter { owner.owns(it.userId) }.forEach { interview ->
-                if (syncInterviewSessionToCloud(interview, fs, owner)) uploadedCount++
-            }
-
-            val downloadedCount = targetDao?.let { downloadAllFromCloud(it, fs, owner) } ?: 0
+            if (targetDao != null) downloadAllFromCloud(targetDao, fs, owner, outcome)
             owner.requireCurrentUid()
             val timeStr = java.text.SimpleDateFormat("MMM dd, HH:mm:ss", java.util.Locale.US).format(java.util.Date())
-
-            CloudSyncStatus(
-                isSyncing = false,
-                lastSyncTimestamp = timeStr,
-                itemsSynced = uploadedCount,
-                itemsDownloaded = downloadedCount,
-                syncStatus = "Bi-directional sync complete: $uploadedCount uploaded, $downloadedCount merged from Firestore",
-                isSuccess = true
-            )
+            outcome.status(timeStr, restoreAvailable = targetDao != null)
         } catch (e: CloudSyncAccountChangedException) {
             CloudSyncStatus(
-                itemsSynced = uploadedCount,
+                itemsSynced = outcome.uploaded,
+                itemsDownloaded = outcome.downloaded,
                 syncStatus = "Cloud sync stopped because the signed-in account changed. Retry from the active account.",
                 isSuccess = false,
                 errorMessage = e.message
@@ -452,12 +385,12 @@ class FirestoreSyncManager(
             CloudSyncStatus(
                 isSyncing = false,
                 lastSyncTimestamp = timeStr,
-                itemsSynced = uploadedCount,
-                syncStatus = "Cloud Sync Unavailable (${e.localizedMessage ?: "Firebase unreachable"}) - Operating in local offline mode.",
+                itemsSynced = outcome.uploaded,
+                itemsDownloaded = outcome.downloaded,
+                syncStatus = "Cloud sync could not finish. Local data is still available.",
                 isSuccess = false,
-                errorMessage = e.message
+                errorMessage = "Unexpected cloud sync error"
             )
         }
     }
 }
-

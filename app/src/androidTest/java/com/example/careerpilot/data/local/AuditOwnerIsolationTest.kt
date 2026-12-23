@@ -1,12 +1,14 @@
 package com.example.careerpilot.data.local
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.careerpilot.data.model.AuditIssue
 import com.example.careerpilot.data.model.InterviewAnswer
+import com.example.careerpilot.data.model.UserProfile
 import com.example.careerpilot.data.repository.CareerRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -187,6 +189,61 @@ class AuditOwnerIsolationTest {
             sql.setTransactionSuccessful()
         } finally {
             sql.endTransaction()
+        }
+    }
+
+    @Test
+    fun unsupportedVersionFailsClosedAndPreservesDatabaseRows() = runBlocking<Unit> {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "audit-unsupported-${UUID.randomUUID()}.db"
+        val file = context.getDatabasePath(name)
+        file.parentFile?.mkdirs()
+        try {
+            SQLiteDatabase.openOrCreateDatabase(file, null).use { legacy ->
+                legacy.execSQL("CREATE TABLE synthetic_marker (value TEXT NOT NULL)")
+                legacy.execSQL("INSERT INTO synthetic_marker VALUES ('preserve me')")
+                legacy.version = 4
+            }
+            val unsupported = AppDatabase.openDatabase(context, name)
+            try {
+                val failure = runCatching { unsupported.openHelper.writableDatabase }.exceptionOrNull()
+                assertTrue(failure is IllegalStateException)
+                assertTrue(failure?.message.orEmpty().contains("migration from 4 to 8", ignoreCase = true))
+            } finally {
+                unsupported.close()
+            }
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { legacy ->
+                assertEquals(4, legacy.version)
+                legacy.rawQuery("SELECT value FROM synthetic_marker", null).use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("preserve me", it.getString(0))
+                }
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun newOfflineResumeAndRecommendationsUseOnlyDeviceEvidence() = runBlocking<Unit> {
+        val db = newInMemoryDatabase()
+        try {
+            val dao = db.careerDao()
+            val repository = CareerRepository(dao, offlineCareerOwner = OFFLINE)
+            dao.insertOrUpdateProfile(UserProfile(id = OFFLINE, targetRole = "Offline role"))
+            dao.insertOrUpdateProfile(UserProfile(id = "legacy_user", targetRole = "Legacy role"))
+            val legacy = issue("legacy_user", "RESOLVED")
+            dao.insertAuditIssue(legacy)
+
+            val saved = repository.analyzeResumeText("I implemented Kotlin architecture.", "synthetic.pdf")
+            assertEquals(OFFLINE, saved.userId)
+            assertEquals("synthetic.pdf", repository.latestResumeAuditFlow.first()?.filename)
+            assertNull(dao.getLatestResumeAudit("legacy_user"))
+            assertNull(dao.getAuditIssue("audit_res_missing", OFFLINE))
+            assertEquals(legacy, dao.getAuditIssue(RULE, "legacy_user"))
+            assertTrue(repository.getNextBestAction().whyItMatters.contains("Offline role"))
+        } finally {
+            db.close()
         }
     }
 
