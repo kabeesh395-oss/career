@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -54,85 +55,34 @@ internal fun BauhausDashboardHero(
 ) {
     val outline = bauhausInk()
     val shape = RoundedCornerShape(8.dp)
-    Column(
-        modifier = modifier.fillMaxWidth().clip(shape).background(bauhausPaper())
-            .border(1.5.dp, outline, shape)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 15.dp, bottom = 15.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                "Your career workspace",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                color = outline
-            )
-            Text(
-                name,
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Black,
-                color = outline
-            )
-            role?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = outline)
-            }
-        }
-
-        // The moving ink is decorative. Draw it separately so it cannot obscure text or receive input.
-        val phase = if (animate) {
-            rememberInfiniteTransition(label = "Bauhaus print")
-                .animateFloat(
-                    initialValue = 0f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing)),
-                    label = "Print motif drift"
-                )
-        } else null
-
-        Canvas(Modifier.fillMaxWidth().height(102.dp)) {
-            // Reading phase only inside draw keeps the text and rest of the list out of the frame loop.
-            val wave = sin((phase?.value ?: 0f) * 2.0 * PI).toFloat()
-            val h = size.height
-            val w = size.width
-            val first = w * .41f
-            val second = w * .72f
-
-            clipRect(right = first) {
-                drawRect(Paper)
-                val center = Offset(first * (.52f + wave * .14f), h * .53f)
-                drawCircle(BauhausOchre, h * .36f, center)
-                for (i in 1..16) {
-                    val x = first * (i / 17f)
-                    drawLine(BauhausInk, Offset(x, h * .14f), Offset(x, h * .88f), 1.6.dp.toPx())
+    BoxWithConstraints(modifier.fillMaxWidth().clip(shape).background(bauhausPaper()).border(1.5.dp, outline, shape)) {
+        val compact = maxWidth < 380.dp
+        Column(verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("CAREER HUB  /  YOUR NEXT MOVE", style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = outline)
+                    Spacer(Modifier.height(8.dp))
+                    Text(name, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black,
+                        color = outline, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    role?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = outline, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
-            }
-
-            clipRect(left = first, right = second) {
-                drawRect(BauhausVermilion)
-                val cellW = (second - first) / 3f
-                val cellH = h / 3f
-                for (row in 0..2) {
-                    for (col in 0..2) {
-                        val x = first + col * cellW
-                        val y = row * cellH
-                        val arc = if ((row + col) % 2 == 0) 0f else 180f
-                        drawArc(Paper, arc, 180f, true, Offset(x, y), Size(cellW, cellH))
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.size(if (compact) 48.dp else 58.dp).clip(CircleShape).background(BauhausOchre),
+                        contentAlignment = Alignment.Center) {
+                        Text("01", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = BauhausInk)
                     }
+                    Text("YOUR PATH", style = MaterialTheme.typography.labelSmall, color = outline, letterSpacing = .8.sp)
                 }
             }
-
-            clipRect(left = second) {
-                drawRect(BauhausInk)
-                val center = Offset((second + w) / 2f, h * .55f)
-                val radius = minOf(h * (.38f + wave * .025f), (w - second) * .40f)
-                drawCircle(BauhausVermilion, radius, center)
-                drawCircle(BauhausOchre, radius * .81f, center)
-                drawCircle(BauhausTeal, radius * .61f, center)
-                drawCircle(Paper, radius * .34f, center)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("ASSESS" to BauhausOchre, "PRACTICE" to BauhausTeal, "PREPARE" to BauhausVermilion).forEach { (label, color) ->
+                    Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(color))
+                }
             }
-            drawLine(BauhausInk, Offset.Zero, Offset(w, 0f), 2.dp.toPx())
+            Text("Build evidence. Find your next step.", modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
+                style = MaterialTheme.typography.bodySmall, color = outline)
         }
     }
 }
