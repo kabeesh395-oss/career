@@ -251,7 +251,7 @@ fun DashboardScreen(
                         Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
 
                         Text(
-                            text = "Complete your career assessment or upload your resume to calibrate your readiness index against role rubrics.",
+                            text = "Take an assessment or audit your resume to see how ready you are for your target role.",
                             style = DesignSystem.TypographyTokens.bodySmall,
                             color = DesignSystem.Colors.TextSecondary,
                             lineHeight = 18.sp
@@ -468,7 +468,7 @@ fun DashboardScreen(
                         ) {
                             StatusBadge(text = "ROADMAP", statusType = "primary")
                             Text(
-                                text = roadmap?.title ?: "Milestone Progression",
+                                text = roadmap?.title ?: "Your learning plan",
                                 style = DesignSystem.TypographyTokens.labelSmall,
                                 color = DesignSystem.Colors.TextSecondary,
                                 maxLines = 1
