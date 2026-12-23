@@ -17,6 +17,7 @@ import com.example.careerpilot.data.remote.gemini.SearchGroundingService
 import com.example.careerpilot.data.remote.github.GitHubRepoItem
 import com.example.careerpilot.data.remote.github.GitHubValidationResult
 import com.example.careerpilot.data.repository.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -51,6 +52,8 @@ sealed interface ResumeUploadState {
         val canRetry: Boolean = true
     ) : ResumeUploadState
 }
+
+private const val DEVICE_LOCAL_CAREER_OWNER = "careerhub_device_local_v1"
 
 class CareerViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -204,7 +207,8 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         repository = CareerRepository(
             dao = db.careerDao(),
             userIdFlow = currentUserIdFlow,
-            userIdProvider = { authManager.getCurrentUserId() }
+            userIdProvider = { authManager.getCurrentUserId() },
+            offlineCareerOwner = DEVICE_LOCAL_CAREER_OWNER.takeUnless { authManager.isFirebaseConfigured() }
         )
 
         userProfile = repository.userProfileFlow.stateIn(
@@ -543,13 +547,14 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun submitInterviewAnswer(answerText: String) {
         val session = _activeInterviewSession.value ?: return
+        if (_isAnalyzing.value || session.userId != repository.currentCareerStorageOwner()) return
         val qIndex = _currentInterviewQuestionIndex.value
+        _isAnalyzing.value = true
         viewModelScope.launch {
-            _isAnalyzing.value = true
             try {
                 val answer = repository.submitInterviewAnswer(session.id, qIndex, answerText)
                 _lastEvaluation.value = answer
-                _interviewAnswers.value = _interviewAnswers.value + answer
+                _interviewAnswers.value = (_interviewAnswers.value + answer).distinctBy { it.questionNumber }
 
                 if (qIndex + 1 < BenchmarkCatalog.INTERVIEW_QUESTIONS.size) {
                     _currentInterviewQuestionIndex.value = qIndex + 1
@@ -805,7 +810,8 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     // === FEATURE 3: CONVERSATIONAL PROBING INTERVIEW ===
     fun startConversationalInterview(session: InterviewSession) {
-        _activeInterviewSession.value = session
+        if (_activeInterviewSession.value != null) return
+        _activeInterviewSession.value = session.copy(userId = repository.currentCareerStorageOwner())
         _conversationalMessages.value = listOf(
             ConversationMessage(
                 id = "init_msg",
@@ -823,51 +829,83 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    fun submitConversationalTurn(sessionId: String, question: String, answerText: String, isFollowUp: Boolean) {
+    private var conversationWriteInFlight = false
+
+    fun submitConversationalTurn(sessionId: String, promptId: String, answerText: String) {
+        val session = _activeInterviewSession.value?.takeIf { it.id == sessionId } ?: return
+        if (answerText.isBlank() || conversationWriteInFlight ||
+            session.userId != repository.currentCareerStorageOwner()
+        ) return
+        val prompts = _conversationalMessages.value.filter { it.sender == "AI" }
+        val prompt = prompts.lastOrNull()?.takeIf { it.id == promptId } ?: return
+        conversationWriteInFlight = true
+        _isAnalyzing.value = true
         viewModelScope.launch {
-            if (answerText.isBlank()) return@launch
-            
-            // Add user message
             val userMsg = ConversationMessage(
-                id = "user_${System.currentTimeMillis()}",
+                id = "user_${session.id}_${prompts.size}",
                 sender = "USER",
-                content = answerText,
-                timestamp = System.currentTimeMillis()
+                content = answerText
             )
             _conversationalMessages.value = _conversationalMessages.value + userMsg
 
-            _isAnalyzing.value = true
             try {
-                val (aiReply, score) = repository.processInterviewProbingTurn(
-                    sessionId = sessionId,
-                    question = question,
+                val (aiReply, _) = repository.processInterviewProbingTurn(
+                    session = session,
+                    questionNumber = prompts.size,
+                    question = prompt.content,
                     userAnswer = answerText,
-                    isFollowUp = isFollowUp
+                    isFollowUp = prompts.size > 1
                 )
-                _conversationalMessages.value = _conversationalMessages.value + aiReply
+                if (_activeInterviewSession.value?.id == session.id) {
+                    _conversationalMessages.value = _conversationalMessages.value + aiReply
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _userMessage.value = "Error processing turn: ${e.message}"
+                _conversationalMessages.value = _conversationalMessages.value.filterNot { it.id == userMsg.id }
+                _userMessage.value = "Could not save interview response. Please try again."
             } finally {
+                conversationWriteInFlight = false
                 _isAnalyzing.value = false
             }
         }
     }
 
     // === APPLICATION CRM ACTIONS ===
-    fun addJobApplication(company: String, roleTitle: String, stage: String, location: String, salaryOffered: String, notes: String, interviewDate: String) {
+    fun addJobApplication(
+        draftId: String,
+        company: String,
+        roleTitle: String,
+        stage: String,
+        location: String,
+        salaryOffered: String,
+        notes: String,
+        interviewDate: String,
+        onResult: (Boolean) -> Unit
+    ) {
         viewModelScope.launch {
-            val app = JobApplication(
-                id = "app_${System.currentTimeMillis()}",
-                company = company,
-                roleTitle = roleTitle,
-                stage = stage,
-                location = location,
-                salaryOffered = salaryOffered,
-                notes = notes,
-                interviewDate = interviewDate
-            )
-            repository.addJobApplication(app)
-            _userMessage.value = "Added $company to application pipeline."
+            try {
+                val added = repository.addJobApplication(
+                    JobApplication(
+                        id = draftId,
+                        company = company,
+                        roleTitle = roleTitle,
+                        stage = stage,
+                        location = location,
+                        salaryOffered = salaryOffered,
+                        notes = notes,
+                        interviewDate = interviewDate
+                    )
+                )
+                _userMessage.value = if (added) "Added $company to application pipeline."
+                    else "This draft is already in your application pipeline."
+                onResult(true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _userMessage.value = "Could not save application. Please try again."
+                onResult(false)
+            }
         }
     }
 

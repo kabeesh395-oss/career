@@ -434,15 +434,12 @@ fun InterviewScreen(
 
                     Button(
                         onClick = {
-                            if (answerText.isNotBlank()) {
-                                val currentQ = conversationMessages.lastOrNull { it.sender == "AI" }?.content
-                                    ?: "Describe your architecture approach."
-                                val isFollowUp = conversationMessages.size > 2
+                            val prompt = conversationMessages.lastOrNull { it.sender == "AI" }
+                            if (answerText.isNotBlank() && prompt != null) {
                                 viewModel.submitConversationalTurn(
                                     sessionId = activeSession!!.id,
-                                    question = currentQ,
-                                    answerText = answerText.trim(),
-                                    isFollowUp = isFollowUp
+                                    promptId = prompt.id,
+                                    answerText = answerText.trim()
                                 )
                                 answerText = ""
                             }
@@ -571,12 +568,12 @@ fun InterviewScreen(
                     Button(
                         onClick = {
                             val newSession = InterviewSession(
-                                id = "session_${System.currentTimeMillis()}",
+                                id = "session_${UUID.randomUUID()}",
                                 roleTarget = "${profile?.targetRole ?: "Senior Engineer"} ($selectedInterviewType)",
                                 difficulty = selectedDifficulty,
                                 overallScore = 0,
                                 feedbackSummary = "Conversational interview practice session.",
-                                completedQuestions = 1,
+                                completedQuestions = 0,
                                 totalQuestions = 4,
                                 createdAt = System.currentTimeMillis()
                             )
@@ -658,12 +655,12 @@ fun InterviewScreen(
                         actionLabel = "Start Probing Simulation",
                         onActionClick = {
                             val newSession = InterviewSession(
-                                id = "session_${System.currentTimeMillis()}",
+                                id = "session_${UUID.randomUUID()}",
                                 roleTarget = "${profile?.targetRole ?: "Full Stack Engineer"} ($selectedInterviewType)",
                                 difficulty = selectedDifficulty,
                                 overallScore = 0,
                                 feedbackSummary = "Conversational interview practice session.",
-                                completedQuestions = 1,
+                                completedQuestions = 0,
                                 totalQuestions = 4,
                                 createdAt = System.currentTimeMillis()
                             )

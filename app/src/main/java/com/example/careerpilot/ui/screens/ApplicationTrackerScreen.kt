@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +30,7 @@ import com.example.careerpilot.data.repository.GeneratedOutreachLetter
 import com.example.careerpilot.ui.components.*
 import com.example.careerpilot.ui.theme.*
 import com.example.careerpilot.ui.viewmodel.CareerViewModel
+import java.util.UUID
 
 @Composable
 fun ApplicationTrackerScreen(
@@ -36,20 +38,21 @@ fun ApplicationTrackerScreen(
     modifier: Modifier = Modifier
 ) {
     val applications by viewModel.jobApplications.collectAsState()
-    var showAddDialog by remember { mutableStateOf(false) }
+    var draftId by rememberSaveable { mutableStateOf<String?>(null) }
+    var savingDraft by remember { mutableStateOf(false) }
     var selectedFilterStage by remember { mutableStateOf("ALL") }
     var outreachApp by remember { mutableStateOf<JobApplication?>(null) }
     val clipboardManager = LocalClipboardManager.current
     var copiedToast by remember { mutableStateOf<String?>(null) }
 
     // Dialog form state
-    var companyInput by remember { mutableStateOf("") }
-    var roleTitleInput by remember { mutableStateOf("") }
-    var stageInput by remember { mutableStateOf("APPLIED") }
-    var locationInput by remember { mutableStateOf("San Francisco, CA (Hybrid)") }
-    var salaryInput by remember { mutableStateOf("$160,000 - $190,000") }
-    var notesInput by remember { mutableStateOf("") }
-    var interviewDateInput by remember { mutableStateOf("Upcoming") }
+    var companyInput by rememberSaveable { mutableStateOf("") }
+    var roleTitleInput by rememberSaveable { mutableStateOf("") }
+    var stageInput by rememberSaveable { mutableStateOf("APPLIED") }
+    var locationInput by rememberSaveable { mutableStateOf("San Francisco, CA (Hybrid)") }
+    var salaryInput by rememberSaveable { mutableStateOf("$160,000 - $190,000") }
+    var notesInput by rememberSaveable { mutableStateOf("") }
+    var interviewDateInput by rememberSaveable { mutableStateOf("Upcoming") }
 
     val stages = listOf("ALL", "WISHLIST", "APPLIED", "SCREENING", "TECHNICAL", "OFFER", "REJECTED")
 
@@ -62,6 +65,7 @@ fun ApplicationTrackerScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .testTag("application_tracker")
             .padding(horizontal = 16.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -89,7 +93,7 @@ fun ApplicationTrackerScreen(
                 }
 
                 Button(
-                    onClick = { showAddDialog = true },
+                    onClick = { if (draftId == null) draftId = "app_${UUID.randomUUID()}" },
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.testTag("add_application_button")
@@ -335,7 +339,7 @@ fun ApplicationTrackerScreen(
     }
 
     // Add Application Dialog
-    if (showAddDialog) {
+    if (draftId != null) {
         var companyTouched by remember { mutableStateOf(false) }
         var roleTitleTouched by remember { mutableStateOf(false) }
         val isCompanyError = companyTouched && companyInput.isBlank()
@@ -344,9 +348,11 @@ fun ApplicationTrackerScreen(
 
         AlertDialog(
             onDismissRequest = {
-                showAddDialog = false
-                companyTouched = false
-                roleTitleTouched = false
+                if (!savingDraft) {
+                    draftId = null
+                    companyTouched = false
+                    roleTitleTouched = false
+                }
             },
             title = {
                 Text(
@@ -376,7 +382,7 @@ fun ApplicationTrackerScreen(
                             focusedLabelColor = PrimaryBlue,
                             errorBorderColor = DangerRed
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().testTag("application_company_input")
                     )
                     OutlinedTextField(
                         value = roleTitleInput,
@@ -396,7 +402,7 @@ fun ApplicationTrackerScreen(
                             focusedLabelColor = PrimaryBlue,
                             errorBorderColor = DangerRed
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().testTag("application_role_input")
                     )
                     OutlinedTextField(
                         value = salaryInput,
@@ -427,8 +433,11 @@ fun ApplicationTrackerScreen(
                     onClick = {
                         companyTouched = true
                         roleTitleTouched = true
-                        if (isFormValid) {
+                        val id = draftId
+                        if (isFormValid && !savingDraft && id != null) {
+                            savingDraft = true
                             viewModel.addJobApplication(
+                                draftId = id,
                                 company = companyInput.trim(),
                                 roleTitle = roleTitleInput.trim(),
                                 stage = stageInput,
@@ -436,16 +445,19 @@ fun ApplicationTrackerScreen(
                                 salaryOffered = salaryInput.trim(),
                                 notes = notesInput.trim(),
                                 interviewDate = interviewDateInput.trim()
-                            )
-                            showAddDialog = false
-                            companyInput = ""
-                            roleTitleInput = ""
-                            notesInput = ""
-                            companyTouched = false
-                            roleTitleTouched = false
+                            ) { success ->
+                                savingDraft = false
+                                if (success && draftId == id) {
+                                    draftId = null
+                                    companyInput = ""
+                                    roleTitleInput = ""
+                                    notesInput = ""
+                                }
+                            }
                         }
                     },
-                    enabled = isFormValid,
+                    modifier = Modifier.testTag("application_save_button"),
+                    enabled = isFormValid && !savingDraft,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = PrimaryBlue,
                         disabledContainerColor = PrimaryBlue.copy(alpha = 0.4f)
@@ -456,10 +468,10 @@ fun ApplicationTrackerScreen(
             },
             dismissButton = {
                 TextButton(onClick = {
-                    showAddDialog = false
+                    draftId = null
                     companyTouched = false
                     roleTitleTouched = false
-                }) {
+                }, enabled = !savingDraft) {
                     Text("Cancel", color = TextSecondary)
                 }
             }

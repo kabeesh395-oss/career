@@ -110,10 +110,15 @@ internal fun isSprintReadyToClaim(sprint: SkillSprint): Boolean =
 class CareerRepository(
     private val dao: CareerDao,
     private val userIdFlow: Flow<String?> = flowOf(null),
-    private val userIdProvider: () -> String? = { null }
+    private val userIdProvider: () -> String? = { null },
+    private val offlineCareerOwner: String? = null
 ) {
 
     fun currentUid(): String = userIdProvider() ?: "legacy_user"
+
+    // New on-device practice/CRM records never reveal legacy or signed-in account history.
+    fun currentCareerStorageOwner(): String =
+        userIdProvider() ?: offlineCareerOwner ?: currentUid()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val userProfileFlow: Flow<UserProfile?> = userIdFlow.flatMapLatest { uid ->
@@ -157,7 +162,8 @@ class CareerRepository(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val interviewsFlow: Flow<List<InterviewSession>> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getInterviewsFlow(uid)
+        val owner = uid?.takeIf { it.isNotBlank() } ?: offlineCareerOwner
+        if (owner == null) flowOf(emptyList()) else dao.getInterviewsFlow(owner)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -189,7 +195,8 @@ class CareerRepository(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val jobApplicationsFlow: Flow<List<JobApplication>> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getJobApplicationsFlow(uid)
+        val owner = uid?.takeIf { it.isNotBlank() } ?: offlineCareerOwner
+        if (owner == null) flowOf(emptyList()) else dao.getJobApplicationsFlow(owner)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -768,7 +775,7 @@ class CareerRepository(
     }
 
     suspend fun startInterviewSession(roleTarget: String, difficulty: String): InterviewSession = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+        val uid = currentCareerStorageOwner()
         val sessionId = UUID.randomUUID().toString()
         val session = InterviewSession(
             id = sessionId,
@@ -797,7 +804,7 @@ class CareerRepository(
         questionIndex: Int,
         answerText: String
     ): InterviewAnswer = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+        val uid = currentCareerStorageOwner()
         val question = BenchmarkCatalog.INTERVIEW_QUESTIONS[questionIndex]
         val (practiceIndicator, matchedKeywords) = calculateInterviewPracticeIndicator(answerText, question.keywords)
         val wordCount = answerText.trim().split(Regex("\\s+")).count { it.isNotBlank() }
@@ -823,22 +830,7 @@ class CareerRepository(
             suggestedImprovement = improvement
         )
 
-        dao.insertInterviewAnswer(answer)
-
-        val answers = dao.getInterviewAnswers(sessionId, uid)
-        val avgScore = if (answers.isNotEmpty()) answers.map { it.score }.average().roundToInt() else practiceIndicator
-        val session = dao.getInterviewSession(sessionId, uid)
-        if (session != null) {
-            val isCompleted = answers.size >= session.totalQuestions
-            dao.insertOrUpdateInterview(
-                session.copy(
-                    completedQuestions = answers.size,
-                    overallScore = avgScore,
-                    status = if (isCompleted) "completed" else "in_progress",
-                )
-            )
-        }
-        answer
+        dao.saveInterviewAnswerOnce(answer, startingSession = null, finishesConversation = false).first
     }
 
     suspend fun getNextBestAction(): NextBestAction = withContext(Dispatchers.IO) {
@@ -1402,48 +1394,53 @@ class CareerRepository(
 
     // === FEATURE 3: CONVERSATIONAL MOCK AI PROBING ===
     suspend fun processInterviewProbingTurn(
-        sessionId: String,
+        session: InterviewSession,
+        questionNumber: Int,
         question: String,
         userAnswer: String,
         isFollowUp: Boolean
     ): Pair<ConversationMessage, Int> = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+        val uid = currentCareerStorageOwner()
+        require(session.userId == uid) { "The interview workspace changed before the answer could be saved." }
+        require(questionNumber > 0)
+        val previous = dao.getInterviewAnswerForQuestion(session.id, uid, questionNumber)
+        if (previous != null) return@withContext alreadySavedTurn(previous)
+
         val (aiMessage, score) = ConversationalInterviewEngine.evaluateAnswerAndGenerateResponseWithAi(
             currentQuestion = question,
             userAnswer = userAnswer,
             isFollowUp = isFollowUp
         )
-
-        // Save answer entry
-        val existingAnswers = dao.getInterviewAnswers(sessionId, uid)
-        val newAnswer = InterviewAnswer(
+        val answer = InterviewAnswer(
             userId = uid,
-            interviewId = sessionId,
-            questionNumber = existingAnswers.size + 1,
+            interviewId = session.id,
+            questionNumber = questionNumber,
             questionText = question,
             category = "Conversational Probing",
-            difficulty = "Senior",
+            difficulty = session.difficulty,
             rubric = "Production trade-offs & edge cases",
             answerText = userAnswer,
             score = score,
-            clarityScore = 0, // No separate communication metric is measured by this single combined evaluation.
-            technicalScore = 0, // The stored score is an overall practice estimate, not a technical-depth subscore.
+            clarityScore = 0,
+            technicalScore = 0,
             feedback = aiMessage.feedbackSnippet ?: "Completed round.",
             suggestedImprovement = "Review the question-specific evaluation criteria and validate your answer with a qualified reviewer; this practice estimate is not a verified skill assessment."
         )
-        dao.insertInterviewAnswer(newAnswer)
-
-        // Update overall session score
-        val allAnswers = dao.getInterviewAnswers(sessionId, uid)
-        val avgScore = allAnswers.map { it.score }.average().toInt()
-        val session = dao.getInterviewSession(sessionId, uid)
-        if (session != null) {
-            dao.insertOrUpdateInterview(session.copy(userId = uid, overallScore = avgScore, status = if (isFollowUp) "completed" else "in_progress"))
-        }
+        val (saved, inserted) = dao.saveInterviewAnswerOnce(answer, session, isFollowUp)
+        if (!inserted) return@withContext alreadySavedTurn(saved)
 
         recalibrateAudit(uid)
-        return@withContext Pair(aiMessage, score)
+        aiMessage to score
     }
+
+    private fun alreadySavedTurn(answer: InterviewAnswer): Pair<ConversationMessage, Int> =
+        ConversationMessage(
+            id = "saved_turn_${answer.id}",
+            sender = "AI",
+            content = "This round's response was already saved. ${answer.feedback}",
+            timestamp = answer.submittedAt,
+            feedbackSnippet = answer.feedback
+        ) to answer.score
 
     // === FEATURE 4: 1-CLICK CAREER STARTER PRESETS (COLD-START RESOLUTION) ===
     suspend fun applyCareerStarterTemplate(roleName: String) = withContext(Dispatchers.IO) {
@@ -1470,10 +1467,10 @@ class CareerRepository(
     }
 
     // === JOB APPLICATION CRM ACTIONS ===
-    suspend fun addJobApplication(app: JobApplication) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        dao.insertJobApplication(app.copy(userId = uid))
-        dao.insertAnalyticsEvent(
+    suspend fun addJobApplication(app: JobApplication): Boolean = withContext(Dispatchers.IO) {
+        val uid = currentCareerStorageOwner()
+        dao.saveJobApplicationOnce(
+            app.copy(userId = uid),
             AnalyticsEvent(
                 userId = uid,
                 eventName = "Job Application Added",
@@ -1483,7 +1480,7 @@ class CareerRepository(
     }
 
     suspend fun updateJobApplicationStage(app: JobApplication, newStage: String) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+        val uid = currentCareerStorageOwner()
         dao.updateJobApplication(app.copy(userId = uid, stage = newStage))
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
@@ -1495,7 +1492,7 @@ class CareerRepository(
     }
 
     suspend fun deleteJobApplication(app: JobApplication) = withContext(Dispatchers.IO) {
-        dao.deleteJobApplication(app)
+        if (app.userId == currentCareerStorageOwner()) dao.deleteJobApplication(app)
     }
 
     // === CODING SANDBOX ACTIONS ===

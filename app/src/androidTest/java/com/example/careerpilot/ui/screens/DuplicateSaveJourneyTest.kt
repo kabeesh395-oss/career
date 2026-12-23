@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.careerpilot.data.local.AppDatabase
 import com.example.careerpilot.data.model.JobApplication
+import com.example.careerpilot.data.model.InterviewSession
 import com.example.careerpilot.data.repository.CareerRepository
 import java.util.UUID
 import kotlinx.coroutines.async
@@ -87,6 +88,44 @@ class DuplicateSaveJourneyTest {
                 assertEquals("SCREENING", rows.getValue("qa-original-draft").stage)
                 assertEquals("APPLIED", rows.getValue("qa-intentional-second-draft").stage)
                 assertEquals(2, dao.getRecentAnalyticsFlow(user).first().count { it.eventName == "Job Application Added" })
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            context.deleteDatabase(file)
+        }
+        Unit
+    }
+
+    @Test
+    fun replayedConversationRoundCreatesOneSessionAndDoesNotBlockTheNextRound() = runBlocking {
+        val file = "duplicate-conversation-${UUID.randomUUID()}.db"
+        val session = InterviewSession(
+            id = "qa-conversation",
+            userId = user,
+            roleTarget = "QA Android Engineer",
+            difficulty = "Junior"
+        )
+        val identicalAnswer = "I record queue latency and retry on timeouts."
+        try {
+            val db = Room.databaseBuilder(context, AppDatabase::class.java, file).build()
+            try {
+                val repo = repository(db)
+                List(2) {
+                    async { repo.processInterviewProbingTurn(session, 1, "Initial prompt", identicalAnswer, false) }
+                }.awaitAll()
+                repo.processInterviewProbingTurn(session, 2, "A distinct prompt", identicalAnswer, true)
+            } finally {
+                db.close()
+            }
+
+            val reopened = Room.databaseBuilder(context, AppDatabase::class.java, file).build()
+            try {
+                val dao = reopened.careerDao()
+                assertEquals(listOf(session.id), dao.getInterviews(user).map { it.id })
+                assertEquals(listOf(1, 2), dao.getInterviewAnswers(session.id, user).map { it.questionNumber })
+                assertEquals(2, dao.getInterviewSession(session.id, user)?.completedQuestions)
+                assertEquals("completed", dao.getInterviewSession(session.id, user)?.status)
             } finally {
                 reopened.close()
             }

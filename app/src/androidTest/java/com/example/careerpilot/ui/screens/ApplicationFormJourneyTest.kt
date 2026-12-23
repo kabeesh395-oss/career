@@ -1,0 +1,76 @@
+package com.example.careerpilot.ui.screens
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso.closeSoftKeyboard
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.careerpilot.MainActivity
+import com.example.careerpilot.data.local.AppDatabase
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ApplicationFormJourneyTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun twoSaveActionsKeepOneJobVisibleAfterActivityRecreation() {
+        val company = "QA Company ${UUID.randomUUID().toString().take(8)}"
+        val dao = AppDatabase.getDatabase(compose.activity.applicationContext).careerDao()
+        fun savedRows() = runBlocking {
+            dao.getJobApplications("careerhub_device_local_v1").filter { it.company == company }
+        }
+        try {
+            openApplicationTracker()
+            compose.onNodeWithTag("add_application_button").performClick()
+            compose.onNodeWithTag("application_company_input").performTextInput(company)
+            compose.onNodeWithTag("application_role_input").performTextInput("QA Android Engineer")
+            closeSoftKeyboard()
+            val saveAction = checkNotNull(
+                compose.onNodeWithTag("application_save_button")
+                    .fetchSemanticsNode().config[SemanticsActions.OnClick].action
+            )
+            // Replay the same live accessibility action twice before Compose can recompose.
+            compose.runOnIdle {
+                saveAction.invoke()
+                saveAction.invoke()
+            }
+            compose.waitUntil(timeoutMillis = 10_000) {
+                compose.onAllNodesWithTag("application_save_button").fetchSemanticsNodes().isEmpty()
+            }
+            assertEquals(1, savedRows().size)
+
+            compose.activityRule.scenario.recreate()
+            compose.waitForIdle()
+            if (compose.onAllNodesWithTag("application_tracker").fetchSemanticsNodes().isEmpty()) {
+                openApplicationTracker()
+            }
+            compose.onNodeWithTag("application_tracker").performScrollToNode(hasText(company))
+            compose.onNodeWithText(company).assertIsDisplayed()
+            assertEquals(1, savedRows().size)
+        } finally {
+            val rows = savedRows()
+            runBlocking { rows.forEach { dao.deleteJobApplication(it) } }
+        }
+    }
+
+    private fun openApplicationTracker() {
+        compose.onNodeWithTag("nav_hub").performClick()
+        compose.onNodeWithTag("career_hub_modules").performScrollToNode(hasTestTag("hub_item_applications"))
+        compose.onNodeWithTag("hub_item_applications").performClick()
+    }
+}
