@@ -158,9 +158,17 @@ class DuplicateSaveJourneyTest {
                 repo.addJobApplication(draft)
                 activeOwner.set("qa-owner-b")
                 val replay = runCatching { repo.addJobApplication(draft) }
-                org.junit.Assert.assertTrue("A stale draft must not write under owner B", replay.isFailure)
+                val staleFirstSave = runCatching {
+                    repo.addJobApplication(draft.copy(id = "qa-owner-a-not-yet-committed"))
+                }
+                org.junit.Assert.assertTrue("An owner A replay must be rejected under owner B", replay.isFailure)
+                org.junit.Assert.assertTrue("An unsaved owner A draft must not write to owner B", staleFirstSave.isFailure)
                 assertEquals(listOf(draft.id), dao.getJobApplications("qa-owner-a").map { it.id })
                 assertEquals(emptyList<JobApplication>(), dao.getJobApplications("qa-owner-b"))
+
+                val owned = draft.copy(id = "qa-bound-owner-b", userId = "qa-owner-b", notes = "Owner B synthetic notes")
+                repo.addJobApplication(owned)
+                assertEquals(listOf(owned.id), dao.getJobApplications("qa-owner-b").map { it.id })
             } finally {
                 db.close()
             }

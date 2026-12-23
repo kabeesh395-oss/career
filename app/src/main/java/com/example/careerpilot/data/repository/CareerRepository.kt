@@ -1469,6 +1469,10 @@ class CareerRepository(
     // === JOB APPLICATION CRM ACTIONS ===
     suspend fun addJobApplication(app: JobApplication): Boolean = withContext(Dispatchers.IO) {
         val uid = currentCareerStorageOwner()
+        // A UI draft carries the owner captured before any asynchronous work. Never rebind it.
+        require(app.userId == "legacy_user" || app.userId == uid) {
+            "This application draft belongs to a different workspace."
+        }
         dao.saveJobApplicationOnce(
             app.copy(userId = uid),
             AnalyticsEvent(

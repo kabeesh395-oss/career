@@ -68,6 +68,13 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     val authUserState: StateFlow<AuthUserState> = authManager.userState
     fun isFirebaseConfigured(): Boolean = authManager.isFirebaseConfigured()
+
+    private val offlineCareerOwner = DEVICE_LOCAL_CAREER_OWNER.takeUnless { isFirebaseConfigured() }
+    private val applicationDraftController = ApplicationDraftController(::currentApplicationDraftOwner)
+    internal val applicationDraft = applicationDraftController.draft
+    internal val applicationDraftOwner = authUserState
+        .map { state -> state.uid?.takeIf { state.isAuthenticated && it.isNotBlank() } ?: offlineCareerOwner }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, offlineCareerOwner)
     private val customGeminiApiKeyValue: StateFlow<String> = userPreferencesManager.customGeminiApiKey.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -208,8 +215,12 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             dao = db.careerDao(),
             userIdFlow = currentUserIdFlow,
             userIdProvider = { authManager.getCurrentUserId() },
-            offlineCareerOwner = DEVICE_LOCAL_CAREER_OWNER.takeUnless { authManager.isFirebaseConfigured() }
+            offlineCareerOwner = offlineCareerOwner
         )
+
+        viewModelScope.launch {
+            applicationDraftOwner.collect { applicationDraftController.onOwnerChanged() }
+        }
 
         userProfile = repository.userProfileFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), null
@@ -872,39 +883,35 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // === APPLICATION CRM ACTIONS ===
-    fun addJobApplication(
-        draftId: String,
-        company: String,
-        roleTitle: String,
-        stage: String,
-        location: String,
-        salaryOffered: String,
-        notes: String,
-        interviewDate: String,
-        onResult: (Boolean) -> Unit
-    ) {
+    internal fun currentApplicationDraftOwner(): String? =
+        repository.currentCareerStorageOwner().takeUnless { it == "legacy_user" || it.isBlank() }
+
+    internal fun openApplicationDraft() {
+        if (!applicationDraftController.open()) {
+            _userMessage.value = "Sign in to save applications in this workspace."
+        }
+    }
+
+    internal fun editApplicationDraft(id: String, field: ApplicationDraftField, text: String) =
+        applicationDraftController.edit(id, field, text)
+
+    internal fun dismissApplicationDraft(id: String) = applicationDraftController.dismiss(id)
+
+    internal fun saveApplicationDraft(id: String) {
+        val submitted = applicationDraftController.beginSave(id) ?: return
         viewModelScope.launch {
             try {
-                val added = repository.addJobApplication(
-                    JobApplication(
-                        id = draftId,
-                        company = company,
-                        roleTitle = roleTitle,
-                        stage = stage,
-                        location = location,
-                        salaryOffered = salaryOffered,
-                        notes = notes,
-                        interviewDate = interviewDate
-                    )
-                )
-                _userMessage.value = if (added) "Added $company to application pipeline."
-                    else "This draft is already in your application pipeline."
-                onResult(true)
+                val added = repository.addJobApplication(submitted.toApplication())
+                if (applicationDraftController.finishSave(submitted, succeeded = true)) {
+                    _userMessage.value = if (added) "Job application saved." else "This application is already saved."
+                }
             } catch (e: CancellationException) {
+                applicationDraftController.finishSave(submitted, succeeded = false)
                 throw e
-            } catch (e: Exception) {
-                _userMessage.value = "Could not save application. Please try again."
-                onResult(false)
+            } catch (_: Exception) {
+                if (applicationDraftController.finishSave(submitted, succeeded = false)) {
+                    _userMessage.value = "Could not save application. Please try again."
+                }
             }
         }
     }
