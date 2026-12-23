@@ -157,8 +157,18 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     private val _currentProbeChallenge = MutableStateFlow<ProbingChallenge?>(null)
     val currentProbeChallenge: StateFlow<ProbingChallenge?> = _currentProbeChallenge.asStateFlow()
 
-    private val _auditSummary = MutableStateFlow(AuditScoreSummary())
-    val auditSummary: StateFlow<AuditScoreSummary> = _auditSummary.asStateFlow()
+    private val _workspaceAuditSummary = MutableStateFlow<WorkspaceAuditSummary?>(null)
+    internal val workspaceAuditSummary = _workspaceAuditSummary.asStateFlow()
+    val auditSummary: StateFlow<AuditScoreSummary>
+
+    internal fun auditOwnerFor(state: AuthUserState): String? =
+        state.uid?.takeIf { state.isAuthenticated && it.isNotBlank() } ?: offlineCareerOwner
+
+    private fun publishAuditSummary(owner: String, summary: AuditScoreSummary) {
+        if (repository.currentAuditOwner() == owner) {
+            _workspaceAuditSummary.value = WorkspaceAuditSummary(owner, summary)
+        }
+    }
 
     private val _nextBestAction = MutableStateFlow<NextBestAction?>(null)
     val nextBestAction: StateFlow<NextBestAction?> = _nextBestAction.asStateFlow()
@@ -274,6 +284,8 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         auditOwner = repository.auditOwnerFlow.stateIn(
             viewModelScope, SharingStarted.Eagerly, repository.currentAuditOwner()
         )
+        auditSummary = combine(auditOwner, workspaceAuditSummary, ::visibleAuditSummary)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, AuditScoreSummary())
         auditIssues = repository.auditIssuesFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
         )
@@ -324,7 +336,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 repository.initializeDefaultDataIfEmpty(uid)
                 if (uid != null) {
                     val summary = repository.recalibrateAudit(uid)
-                    _auditSummary.value = summary
+                    publishAuditSummary(uid, summary)
                     val postings = repository.jobPostingsFlow.first()
                     if (postings.isNotEmpty()) {
                         _selectedJobPosting.value = postings.first()
@@ -333,7 +345,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     }
                     refreshNextBestAction()
                 } else {
-                    _auditSummary.value = AuditScoreSummary()
+                    _workspaceAuditSummary.value = null
                     _activeJobMatch.value = null
                     _nextBestAction.value = null
                 }
@@ -342,11 +354,13 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch {
             auditIssues.collect { issues ->
-                val profile = userProfile.value
+                val owner = repository.currentAuditOwner() ?: return@collect
+                if (issues.any { it.userId != owner }) return@collect
+                val profile = visibleAuditProfile(owner, userProfile.value)
                 val hasEvaluatedData = profile?.readinessScore != null && profile.readinessScore > 0
                 if (!hasEvaluatedData) {
-                    val current = _auditSummary.value
-                    _auditSummary.value = current.copy(
+                    val current = visibleAuditSummary(owner, _workspaceAuditSummary.value)
+                    publishAuditSummary(owner, current.copy(
                         readinessScore = null,
                         netAuditScore = null,
                         totalDemerits = 0,
@@ -359,7 +373,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                         hasEvaluatedData = false,
                         profileConfidence = "NOT_EVALUATED",
                         lastEvaluatedAt = System.currentTimeMillis()
-                    )
+                    ))
                 } else {
                     val baseReadiness = profile.readinessScore
                     val openIssues = issues.filter { it.status != "RESOLVED" }
@@ -371,8 +385,8 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     val low = openIssues.count { it.severity == "LOW" }
                     val resolved = issues.count { it.status == "RESOLVED" }
 
-                    val current = _auditSummary.value
-                    _auditSummary.value = current.copy(
+                    val current = visibleAuditSummary(owner, _workspaceAuditSummary.value)
+                    publishAuditSummary(owner, current.copy(
                         readinessScore = baseReadiness,
                         netAuditScore = netScore,
                         totalDemerits = totalDemerits,
@@ -384,7 +398,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                         totalIssuesCount = issues.size,
                         hasEvaluatedData = true,
                         lastEvaluatedAt = System.currentTimeMillis()
-                    )
+                    ))
                 }
             }
         }
@@ -402,7 +416,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val summary = repository.recalibrateAudit(owner)
                 if (repository.currentAuditOwner() != owner) return@launch
-                _auditSummary.value = summary
+                publishAuditSummary(owner, summary)
                 refreshNextBestAction()
                 _userMessage.value = "Red flag audit refreshed. Net readiness: ${summary.netAuditScore}%."
             } catch (e: CancellationException) {
@@ -475,9 +489,11 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun initializeDefaultDataIfEmpty() {
         viewModelScope.launch {
+            val owner = repository.currentAuditOwner()
             repository.initializeDefaultDataIfEmpty()
-            val summary = repository.recalibrateAudit()
-            _auditSummary.value = summary
+            if (owner != null && repository.currentAuditOwner() == owner) {
+                publishAuditSummary(owner, repository.recalibrateAudit(owner))
+            }
             refreshNextBestAction()
         }
     }

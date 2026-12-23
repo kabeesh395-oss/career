@@ -41,6 +41,8 @@ import com.example.careerpilot.data.model.AuditScoreSummary
 import com.example.careerpilot.ui.components.CompanyLogoBadge
 import com.example.careerpilot.ui.theme.*
 import com.example.careerpilot.ui.viewmodel.CareerViewModel
+import com.example.careerpilot.ui.viewmodel.visibleAuditProfile
+import com.example.careerpilot.ui.viewmodel.visibleAuditSummary
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -52,12 +54,15 @@ fun AuditCenterScreen(
     onNavigate: (String) -> Unit = {}
 ) {
     val observedAuditIssues by viewModel.auditIssues.collectAsState()
-    val auditOwner by viewModel.auditOwner.collectAsState()
+    val auditAuthState by viewModel.authUserState.collectAsState()
+    val auditOwner = viewModel.auditOwnerFor(auditAuthState)
     val auditIssues = remember(observedAuditIssues, auditOwner) {
         observedAuditIssues.filter { it.userId == auditOwner }
     }
-    val auditSummary by viewModel.auditSummary.collectAsState()
-    val userProfile by viewModel.userProfile.collectAsState()
+    val cachedAuditSummary by viewModel.workspaceAuditSummary.collectAsState()
+    val cachedProfile by viewModel.userProfile.collectAsState()
+    val auditSummary = visibleAuditSummary(auditOwner, cachedAuditSummary)
+    val userProfile = visibleAuditProfile(auditOwner, cachedProfile)
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
 
     var searchQuery by remember { mutableStateOf("") }
