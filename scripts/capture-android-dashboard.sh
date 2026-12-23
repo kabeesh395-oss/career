@@ -48,3 +48,11 @@ adb shell cmd uimode night no
 adb shell am force-stop "$package"
 adb shell am start -W -n "$package/$activity"
 capture "career-hub-dashboard-light"
+
+# Keep the hackathon recording separate from the dashboard snapshots and test result.
+# Use the existing CI diagnostics upload; a capture failure never skips the Compose tests.
+demo_dir="${RUNNER_TEMP:-/tmp}/career-hub-android-diagnostics/forge-demo"
+mkdir -p "$demo_dir"
+if ! timeout --kill-after=10s 180s python3 "$(dirname "$0")/capture-forgehacks-demo.py" "$demo_dir" >"$demo_dir/forge-demo-capture.log" 2>&1; then
+  echo "::warning::ForgeHacks demo recording did not complete; check the capture log."
+fi
