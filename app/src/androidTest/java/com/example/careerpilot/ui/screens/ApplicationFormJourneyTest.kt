@@ -11,7 +11,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.careerpilot.MainActivity
 import com.example.careerpilot.data.local.AppDatabase
@@ -39,7 +38,8 @@ class ApplicationFormJourneyTest {
             compose.onNodeWithTag("add_application_button").performClick()
             compose.onNodeWithTag("application_company_input").performTextInput(company)
             compose.onNodeWithTag("application_role_input").performTextInput("QA Android Engineer")
-            closeSoftKeyboard()
+            // Trigger Save through the modal's live semantics; do not wait for the Activity
+            // root to regain focus while the Compose Dialog is correctly in front.
             val saveAction = checkNotNull(
                 compose.onNodeWithTag("application_save_button")
                     .fetchSemanticsNode().config[SemanticsActions.OnClick].action
