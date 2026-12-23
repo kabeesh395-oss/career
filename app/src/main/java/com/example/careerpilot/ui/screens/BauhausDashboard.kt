@@ -1,17 +1,14 @@
 package com.example.careerpilot.ui.screens
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
@@ -19,6 +16,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,12 +25,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.PI
-import kotlin.math.sin
 
 internal val BauhausOchre = Color(0xFFF2BA27)
 internal val BauhausVermilion = Color(0xFFED642E)
@@ -78,12 +75,34 @@ internal fun BauhausDashboardHero(
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("ASSESS" to BauhausOchre, "PRACTICE" to BauhausTeal, "PREPARE" to BauhausVermilion).forEach { (label, color) ->
-                    Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(color))
-                }
+                Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(BauhausOchre))
+                BauhausInkSweep(animate, Modifier.weight(1f).height(5.dp))
+                Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(BauhausVermilion))
             }
             Text("Build evidence. Find your next step.", modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
                 style = MaterialTheme.typography.bodySmall, color = outline)
+        }
+    }
+}
+
+@Composable
+private fun BauhausInkSweep(animate: Boolean, modifier: Modifier) {
+    val sweep = if (animate) {
+        val progress = remember { Animatable(0f) }
+        LaunchedEffect(progress) {
+            progress.animateTo(1f, tween(durationMillis = 1400, easing = LinearEasing))
+        }
+        progress
+    } else null
+
+    Canvas(modifier.clip(CircleShape).background(BauhausTeal)) {
+        // Read only in draw. The text, touch targets and layout don't move with the ink.
+        // Both endpoints are clear so Android's zero-duration setting keeps the same design.
+        val progress = sweep?.value ?: 1f
+        if (progress > 0f && progress < 1f) {
+            val width = 18.dp.toPx().coerceAtMost(size.width / 3f)
+            val x = (size.width + width * 4f) * progress - width * 2f
+            drawRect(BauhausInk.copy(alpha = .5f), Offset(x, 0f), Size(width, size.height))
         }
     }
 }
