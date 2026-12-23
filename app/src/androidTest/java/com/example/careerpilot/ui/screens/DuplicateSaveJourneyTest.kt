@@ -135,6 +135,41 @@ class DuplicateSaveJourneyTest {
         Unit
     }
 
+    @Test
+    fun aDraftBoundToOneOwnerCannotBeReplayedIntoAnotherAccount() = runBlocking {
+        val file = "job-owner-boundary-${UUID.randomUUID()}.db"
+        val draft = JobApplication(
+            id = "qa-bound-owner-a",
+            userId = "qa-owner-a",
+            company = "QA Owner A Company",
+            roleTitle = "QA Android Engineer",
+            stage = "APPLIED",
+            location = "",
+            salaryOffered = "",
+            notes = "Synthetic private owner A notes",
+            interviewDate = ""
+        )
+        try {
+            val db = Room.databaseBuilder(context, AppDatabase::class.java, file).build()
+            try {
+                val activeOwner = java.util.concurrent.atomic.AtomicReference("qa-owner-a")
+                val dao = db.careerDao()
+                val repo = CareerRepository(dao = dao, userIdProvider = { activeOwner.get() })
+                repo.addJobApplication(draft)
+                activeOwner.set("qa-owner-b")
+                val replay = runCatching { repo.addJobApplication(draft) }
+                org.junit.Assert.assertTrue("A stale draft must not write under owner B", replay.isFailure)
+                assertEquals(listOf(draft.id), dao.getJobApplications("qa-owner-a").map { it.id })
+                assertEquals(emptyList<JobApplication>(), dao.getJobApplications("qa-owner-b"))
+            } finally {
+                db.close()
+            }
+        } finally {
+            context.deleteDatabase(file)
+        }
+        Unit
+    }
+
     private fun repository(db: AppDatabase) = CareerRepository(
         dao = db.careerDao(),
         userIdFlow = flowOf(user),
