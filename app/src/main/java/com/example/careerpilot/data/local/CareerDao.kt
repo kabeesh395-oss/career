@@ -4,6 +4,7 @@ import androidx.room.*
 import com.example.careerpilot.data.model.*
 import kotlinx.coroutines.flow.Flow
 import kotlin.math.roundToInt
+import java.util.Locale
 
 @Dao
 interface CareerDao {
@@ -41,8 +42,35 @@ interface CareerDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertUserSkills(skills: List<UserSkill>)
 
+    @Transaction
+    suspend fun mergeOwnedCloudSkills(userId: String, candidates: List<UserSkill>): Int {
+        val seen = getUserSkills(userId)
+            .map { it.skillName.trim().lowercase(Locale.ROOT) }.toMutableSet()
+        val newRows = candidates.filter { candidate ->
+            candidate.userId == userId && candidate.skillName.isNotBlank() &&
+                seen.add(candidate.skillName.trim().lowercase(Locale.ROOT))
+        }.map { it.copy(id = 0, skillName = it.skillName.trim()) }
+        if (newRows.isNotEmpty()) insertUserSkills(newRows)
+        return newRows.size
+    }
+
+    @Transaction
+    suspend fun upsertOwnedUserSkill(userId: String, skill: UserSkill) {
+        require(skill.userId == userId && skill.skillName.isNotBlank())
+        val rows = getUserSkills(userId)
+        val matching = if (skill.id != 0L) {
+            requireNotNull(rows.firstOrNull { it.id == skill.id }) { "The skill is not in this workspace." }
+        } else rows.firstOrNull {
+            it.skillName.trim().equals(skill.skillName.trim(), ignoreCase = true)
+        }
+        insertUserSkill(skill.copy(id = matching?.id ?: 0, skillName = skill.skillName.trim()))
+    }
+
     @Delete
     suspend fun deleteUserSkill(skill: UserSkill)
+
+    @Query("DELETE FROM user_skills WHERE id = :id AND userId = :userId")
+    suspend fun deleteOwnedUserSkill(id: Long, userId: String): Int
 
     @Query("DELETE FROM user_skills WHERE userId = :userId")
     suspend fun clearUserSkills(userId: String)

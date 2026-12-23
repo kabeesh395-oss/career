@@ -124,19 +124,31 @@ class CareerRepository(
     fun canStartConversationalInterview(): Boolean =
         userIdProvider() != null || offlineCareerOwner != null
 
+    // A device-only profile uses the same deliberately isolated owner as local audits and interviews.
+    fun currentProfileOwner(): String? =
+        resolveAuditOwner(userIdProvider())?.takeUnless { it.isBlank() || it == "legacy_user" }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val userProfileFlow: Flow<UserProfile?> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(null) else dao.getUserProfileFlow(uid)
+        val owner = resolveAuditOwner(uid)?.takeUnless { it.isBlank() || it == "legacy_user" }
+        if (owner == null) flowOf(null) else dao.getUserProfileFlow(owner)
+    }
+
+    suspend fun profileSnapshotForOwner(expectedOwner: String): UserProfile = withContext(Dispatchers.IO) {
+        require(expectedOwner == currentProfileOwner()) { "The profile workspace changed." }
+        dao.getUserProfile(expectedOwner) ?: UserProfile(id = expectedOwner)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val userSkillsFlow: Flow<List<UserSkill>> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getUserSkillsFlow(uid)
+        val owner = resolveAuditOwner(uid)
+        if (owner == null) flowOf(emptyList()) else dao.getUserSkillsFlow(owner)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val skillGapsFlow: Flow<List<SkillGap>> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getSkillGapsFlow(uid)
+        val owner = resolveAuditOwner(uid)
+        if (owner == null) flowOf(emptyList()) else dao.getSkillGapsFlow(owner)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -430,8 +442,9 @@ class CareerRepository(
     }
 
     suspend fun updateProfile(profile: UserProfile) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        val userProfile = profile.copy(id = uid)
+        val uid = requireNotNull(currentProfileOwner()) { "Sign in to save a profile on this installation." }
+        require(profile.id == uid) { "The profile workspace changed. Reopen the active profile before saving." }
+        val userProfile = profile
         dao.insertOrUpdateProfile(userProfile)
         recalibrateSkillGaps(userProfile.targetRole, uid)
         recalibrateAudit(uid)
@@ -445,12 +458,13 @@ class CareerRepository(
     }
 
     suspend fun recalibrateSkillGaps(targetRole: String, userId: String? = null) = withContext(Dispatchers.IO) {
-        val uid = userId ?: currentUid()
-        if (targetRole.isBlank()) {
+        val uid = userId ?: currentProfileOwner() ?: return@withContext
+        val benchmarks = BenchmarkCatalog.ROLE_BENCHMARKS[targetRole]
+        if (targetRole.isBlank() || benchmarks.isNullOrEmpty()) {
             dao.clearSkillGaps(uid)
+            dao.getUserProfile(uid)?.let { if (it.readinessScore != null) dao.insertOrUpdateProfile(it.copy(readinessScore = null)) }
             return@withContext
         }
-        val benchmarks = BenchmarkCatalog.ROLE_BENCHMARKS[targetRole] ?: return@withContext
         val userSkills = dao.getUserSkills(uid).associateBy { it.skillName.lowercase() }
 
         var totalWeight = 0f
@@ -497,7 +511,8 @@ class CareerRepository(
         dao.clearSkillGaps(uid)
         dao.insertSkillGaps(newGaps)
 
-        val score = if (totalWeight > 0) ((earnedWeight / totalWeight) * 100f).roundToInt() else 65
+        val hasEvidence = benchmarks.any { userSkills.containsKey(it.skill.lowercase()) }
+        val score = if (totalWeight > 0 && hasEvidence) ((earnedWeight / totalWeight) * 100f).roundToInt() else null
         val currentProfile = dao.getUserProfile(uid) ?: UserProfile(id = uid)
         dao.insertOrUpdateProfile(currentProfile.copy(readinessScore = score, targetRole = targetRole))
 
@@ -505,15 +520,17 @@ class CareerRepository(
             AnalyticsEvent(
                 userId = uid,
                 eventName = "Skill Calibration Completed",
-                detail = "Calibrated readiness score: $score% for $targetRole"
+                detail = if (score != null) "Calibrated readiness score: $score% for $targetRole" else "Readiness not evaluated for $targetRole"
             )
         )
     }
 
-    suspend fun addOrUpdateUserSkill(skill: UserSkill) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+    suspend fun addOrUpdateUserSkill(skill: UserSkill, expectedOwner: String? = currentProfileOwner()) = withContext(Dispatchers.IO) {
+        val uid = requireNotNull(expectedOwner) { "Sign in to save skills on this installation." }
+        require(uid == currentProfileOwner()) { "The skill workspace changed before saving." }
+        require(skill.id == 0L || skill.userId == uid) { "The skill belongs to another workspace." }
         val userSkill = skill.copy(userId = uid)
-        dao.insertUserSkill(userSkill)
+        dao.upsertOwnedUserSkill(uid, userSkill)
         val profile = dao.getUserProfile(uid)
         if (profile != null) {
             recalibrateSkillGaps(profile.targetRole, uid)
@@ -522,8 +539,9 @@ class CareerRepository(
     }
 
     suspend fun deleteUserSkill(skill: UserSkill) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        dao.deleteUserSkill(skill)
+        val uid = requireNotNull(currentProfileOwner()) { "No active skill workspace." }
+        require(skill.userId == uid) { "The skill belongs to another workspace." }
+        require(dao.deleteOwnedUserSkill(skill.id, uid) > 0) { "Skill not found in the active workspace." }
         val profile = dao.getUserProfile(uid)
         if (profile != null) {
             recalibrateSkillGaps(profile.targetRole, uid)
@@ -1475,8 +1493,9 @@ class CareerRepository(
     }
 
     // === FEATURE 4: 1-CLICK CAREER STARTER PRESETS (COLD-START RESOLUTION) ===
-    suspend fun applyCareerStarterTemplate(roleName: String) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+    suspend fun applyCareerStarterTemplate(roleName: String, expectedOwner: String? = userIdProvider()) = withContext(Dispatchers.IO) {
+        val uid = requireNotNull(expectedOwner) { "Sign in to apply a career preset." }
+        require(uid == userIdProvider()) { "The career workspace changed before applying the preset." }
         val normalizedRole = roleName.trim()
         require(normalizedRole.isNotBlank()) { "Choose a target role before applying a career preset." }
 
