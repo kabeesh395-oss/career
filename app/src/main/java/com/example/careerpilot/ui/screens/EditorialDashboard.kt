@@ -97,6 +97,7 @@ internal fun EditorialDashboardIntro(
         if (!hasReadinessScore) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val illustrationFits = maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.25f
+                val illustrationSide = (maxWidth * .41f).coerceAtMost(148.dp)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -113,8 +114,7 @@ internal fun EditorialDashboardIntro(
                         }
                     }
                     if (illustrationFits) {
-                        val side = (maxWidth * .41f).coerceAtMost(148.dp)
-                        EditorialCompass(Modifier.size(side), animate = animateCompass)
+                        EditorialCompass(Modifier.size(illustrationSide), animate = animateCompass)
                     }
                 }
             }
