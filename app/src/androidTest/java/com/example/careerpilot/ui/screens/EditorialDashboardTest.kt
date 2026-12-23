@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -66,5 +67,33 @@ class EditorialDashboardTest {
         compose.onNodeWithTag("editorial_resume_action").performScrollTo().performClick()
         compose.onNodeWithTag("editorial_interview_action").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf("career", "resume", "interview"), routes) }
+    }
+}
+
+@OptIn(ExperimentalTestApi::class)
+class EditorialDashboardMotionTest {
+    @get:Rule
+    val compose = createComposeRule(effectContext = object : MotionDurationScale {
+        override val scaleFactor = 1f
+    })
+
+    @Test
+    fun compassMovesOnceAndReturnsToRest() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            MaterialTheme {
+                EditorialDashboardIntro(name = null, role = null, hasReadinessScore = false,
+                    onNavigate = {})
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        val compass = compose.onNodeWithTag("editorial_compass")
+        val initial = compass.captureToImage().asAndroidBitmap()
+        compose.mainClock.advanceTimeBy(240)
+        assertFalse("The decorative compass should settle with a subtle movement",
+            initial.sameAs(compass.captureToImage().asAndroidBitmap()))
+        compose.mainClock.advanceTimeBy(600)
+        assertTrue("The settled compass should preserve its intended static position",
+            initial.sameAs(compass.captureToImage().asAndroidBitmap()))
     }
 }
