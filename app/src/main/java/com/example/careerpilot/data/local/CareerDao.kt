@@ -151,7 +151,8 @@ interface CareerDao {
     suspend fun saveInterviewAnswerOnce(
         candidate: InterviewAnswer,
         startingSession: InterviewSession?,
-        finishesConversation: Boolean
+        finishesConversation: Boolean,
+        afterInsert: suspend () -> Unit = {}
     ): Pair<InterviewAnswer, Boolean> {
         val existing = getInterviewAnswerForQuestion(
             candidate.interviewId, candidate.userId, candidate.questionNumber
@@ -165,6 +166,7 @@ interface CareerDao {
         val session = checkNotNull(getInterviewSession(candidate.interviewId, candidate.userId)) {
             "The interview session does not belong to the current workspace."
         }
+        check(session.status != "completed") { "This interview is complete and cannot accept another answer." }
         val saved = candidate.copy(id = insertInterviewAnswer(candidate))
         val answers = getInterviewAnswers(candidate.interviewId, candidate.userId)
             .distinctBy { it.questionNumber }
@@ -172,11 +174,11 @@ interface CareerDao {
             session.copy(
                 completedQuestions = answers.size,
                 overallScore = answers.map { it.score }.average().roundToInt(),
-                status = if (finishesConversation || session.status == "completed" ||
-                    answers.size >= session.totalQuestions
-                ) "completed" else "in_progress"
+                status = if (finishesConversation || answers.size >= session.totalQuestions)
+                    "completed" else "in_progress"
             )
         )
+        afterInsert()
         return saved to true
     }
 
@@ -239,6 +241,32 @@ interface CareerDao {
 
     @Query("DELETE FROM audit_issues WHERE userId = :userId")
     suspend fun clearAuditIssues(userId: String)
+
+    @Query("""
+        UPDATE audit_issues SET status = :newStatus,
+            scoreImpact = CASE WHEN :newStatus = 'RESOLVED' THEN 0 ELSE scoreImpact END,
+            updatedAt = :now
+        WHERE id = :issueId AND userId = :userId
+    """)
+    suspend fun setAuditIssueStatus(issueId: String, userId: String, newStatus: String, now: Long): Int
+
+    @Transaction
+    suspend fun refreshAuditIssues(
+        userId: String,
+        evaluate: (List<AuditIssue>) -> Pair<List<AuditIssue>, AuditScoreSummary>
+    ): AuditScoreSummary {
+        val (issues, summary) = evaluate(getAuditIssues(userId))
+        clearAuditIssues(userId)
+        insertAuditIssues(issues.map { it.copy(userId = userId) })
+        insertAnalyticsEvent(
+            AnalyticsEvent(
+                userId = userId,
+                eventName = "Audit Recalibrated",
+                detail = "Net Readiness: ${summary.netAuditScore}% (${summary.totalDemerits} demerits, ${summary.criticalCount} critical, ${summary.highCount} high)"
+            )
+        )
+        return summary
+    }
 
     // Analytics Events
     @Query("SELECT * FROM analytics_events WHERE userId = :userId ORDER BY timestamp DESC LIMIT 20")

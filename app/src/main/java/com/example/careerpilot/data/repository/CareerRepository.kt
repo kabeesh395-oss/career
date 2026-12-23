@@ -10,6 +10,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.math.max
@@ -120,6 +121,9 @@ class CareerRepository(
     fun currentCareerStorageOwner(): String =
         userIdProvider() ?: offlineCareerOwner ?: currentUid()
 
+    fun canStartConversationalInterview(): Boolean =
+        userIdProvider() != null || offlineCareerOwner != null
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val userProfileFlow: Flow<UserProfile?> = userIdFlow.flatMapLatest { uid ->
         if (uid.isNullOrBlank()) flowOf(null) else dao.getUserProfileFlow(uid)
@@ -181,9 +185,16 @@ class CareerRepository(
         if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getRecentAnalyticsFlow(uid)
     }
 
+    private fun resolveAuditOwner(uid: String?): String? =
+        uid?.takeIf { it.isNotBlank() } ?: offlineCareerOwner
+
+    fun currentAuditOwner(): String? = resolveAuditOwner(userIdProvider())
+
+    val auditOwnerFlow: Flow<String?> = userIdFlow.map(::resolveAuditOwner)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val auditIssuesFlow: Flow<List<AuditIssue>> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getAuditIssuesFlow(uid)
+    val auditIssuesFlow: Flow<List<AuditIssue>> = auditOwnerFlow.flatMapLatest { owner ->
+        if (owner == null) flowOf(emptyList()) else dao.getAuditIssuesFlow(owner)
     }
 
     val jobPostingsFlow: Flow<List<TargetJobPosting>> = dao.getJobPostingsFlow()
@@ -367,61 +378,44 @@ class CareerRepository(
     }
 
     suspend fun recalibrateAudit(userId: String? = null): AuditScoreSummary = withContext(Dispatchers.IO) {
-        val uid = userId ?: currentUid()
+        val uid = userId ?: currentAuditOwner() ?: return@withContext AuditScoreSummary()
         val profile = dao.getUserProfile(uid)
         val skills = dao.getUserSkills(uid)
         val projects = dao.getProjects(uid)
         val latestResume = dao.getLatestResumeAudit(uid)
         val interviewAnswers = dao.getAllInterviewAnswers(uid)
         val integrations = dao.getIntegrations(uid)
-        val existingIssues = dao.getAuditIssues(uid)
 
-        val (newIssues, summary) = AuditEngine.evaluateCandidate(
-            profile = profile,
-            skills = skills,
-            projects = projects,
-            latestResume = latestResume,
-            interviewAnswers = interviewAnswers,
-            integrations = integrations,
-            existingIssues = existingIssues
-        )
-
-        dao.clearAuditIssues(uid)
-        val userIssues = newIssues.map { it.copy(userId = uid) }
-        dao.insertAuditIssues(userIssues)
-
-        dao.insertAnalyticsEvent(
-            AnalyticsEvent(
-                userId = uid,
-                eventName = "Audit Recalibrated",
-                detail = "Net Readiness: ${summary.netAuditScore}% (${summary.totalDemerits} demerits, ${summary.criticalCount} critical, ${summary.highCount} high)"
+        dao.refreshAuditIssues(uid) { existingIssues ->
+            AuditEngine.evaluateCandidate(
+                profile = profile,
+                skills = skills,
+                projects = projects,
+                latestResume = latestResume,
+                interviewAnswers = interviewAnswers,
+                integrations = integrations,
+                existingIssues = existingIssues
             )
-        )
-
-        summary
+        }
     }
 
-    suspend fun updateAuditIssueStatus(issueId: String, newStatus: String) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        val issue = dao.getAuditIssue(issueId, uid)
-        if (issue != null) {
-            val updated = issue.copy(
-                status = newStatus,
-                scoreImpact = if (newStatus == "RESOLVED") 0 else issue.scoreImpact,
-                updatedAt = System.currentTimeMillis()
-            )
-            dao.updateAuditIssue(updated)
-            recalibrateAudit(uid)
-
+    suspend fun updateAuditIssueStatus(issueId: String, newStatus: String, expectedOwner: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val uid = currentAuditOwner()
+            if (uid != expectedOwner) return@withContext false
+            val issue = dao.getAuditIssue(issueId, expectedOwner) ?: return@withContext false
+            val updated = dao.setAuditIssueStatus(issueId, expectedOwner, newStatus, System.currentTimeMillis())
+            if (updated == 0) return@withContext false
+            recalibrateAudit(expectedOwner)
             dao.insertAnalyticsEvent(
                 AnalyticsEvent(
-                    userId = uid,
+                    userId = expectedOwner,
                     eventName = "Audit Issue Status Updated",
                     detail = "${issue.title} -> $newStatus"
                 )
             )
+            true
         }
-    }
 
     suspend fun updateProfile(profile: UserProfile) = withContext(Dispatchers.IO) {
         val uid = currentUid()
@@ -1401,16 +1395,24 @@ class CareerRepository(
         isFollowUp: Boolean
     ): Pair<ConversationMessage, Int> = withContext(Dispatchers.IO) {
         val uid = currentCareerStorageOwner()
-        require(session.userId == uid) { "The interview workspace changed before the answer could be saved." }
+        require(canStartConversationalInterview() && session.userId == uid) {
+            "The interview workspace changed before the answer could be saved."
+        }
         require(questionNumber > 0)
         val previous = dao.getInterviewAnswerForQuestion(session.id, uid, questionNumber)
-        if (previous != null) return@withContext alreadySavedTurn(previous)
+        if (previous != null) return@withContext savedConversationReply(previous)
+        check(dao.getInterviewSession(session.id, uid)?.status != "completed") {
+            "This interview is complete and cannot accept another answer."
+        }
 
         val (aiMessage, score) = ConversationalInterviewEngine.evaluateAnswerAndGenerateResponseWithAi(
             currentQuestion = question,
             userAnswer = userAnswer,
             isFollowUp = isFollowUp
         )
+        require(canStartConversationalInterview() && currentCareerStorageOwner() == uid) {
+            "The interview workspace changed before the answer could be saved."
+        }
         val answer = InterviewAnswer(
             userId = uid,
             interviewId = session.id,
@@ -1424,23 +1426,38 @@ class CareerRepository(
             clarityScore = 0,
             technicalScore = 0,
             feedback = aiMessage.feedbackSnippet ?: "Completed round.",
-            suggestedImprovement = "Review the question-specific evaluation criteria and validate your answer with a qualified reviewer; this practice estimate is not a verified skill assessment."
+            suggestedImprovement = "Review the question-specific evaluation criteria and validate your answer with a qualified reviewer; this practice estimate is not a verified skill assessment.",
+            conversationReply = aiMessage.content,
+            conversationReplyIsQuestion = aiMessage.isProbingQuestion
         )
-        val (saved, inserted) = dao.saveInterviewAnswerOnce(answer, session, isFollowUp)
-        if (!inserted) return@withContext alreadySavedTurn(saved)
-
-        recalibrateAudit(uid)
-        aiMessage to score
+        // Room commits the exact reply, answer, session and required audit changes together.
+        val (saved, _) = dao.saveInterviewAnswerOnce(answer, session, isFollowUp) {
+            recalibrateAudit(uid)
+        }
+        savedConversationReply(saved)
     }
 
-    private fun alreadySavedTurn(answer: InterviewAnswer): Pair<ConversationMessage, Int> =
-        ConversationMessage(
+    private fun savedConversationReply(answer: InterviewAnswer): Pair<ConversationMessage, Int> {
+        // Older rows have no stored generated reply. Recover a local practice prompt only;
+        // never resend an existing answer or claim we recovered the original AI output.
+        val wasFollowUp = answer.questionNumber > 1
+        val reply = answer.conversationReply ?: (
+            "The original reply wasn't stored. Here's an offline practice reply.\n\n" +
+                ConversationalInterviewEngine.evaluateAnswerAndGenerateResponse(
+                    currentQuestion = answer.questionText,
+                    userAnswer = answer.answerText,
+                    isFollowUp = wasFollowUp
+                ).first.content
+            )
+        return ConversationMessage(
             id = "saved_turn_${answer.id}",
             sender = "AI",
-            content = "This round's response was already saved. ${answer.feedback}",
+            content = reply,
             timestamp = answer.submittedAt,
+            isProbingQuestion = answer.conversationReplyIsQuestion ?: !wasFollowUp,
             feedbackSnippet = answer.feedback
         ) to answer.score
+    }
 
     // === FEATURE 4: 1-CLICK CAREER STARTER PRESETS (COLD-START RESOLUTION) ===
     suspend fun applyCareerStarterTemplate(roleName: String) = withContext(Dispatchers.IO) {
@@ -1469,6 +1486,10 @@ class CareerRepository(
     // === JOB APPLICATION CRM ACTIONS ===
     suspend fun addJobApplication(app: JobApplication): Boolean = withContext(Dispatchers.IO) {
         val uid = currentCareerStorageOwner()
+        // A UI draft carries the owner captured before any asynchronous work. Never rebind it.
+        require(app.userId == "legacy_user" || app.userId == uid) {
+            "This application draft belongs to a different workspace."
+        }
         dao.saveJobApplicationOnce(
             app.copy(userId = uid),
             AnalyticsEvent(
