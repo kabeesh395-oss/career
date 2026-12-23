@@ -19,16 +19,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+internal const val BAUHAUS_DASHBOARD_HEADING_TAG = "career_hub_dashboard_heading"
 
 internal val BauhausOchre = Color(0xFFF2BA27)
 internal val BauhausVermilion = Color(0xFFED642E)
@@ -44,6 +50,7 @@ internal fun bauhausPaper(): Color = if (MaterialTheme.colorScheme.background.lu
 internal fun bauhausInk(): Color =
     if (MaterialTheme.colorScheme.background.luminance() < .5f) Color(0xFFFFF2DB) else BauhausInk
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun BauhausDashboardHero(
     name: String,
@@ -59,8 +66,16 @@ internal fun BauhausDashboardHero(
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
-                    Text("CAREER HUB  /  YOUR NEXT MOVE", style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = outline)
+                    Text(
+                        "CAREER HUB  /  YOUR NEXT MOVE",
+                        // Keep CI screenshot and recorder checks independent of copy changes.
+                        modifier = Modifier.semantics { testTagsAsResourceId = true }
+                            .testTag(BAUHAUS_DASHBOARD_HEADING_TAG),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        color = outline
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text(name, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black,
                         color = outline, maxLines = 2, overflow = TextOverflow.Ellipsis)

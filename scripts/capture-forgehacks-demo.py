@@ -68,7 +68,7 @@ def capture(out):
     if os.environ.get('CI') != 'true' or adb('shell', 'getprop', 'ro.kernel.qemu').strip() != b'1':
         raise RuntimeError('Recording is restricted to CI emulators.')
     out.mkdir(parents=True, exist_ok=True)
-    find('Your career workspace')
+    find('career_hub_dashboard_heading', exact=True)
     marks = {}
     adb('shell', 'rm', '-f', REMOTE_VIDEO)
     with (out / 'forge-demo-recorder.log').open('wb') as log:

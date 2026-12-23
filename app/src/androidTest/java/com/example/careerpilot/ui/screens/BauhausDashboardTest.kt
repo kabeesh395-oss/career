@@ -39,6 +39,7 @@ class BauhausDashboardTest {
                 )
             }
         }
+        compose.onNodeWithTag(BAUHAUS_DASHBOARD_HEADING_TAG).assertIsDisplayed()
         compose.onNodeWithText("CAREER HUB  /  YOUR NEXT MOVE").assertIsDisplayed()
         compose.onNodeWithText("Welcome, Kabeesh").assertIsDisplayed()
         compose.onNodeWithText("Android Developer").assertIsDisplayed()

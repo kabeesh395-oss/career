@@ -5,7 +5,7 @@ apk="${1:?APK required}"
 out="${2:?output directory required}"
 package="com.aistudio.careerpilot.vynwkq"
 activity="com.example.careerpilot.MainActivity"
-marker="Your career workspace"
+marker='resource-id="career_hub_dashboard_heading"'
 [[ "${CI:-}" == "true" && "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == "1" ]] || { echo "Refusing screenshot reset outside a CI emulator" >&2; exit 1; }
 mkdir -p "$out"
 adb install -r -g "$apk"
