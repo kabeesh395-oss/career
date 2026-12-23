@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,6 +72,7 @@ fun DashboardScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .background(bauhausPaper())
             .padding(horizontal = DesignSystem.Spacing.screenHorizontal),
         contentPadding = PaddingValues(
             top = DesignSystem.Spacing.screenTop,
@@ -78,39 +80,77 @@ fun DashboardScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sectionSpacing)
     ) {
-        // A compact, responsive introduction with no invented career target.
         item {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Your career workspace",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = profile?.fullName?.trim()?.split(" ")?.firstOrNull()
-                        ?.takeIf { it.isNotBlank() }?.let { "Welcome, $it" } ?: "Welcome",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                profile?.targetRole?.takeIf { it.isNotBlank() }?.let { role ->
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
+            BauhausDashboardHero(
+                name = profile?.fullName?.trim()?.split(" ")?.firstOrNull()
+                    ?.takeIf { it.isNotBlank() }?.let { "Welcome, $it" } ?: "Welcome",
+                role = profile?.targetRole?.takeIf { it.isNotBlank() }
+            )
+        }
+
+        // Next Best Action (if active)
+        if (nextAction != null) {
+            item {
+                CareerCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("next_best_action_card"),
+                    shape = RoundedCornerShape(8.dp),
+                    backgroundColor = bauhausPaper(),
+                    borderColor = bauhausInk()
+                ) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.xs)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Default.WorkOutline, contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp))
-                            Text(role, style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        StatusBadge(text = "RECOMMENDED ACTION", statusType = "primary")
+                        StatusBadge(text = nextAction!!.priority, statusType = nextAction!!.priority)
+                        Text(
+                            text = "~${nextAction!!.estimatedMinutes} min",
+                            style = DesignSystem.TypographyTokens.labelSmall,
+                            color = bauhausInk()
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(DesignSystem.Spacing.md))
+
+                    Text(
+                        text = nextAction!!.title,
+                        style = DesignSystem.TypographyTokens.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = bauhausInk()
+                    )
+                    Spacer(modifier = Modifier.height(DesignSystem.Spacing.xs))
+                    Text(
+                        text = nextAction!!.whyItMatters,
+                        style = DesignSystem.TypographyTokens.bodyMedium,
+                        color = bauhausInk(),
+                        lineHeight = 20.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
+                    Text(
+                        text = "Evidence: ${nextAction!!.evidence}",
+                        style = DesignSystem.TypographyTokens.bodySmall,
+                        color = bauhausInk()
+                    )
+                    Spacer(modifier = Modifier.height(DesignSystem.Spacing.lg))
+                    Button(
+                        onClick = { onNavigate(nextAction!!.targetRoute) },
+                        colors = ButtonDefaults.buttonColors(containerColor = BauhausOchre, contentColor = BauhausInk),
+                        shape = RoundedCornerShape(DesignSystem.Shapes.radiusSm),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = DesignSystem.Components.buttonHeight)
+                            .testTag("nba_cta_button")
+                    ) {
+                        Text(text = nextAction!!.ctaText, fontWeight = FontWeight.SemiBold)
+                        Spacer(modifier = Modifier.width(DesignSystem.Spacing.sm))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(DesignSystem.Components.iconSm)
+                        )
                     }
                 }
             }
@@ -379,76 +419,6 @@ fun DashboardScreen(
             }
         }
 
-        // Next Best Action (if active)
-        if (nextAction != null) {
-            item {
-                CareerCardHighlight(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("next_best_action_card")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm)
-                        ) {
-                            StatusBadge(text = "RECOMMENDED ACTION", statusType = "primary")
-                            StatusBadge(text = nextAction!!.priority, statusType = nextAction!!.priority)
-                        }
-                        Text(
-                            text = "~${nextAction!!.estimatedMinutes} min",
-                            style = DesignSystem.TypographyTokens.labelSmall,
-                            color = DesignSystem.Colors.TextMuted
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(DesignSystem.Spacing.md))
-
-                    Text(
-                        text = nextAction!!.title,
-                        style = DesignSystem.TypographyTokens.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = DesignSystem.Colors.TextPrimary
-                    )
-                    Spacer(modifier = Modifier.height(DesignSystem.Spacing.xs))
-                    Text(
-                        text = nextAction!!.whyItMatters,
-                        style = DesignSystem.TypographyTokens.bodyMedium,
-                        color = DesignSystem.Colors.TextSecondary,
-                        lineHeight = 20.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
-                    Text(
-                        text = "Evidence: ${nextAction!!.evidence}",
-                        style = DesignSystem.TypographyTokens.bodySmall,
-                        color = DesignSystem.Colors.TextMuted
-                    )
-                    Spacer(modifier = Modifier.height(DesignSystem.Spacing.lg))
-                    Button(
-                        onClick = { onNavigate(nextAction!!.targetRoute) },
-                        colors = ButtonDefaults.buttonColors(containerColor = DesignSystem.Colors.Primary),
-                        shape = RoundedCornerShape(DesignSystem.Shapes.radiusSm),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(DesignSystem.Components.buttonHeight)
-                            .testTag("nba_cta_button")
-                    ) {
-                        Text(text = nextAction!!.ctaText, fontWeight = FontWeight.SemiBold)
-                        Spacer(modifier = Modifier.width(DesignSystem.Spacing.sm))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(DesignSystem.Components.iconSm)
-                        )
-                    }
-                }
-            }
-        }
-
         // Real Roadmap Progress Tracker or Useful Empty State
         item {
             CareerCard(
@@ -539,48 +509,11 @@ fun DashboardScreen(
 
                     if (nextPendingRoadmapTask != null) {
                         Spacer(modifier = Modifier.height(DesignSystem.Spacing.md))
-                        Surface(
-                            color = DesignSystem.Colors.Surface,
-                            shape = RoundedCornerShape(DesignSystem.Shapes.radiusSm),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, DesignSystem.Colors.BorderSubtle),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(DesignSystem.Spacing.md),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "UP NEXT: PHASE ${nextPendingRoadmapTask.phaseNumber}",
-                                        style = DesignSystem.TypographyTokens.labelSmall,
-                                        color = dashboardAccent,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Spacer(modifier = Modifier.height(DesignSystem.Spacing.xxs))
-                                    Text(
-                                        text = nextPendingRoadmapTask.title,
-                                        style = DesignSystem.TypographyTokens.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        color = DesignSystem.Colors.TextPrimary,
-                                        maxLines = 1
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { viewModel.toggleRoadmapTask(nextPendingRoadmapTask.id) },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = "Mark completed",
-                                        tint = dashboardAccent,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
-                        }
+                        BauhausRoadmapTask(
+                            phase = nextPendingRoadmapTask.phaseNumber,
+                            title = nextPendingRoadmapTask.title,
+                            onComplete = { viewModel.toggleRoadmapTask(nextPendingRoadmapTask.id) }
+                        )
                     }
                 } else {
                     // Clean roadmap empty state
@@ -628,6 +561,7 @@ fun DashboardScreen(
                 Triple("Integrations", Icons.Default.Sync, "integrations"),
                 Triple("Export Center", Icons.Default.FileDownload, "export")
             )
+            val toolAccents = listOf(BauhausOchre, BauhausTeal, BauhausVermilion)
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val columns = when {
                     maxWidth >= 720.dp -> 4
@@ -636,7 +570,7 @@ fun DashboardScreen(
                     else -> 1
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.itemSpacing)) {
-                    for (links in quickLinks.chunked(columns)) {
+                    for ((rowIndex, links) in quickLinks.chunked(columns).withIndex()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.itemSpacing)
@@ -648,7 +582,8 @@ fun DashboardScreen(
                                     title = link.first,
                                     icon = link.second,
                                     modifier = Modifier.weight(1f),
-                                    onClick = { onNavigate(link.third) }
+                                    onClick = { onNavigate(link.third) },
+                                    accent = toolAccents[(rowIndex * columns + col) % toolAccents.size]
                                 )
                             } else {
                                 Spacer(modifier = Modifier.weight(1f))
@@ -742,34 +677,44 @@ private fun QuickLinkCard(
     title: String,
     icon: ImageVector,
     onClick: () -> Unit,
+    accent: Color,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(8.dp)
+    val ink = bauhausInk()
     Column(
         modifier = modifier
             .defaultMinSize(minHeight = 106.dp)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(bauhausPaper())
+            .border(1.dp, ink, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(
-            modifier = Modifier.size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null,
-                tint = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF93C5FD) else PrimaryBlue,
-                modifier = Modifier.size(22.dp))
+            Box(
+                modifier = Modifier.size(38.dp).clip(CircleShape).background(accent),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = BauhausInk, modifier = Modifier.size(21.dp))
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = ink,
+                modifier = Modifier.size(15.dp)
+            )
         }
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold
+            color = ink,
+            fontWeight = FontWeight.Bold
         )
     }
 }
