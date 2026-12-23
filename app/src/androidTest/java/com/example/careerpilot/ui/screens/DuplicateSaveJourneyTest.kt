@@ -1,0 +1,104 @@
+package com.example.careerpilot.ui.screens
+
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.careerpilot.data.local.AppDatabase
+import com.example.careerpilot.data.model.JobApplication
+import com.example.careerpilot.data.repository.CareerRepository
+import java.util.UUID
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class DuplicateSaveJourneyTest {
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val user = "duplicate-save-fixture"
+
+    @Test
+    fun replayedInterviewAnswerIsOneSavedRowAfterReopenAndOtherSessionsRemainIndependent() = runBlocking {
+        val file = "duplicate-interview-${UUID.randomUUID()}.db"
+        val answer = "I add idempotency keys and verify duplicate-event metrics."
+        val currentSession: String
+        val otherSession: String
+        try {
+            val db = Room.databaseBuilder(context, AppDatabase::class.java, file).build()
+            try {
+                val repo = repository(db)
+                currentSession = repo.startInterviewSession("QA Android Engineer", "Junior").id
+                otherSession = repo.startInterviewSession("QA Android Engineer", "Junior").id
+                List(2) { async { repo.submitInterviewAnswer(currentSession, 0, answer) } }.awaitAll()
+                repo.submitInterviewAnswer(otherSession, 0, answer)
+            } finally {
+                db.close()
+            }
+
+            val reopened = Room.databaseBuilder(context, AppDatabase::class.java, file).build()
+            try {
+                val dao = reopened.careerDao()
+                assertEquals(listOf(answer), dao.getInterviewAnswers(currentSession, user).map { it.answerText })
+                assertEquals(1, dao.getInterviewSession(currentSession, user)?.completedQuestions)
+                assertEquals(listOf(answer), dao.getInterviewAnswers(otherSession, user).map { it.answerText })
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            context.deleteDatabase(file)
+        }
+        Unit
+    }
+
+    @Test
+    fun replayedJobDraftDoesNotOverwriteSavedStateOrDuplicateActivity() = runBlocking {
+        val file = "duplicate-job-${UUID.randomUUID()}.db"
+        val draft = JobApplication(
+            id = "qa-original-draft",
+            company = "QA Example Organization",
+            roleTitle = "Android Engineer",
+            stage = "APPLIED",
+            location = "Synthetic city",
+            salaryOffered = "",
+            notes = "QA-only record",
+            interviewDate = ""
+        )
+        try {
+            val db = Room.databaseBuilder(context, AppDatabase::class.java, file).build()
+            try {
+                val repo = repository(db)
+                repo.addJobApplication(draft)
+                repo.updateJobApplicationStage(draft, "SCREENING")
+                List(2) { async { repo.addJobApplication(draft) } }.awaitAll()
+                repo.addJobApplication(draft.copy(id = "qa-intentional-second-draft"))
+            } finally {
+                db.close()
+            }
+
+            val reopened = Room.databaseBuilder(context, AppDatabase::class.java, file).build()
+            try {
+                val dao = reopened.careerDao()
+                val rows = dao.getJobApplications(user).associateBy { it.id }
+                assertEquals(setOf("qa-original-draft", "qa-intentional-second-draft"), rows.keys)
+                assertEquals("SCREENING", rows.getValue("qa-original-draft").stage)
+                assertEquals("APPLIED", rows.getValue("qa-intentional-second-draft").stage)
+                assertEquals(2, dao.getRecentAnalyticsFlow(user).first().count { it.eventName == "Job Application Added" })
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            context.deleteDatabase(file)
+        }
+        Unit
+    }
+
+    private fun repository(db: AppDatabase) = CareerRepository(
+        dao = db.careerDao(),
+        userIdFlow = flowOf(user),
+        userIdProvider = { user }
+    )
+}
