@@ -962,15 +962,19 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateApplicationStage(app: JobApplication, newStage: String) {
         viewModelScope.launch {
-            repository.updateJobApplicationStage(app, newStage)
-            _userMessage.value = "${app.company} advanced to $newStage."
+            if (repository.updateJobApplicationStage(app, newStage) &&
+                currentApplicationDraftOwner() == app.userId
+            ) {
+                _userMessage.value = "${app.company} advanced to $newStage."
+            }
         }
     }
 
     fun deleteApplication(app: JobApplication) {
         viewModelScope.launch {
-            repository.deleteJobApplication(app)
-            _userMessage.value = "Removed ${app.company} application."
+            if (repository.deleteJobApplication(app) && currentApplicationDraftOwner() == app.userId) {
+                _userMessage.value = "Removed ${app.company} application."
+            }
         }
     }
 
@@ -1260,15 +1264,17 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     // === RECRUITER OUTREACH & COVER LETTER GENERATION ===
     fun generateOutreachForApplication(app: JobApplication): GeneratedOutreachLetter {
-        val profile = userProfile.value ?: UserProfile()
-        val skills = userSkills.value.map { it.skillName }
+        val profile = userProfile.value?.takeIf { it.id == app.userId } ?: UserProfile(id = app.userId)
+        val skills = userSkills.value.filter { it.userId == app.userId }.map { it.skillName }
         return AiCareerAssistant.generateOutreachAndCoverLetter(app, profile, skills)
     }
 
     // === REMINDER NOTIFICATION SIMULATION ===
     fun scheduleInterviewReminder(app: JobApplication, timeframe: String = "24h") {
         viewModelScope.launch {
-            _userMessage.value = "Push reminder set for ${app.company} interview ($timeframe before session)."
+            if (currentApplicationDraftOwner() == app.userId) {
+                _userMessage.value = "Push reminder set for ${app.company} interview ($timeframe before session)."
+            }
         }
     }
 
@@ -1280,13 +1286,8 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 val result = authManager.signInWithEmailAndPassword(email, pass)
                 if (result.isSuccess) {
                     val user = result.getOrNull()
-                    val currentProfile = userProfile.value ?: UserProfile()
-                    updateProfileEntity(
-                        currentProfile.copy(
-                            fullName = user?.displayName ?: currentProfile.fullName,
-                            email = user?.email ?: currentProfile.email
-                        )
-                    )
+                    val uid = user?.uid ?: return@launch
+                    if (!repository.storeAuthenticatedProfileIdentity(uid, user.displayName, user.email)) return@launch
                     _userMessage.value = "Signed in successfully as ${user?.displayName ?: "User"}."
                     triggerCloudSync()
                 } else {
@@ -1307,13 +1308,11 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 val result = authManager.signUpWithEmailAndPassword(name, email, pass)
                 if (result.isSuccess) {
                     val user = result.getOrNull()
-                    val currentProfile = userProfile.value ?: UserProfile()
-                    updateProfileEntity(
-                        currentProfile.copy(
-                            fullName = name.ifEmpty { user?.displayName ?: "User" },
-                            email = email.ifEmpty { user?.email ?: "user@careerhub.io" }
+                    val uid = user?.uid ?: return@launch
+                    if (!repository.storeAuthenticatedProfileIdentity(
+                            uid, name.ifBlank { user.displayName.orEmpty() }, email.ifBlank { user.email.orEmpty() }
                         )
-                    )
+                    ) return@launch
                     _userMessage.value = "Account created successfully. Welcome, ${name.ifEmpty { "Engineer" }}."
                     triggerCloudSync()
                 } else {

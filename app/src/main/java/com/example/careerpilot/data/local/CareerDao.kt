@@ -17,6 +17,17 @@ interface CareerDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdateProfile(profile: UserProfile)
 
+    @Transaction
+    suspend fun updateAuthenticatedProfileIdentity(userId: String, displayName: String?, email: String?) {
+        val stored = getUserProfile(userId) ?: UserProfile(id = userId)
+        insertOrUpdateProfile(
+            stored.copy(
+                fullName = displayName?.takeIf(String::isNotBlank) ?: stored.fullName,
+                email = email?.takeIf(String::isNotBlank) ?: stored.email
+            )
+        )
+    }
+
     // User Skills
     @Query("SELECT * FROM user_skills WHERE userId = :userId ORDER BY category ASC, skillName ASC")
     fun getUserSkillsFlow(userId: String): Flow<List<UserSkill>>
@@ -340,6 +351,23 @@ interface CareerDao {
 
     @Delete
     suspend fun deleteJobApplication(app: JobApplication)
+
+    @Query("UPDATE job_applications SET stage = :stage WHERE id = :id AND userId = :userId")
+    suspend fun updateOwnedJobApplicationStage(id: String, userId: String, stage: String): Int
+
+    @Query("DELETE FROM job_applications WHERE id = :id AND userId = :userId")
+    suspend fun deleteOwnedJobApplication(id: String, userId: String): Int
+
+    @Query("SELECT userId FROM job_applications WHERE id = :id")
+    suspend fun getJobApplicationOwner(id: String): String?
+
+    @Transaction
+    suspend fun mergeOwnedCloudJobApplication(app: JobApplication): Boolean {
+        val storedOwner = getJobApplicationOwner(app.id)
+        if (storedOwner != null && storedOwner != app.userId) return false
+        insertJobApplication(app)
+        return true
+    }
 
     @Query("DELETE FROM job_applications WHERE userId = :userId")
     suspend fun clearJobApplications(userId: String)

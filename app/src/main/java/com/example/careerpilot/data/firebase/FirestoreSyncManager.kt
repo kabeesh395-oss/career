@@ -323,8 +323,7 @@ class FirestoreSyncManager(
                     interviewDate = (d["interviewDate"] as? String) ?: ""
                 )
                 owner.requireCurrentUid()
-                targetDao.insertJobApplication(app)
-                downloadCount++
+                if (targetDao.mergeOwnedCloudJobApplication(app)) downloadCount++
             }
 
             // 3. Download Skills

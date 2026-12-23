@@ -417,6 +417,16 @@ class CareerRepository(
             true
         }
 
+    suspend fun storeAuthenticatedProfileIdentity(
+        expectedUid: String,
+        displayName: String?,
+        email: String?
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (expectedUid.isBlank() || userIdProvider() != expectedUid) return@withContext false
+        dao.updateAuthenticatedProfileIdentity(expectedUid, displayName, email)
+        userIdProvider() == expectedUid
+    }
+
     suspend fun updateProfile(profile: UserProfile) = withContext(Dispatchers.IO) {
         val uid = currentUid()
         val userProfile = profile.copy(id = uid)
@@ -1500,9 +1510,10 @@ class CareerRepository(
         )
     }
 
-    suspend fun updateJobApplicationStage(app: JobApplication, newStage: String) = withContext(Dispatchers.IO) {
-        val uid = currentCareerStorageOwner()
-        dao.updateJobApplication(app.copy(userId = uid, stage = newStage))
+    suspend fun updateJobApplicationStage(app: JobApplication, newStage: String): Boolean = withContext(Dispatchers.IO) {
+        val uid = currentAuditOwner()
+        if (uid == null || app.userId != uid) return@withContext false
+        if (dao.updateOwnedJobApplicationStage(app.id, uid, newStage) == 0) return@withContext false
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
                 userId = uid,
@@ -1510,10 +1521,12 @@ class CareerRepository(
                 detail = "${app.company} -> $newStage"
             )
         )
+        true
     }
 
-    suspend fun deleteJobApplication(app: JobApplication) = withContext(Dispatchers.IO) {
-        if (app.userId == currentCareerStorageOwner()) dao.deleteJobApplication(app)
+    suspend fun deleteJobApplication(app: JobApplication): Boolean = withContext(Dispatchers.IO) {
+        val uid = currentAuditOwner()
+        uid != null && app.userId == uid && dao.deleteOwnedJobApplication(app.id, uid) > 0
     }
 
     // === CODING SANDBOX ACTIONS ===

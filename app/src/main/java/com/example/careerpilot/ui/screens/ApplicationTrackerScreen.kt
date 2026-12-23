@@ -36,14 +36,15 @@ fun ApplicationTrackerScreen(
     viewModel: CareerViewModel,
     modifier: Modifier = Modifier
 ) {
-    val applications by viewModel.jobApplications.collectAsState()
+    val observedApplications by viewModel.jobApplications.collectAsState()
     val owner by viewModel.applicationDraftOwner.collectAsState()
+    val applications = observedApplications.filter { it.userId == owner }
     val currentDraft by viewModel.applicationDraft.collectAsState()
     val draft = currentDraft?.takeIf { it.ownerId == owner }
     var selectedFilterStage by remember { mutableStateOf("ALL") }
-    var outreachApp by remember { mutableStateOf<JobApplication?>(null) }
+    var outreachApp by remember(owner) { mutableStateOf<JobApplication?>(null) }
     val clipboardManager = LocalClipboardManager.current
-    var copiedToast by remember { mutableStateOf<String?>(null) }
+    var copiedToast by remember(owner) { mutableStateOf<String?>(null) }
 
     val stages = listOf("ALL", "WISHLIST", "APPLIED", "SCREENING", "TECHNICAL", "OFFER", "REJECTED")
 
@@ -202,7 +203,7 @@ fun ApplicationTrackerScreen(
                     app = app,
                     onStageChange = { newStage -> viewModel.updateApplicationStage(app, newStage) },
                     onDelete = { viewModel.deleteApplication(app) },
-                    onOutreachClick = { outreachApp = app },
+                    onOutreachClick = { if (viewModel.currentApplicationDraftOwner() == app.userId) outreachApp = app },
                     onReminderClick = { viewModel.scheduleInterviewReminder(app, "24h") }
                 )
             }
@@ -210,7 +211,7 @@ fun ApplicationTrackerScreen(
     }
 
     // AI Recruiter Outreach & Cover Letter Modal
-    outreachApp?.let { app ->
+    outreachApp?.takeIf { it.userId == owner }?.let { app ->
         val outreachData = remember(app) {
             viewModel.generateOutreachForApplication(app)
         }
@@ -246,7 +247,9 @@ fun ApplicationTrackerScreen(
                             Text("LinkedIn InMail Script", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                             Button(
                                 onClick = {
-                                    clipboardManager.setText(AnnotatedString(outreachData.linkedInInMail))
+                                    if (viewModel.currentApplicationDraftOwner() == app.userId) {
+                                        clipboardManager.setText(AnnotatedString(outreachData.linkedInInMail))
+                                    }
                                     copiedToast = "LinkedIn InMail copied to clipboard."
                                 },
                                 shape = RoundedCornerShape(6.dp),
@@ -279,7 +282,9 @@ fun ApplicationTrackerScreen(
                             Text("Tailored Cover Letter", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                             Button(
                                 onClick = {
-                                    clipboardManager.setText(AnnotatedString(outreachData.tailoredCoverLetter))
+                                    if (viewModel.currentApplicationDraftOwner() == app.userId) {
+                                        clipboardManager.setText(AnnotatedString(outreachData.tailoredCoverLetter))
+                                    }
                                     copiedToast = "Cover letter copied to clipboard."
                                 },
                                 shape = RoundedCornerShape(6.dp),
