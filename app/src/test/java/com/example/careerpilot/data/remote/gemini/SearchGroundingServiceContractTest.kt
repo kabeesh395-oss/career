@@ -56,8 +56,8 @@ class SearchGroundingServiceContractTest {
     }
 
     @Test
-    fun missingGeminiKeyReturnsHonestUnavailableStateWithoutFabricatedMarketData() = runBlocking {
-        GeminiClient.setCustomApiKey("")
+    fun configuredLegacyKeyReturnsHonestUnavailableStateWithoutFabricatedMarketData() = runBlocking {
+        GeminiClient.setCustomApiKey("legacy-test-key")
         try {
             val result = SearchGroundingService.queryMarketIntelligence("Find current compensation and interview data")
 

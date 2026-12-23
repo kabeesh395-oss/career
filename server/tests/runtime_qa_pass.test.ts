@@ -518,90 +518,24 @@ async function runRuntimeQaPass() {
     const originalModel = process.env.GEMINI_MODEL;
     const fakeKey = 'unit-test-gemini-key-not-a-secret';
     let fetchCalls = 0;
-    let observedApiKey = '';
-    let observedUrl = '';
-
     try {
-      delete process.env.GEMINI_API_KEY;
-      globalThis.fetch = (async () => {
-        fetchCalls += 1;
-        throw new Error('Fetch must not run when Gemini is unconfigured.');
-      }) as typeof fetch;
-
-      const unconfigured = await AIService.verifyGeminiConnectivity();
-      if (unconfigured.configured || unconfigured.reachable || fetchCalls !== 0) {
-        throw new Error('Unconfigured Gemini must report unavailable without making a network request.');
-      }
-
       process.env.GEMINI_API_KEY = fakeKey;
       process.env.GEMINI_MODEL = 'gemini-2.5-flash';
-      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      globalThis.fetch = (async () => {
         fetchCalls += 1;
-        observedUrl = String(input);
-        const headers = new Headers(init?.headers);
-        observedApiKey = headers.get('x-goog-api-key') || '';
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            candidates: [{ content: { parts: [{ text: '{"status":"ok"}' }] } }]
-          })
-        } as Response;
+        throw new Error('Cloud AI requests are disabled.');
       }) as typeof fetch;
-
-      const reachable = await AIService.verifyGeminiConnectivity();
-      if (!reachable.configured || !reachable.reachable || reachable.model !== 'gemini-2.5-flash') {
-        throw new Error('Gemini valid probe response was not accepted.');
+      const probe = await AIService.verifyGeminiConnectivity();
+      const result = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 10);
+      if (probe.configured || probe.reachable || probe.latencyMs !== null || fetchCalls !== 0 ||
+          JSON.stringify(probe).includes(fakeKey) || result.modelUsed !== 'careerpilot-deterministic-engine-v1' ||
+          !result.assessmentAvailable || result.readinessScore !== 0 || result.skillGaps.length !== 7) {
+        throw new Error('Disabled provider or deterministic evidence contract violated.');
       }
-      if (observedApiKey !== fakeKey || observedUrl.includes(fakeKey)) {
-        throw new Error('Gemini key must be sent only in the x-goog-api-key header, never in the URL.');
-      }
-      if (JSON.stringify(reachable).includes(fakeKey)) {
-        throw new Error('Gemini connectivity result must never expose the API key.');
-      }
-
-      globalThis.fetch = (async () => ({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          candidates: [{ content: { parts: [{ text: 'not-json' }] } }]
-        })
-      } as Response)) as typeof fetch;
-
-      const invalid = await AIService.verifyGeminiConnectivity();
-      if (!invalid.configured || invalid.reachable) {
-        throw new Error('Malformed Gemini probe output must not be reported as reachable.');
-      }
-
-      // A model response must not invent a high score or suppress role gaps.
-      globalThis.fetch = (async () => ({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          candidates: [{
-            content: {
-              parts: [{
-                text: JSON.stringify({
-                  roleRequirementsSummary: 'This summary describes only the configured role competencies and recorded profile evidence.',
-                  readinessScore: 99,
-                  skillGaps: []
-                })
-              }]
-            }
-          }]
-        })
-      } as Response)) as typeof fetch;
-
-      const groundedReadiness = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 10);
-      if (!groundedReadiness.assessmentAvailable || groundedReadiness.readinessScore !== 0 ||
-          groundedReadiness.skillGaps.length !== 7) {
-        throw new Error('Gemini must not inflate readiness or suppress deterministic skill gaps when the profile has no skill evidence.');
-      }
-
       results.push({
-        area: 'Gemini connectivity',
+        area: 'Gemini disabled',
         result: 'PASS',
-        evidence: 'Missing-key requests are not sent; configured probe uses x-goog-api-key header only; API key is absent from URL and result; malformed provider output is not reported as reachable.'
+        evidence: 'Legacy configured key is ignored; no network request, no secret exposure, deterministic evidence retained.'
       });
     } finally {
       globalThis.fetch = originalFetch;

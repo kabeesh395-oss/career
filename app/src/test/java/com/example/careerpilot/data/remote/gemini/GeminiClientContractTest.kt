@@ -5,18 +5,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlinx.coroutines.runBlocking
-import retrofit2.http.Header
-import retrofit2.http.Query
 
 class GeminiClientContractTest {
     @Test
-    fun providerKeyIsNotBundledAndCustomKeyIsOnlyHeldInMemory() {
-        GeminiClient.setCustomApiKey("")
-        assertFalse(GeminiClient.hasValidApiKey())
+    fun legacyKeyCannotEnableCloudTransport() {
         GeminiClient.setCustomApiKey("user-supplied-test-key")
-        assertTrue(GeminiClient.hasValidApiKey())
-        assertEquals("user-supplied-test-key", GeminiClient.getApiKey())
-        GeminiClient.setCustomApiKey("")
+        assertFalse(GeminiClient.hasValidApiKey())
+        assertEquals("", GeminiClient.getApiKey())
     }
 
     @Test
@@ -29,22 +24,18 @@ class GeminiClientContractTest {
 
     @Test
     fun connectivityProbeReportsMissingKeyWithoutSendingARequest() = runBlocking {
-        GeminiClient.setCustomApiKey("")
+        GeminiClient.setCustomApiKey("user-supplied-test-key")
         val result = GeminiClient.verifyConnectivity()
         assertFalse(result.configured)
         assertFalse(result.reachable)
-        assertEquals("gemini-2.5-flash", result.model)
+        assertEquals("disabled", result.model)
         assertEquals(null, result.latencyMs)
-        assertTrue(result.message.contains("No Gemini API key"))
+        assertTrue(result.message.contains("disabled"))
     }
 
     @Test
-    fun apiKeyIsSentInHeaderAndNeverInQueryParameters() {
-        val method = GeminiApiService::class.java.methods.single { it.name == "generateContent" }
-        val firstParameterAnnotations = method.parameterAnnotations.first()
-        val keyHeader = firstParameterAnnotations.filterIsInstance<Header>().single()
-
-        assertEquals("x-goog-api-key", keyHeader.value)
-        assertFalse(firstParameterAnnotations.any { it is Query })
+    fun generationReturnsUnavailableEvenWithLegacyKey() = runBlocking {
+        GeminiClient.setCustomApiKey("legacy-test-key")
+        assertEquals(null, GeminiClient.generateText("private resume data"))
     }
 }

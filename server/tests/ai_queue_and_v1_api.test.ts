@@ -67,7 +67,7 @@ async function runPhase3BackendTests() {
   assert.equal(deterministicReadiness.marketDemandRating, 'Not assessed', 'market demand must not be fabricated without market data');
   const previousGeminiModel = process.env.GEMINI_MODEL;
   delete process.env.GEMINI_MODEL;
-  assert.equal(AIService.getModelName(), 'gemini-2.5-flash', 'default model must be a supported Gemini Flash model');
+  assert.equal(AIService.getModelName(), 'disabled', 'legacy provider must be disabled');
   const testGeminiKey = 'configured-but-not-called-test-key';
   process.env.GEMINI_API_KEY = testGeminiKey;
   const shortAnswer = await AIService.evaluateInterviewAnswer('Explain database indexing', 'Too short', 'Databases', 'intermediate');
@@ -89,40 +89,23 @@ async function runPhase3BackendTests() {
   assert.match(longerPracticeAnswer.feedback, /generic technical terms/);
 
   const originalFetch = globalThis.fetch;
-  let geminiResponse: Record<string, unknown> = {
-    roleRequirementsSummary: 'This summary describes only the configured role competencies and recorded profile evidence.',
-    readinessScore: 50,
-    skillGaps: []
-  };
-  let geminiAttempts = 0;
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const requestUrl = String(input);
-    assert.equal(requestUrl.includes(testGeminiKey), false, 'Gemini key must not be placed in the request URL');
-    assert.equal(new Headers(init?.headers).get('x-goog-api-key'), testGeminiKey, 'Gemini key must be sent in the API-key header');
-    geminiAttempts += 1;
-    if (geminiAttempts === 1) return new Response('rate limited', { status: 429, headers: { 'Retry-After': '0' } });
-    return new Response(JSON.stringify({
-      candidates: [{ content: { parts: [{ text: JSON.stringify(geminiResponse) }] } }]
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  let networkCalls = 0;
+  globalThis.fetch = (async () => {
+    networkCalls += 1;
+    throw new Error('Cloud AI must never call the network');
   }) as typeof fetch;
   try {
-    const geminiResult = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
-    assert.equal(geminiResult.modelUsed, `${AIService.getModelName()} (deterministic score and skill gaps)`, 'Gemini may explain but cannot replace deterministic evidence scoring');
-    assert.equal(geminiResult.readinessScore, 0, 'Gemini-provided score must not inflate an empty profile');
-    assert.equal(geminiResult.skillGaps.length, 7, 'Gemini must not suppress gaps supported by the configured role matrix');
-    assert.equal(geminiAttempts, 2, 'transient rate limits should retry and recover');
-    geminiResponse = { readinessScore: 90, skillGaps: [{ skillName: 'Python' }] };
-    const malformedGeminiResult = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
-    assert.equal(malformedGeminiResult.modelUsed, 'careerpilot-deterministic-engine-v1', 'malformed Gemini data must be rejected in favour of the deterministic fallback');
-    geminiResponse = { status: 'ok' };
-    const liveProbe = await AIService.verifyGeminiConnectivity();
-    assert.equal(liveProbe.configured, true);
-    assert.equal(liveProbe.reachable, true, 'valid provider probe response should confirm connectivity');
-    assert.equal(liveProbe.model, AIService.getModelName());
-    assert.ok(typeof liveProbe.latencyMs === 'number' && liveProbe.latencyMs >= 0);
-    geminiResponse = { status: 'unexpected' };
-    const invalidProbe = await AIService.verifyGeminiConnectivity();
-    assert.equal(invalidProbe.reachable, false, 'unexpected provider response must not be reported as connected');
+    const result = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 0);
+    assert.equal(result.modelUsed, 'careerpilot-deterministic-engine-v1');
+    assert.equal(result.readinessScore, 0);
+    assert.equal(result.skillGaps.length, 7);
+    assert.equal(result.marketDemandRating, 'Not assessed');
+    const probe = await AIService.verifyGeminiConnectivity();
+    assert.equal(probe.configured, false);
+    assert.equal(probe.reachable, false);
+    assert.equal(probe.latencyMs, null);
+    assert.equal(networkCalls, 0, 'a configured legacy key must not trigger cloud inference');
+    assert.ok(!JSON.stringify(probe).includes(testGeminiKey));
   } finally {
     globalThis.fetch = originalFetch;
     if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY;

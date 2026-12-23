@@ -1,9 +1,5 @@
 package com.example.careerpilot.data.remote.gemini
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.buildJsonObject
-
 data class SearchGroundedResult(
     val query: String,
     val summary: String,
@@ -20,81 +16,12 @@ data class GroundedSource(
 
 object SearchGroundingService {
 
-    /**
-     * Executes Google Search Grounded query via gemini-2.5-flash with googleSearch tool
-     */
+    /** Live market data is unavailable until a verified free data source is integrated. */
+    @Suppress("UNUSED_PARAMETER")
     suspend fun queryMarketIntelligence(
         prompt: String,
-        systemPrompt: String = "You are an expert Silicon Valley Tech Career & Compensation Intelligence Analyst. Provide comprehensive, accurate, up-to-date data with numbers, level titles, tech stack details, and key insights backed by Google Search."
-    ): SearchGroundedResult = withContext(Dispatchers.IO) {
-        val apiKey = GeminiClient.getApiKey()
-
-        if (apiKey.isBlank() || apiKey == "YOUR_GEMINI_API_KEY_HERE") {
-            // Fallback intelligence dataset with rich contextual data
-            return@withContext getOfflineSearchGroundingFallback(prompt)
-        }
-
-        try {
-            val request = GeminiGenerateRequest(
-                contents = listOf(
-                    GeminiContent(
-                        role = "user",
-                        parts = listOf(GeminiPart(text = prompt))
-                    )
-                ),
-                tools = listOf(
-                    GeminiTool(googleSearch = buildJsonObject { })
-                ),
-                systemInstruction = GeminiContent(
-                    parts = listOf(GeminiPart(text = systemPrompt))
-                ),
-                generationConfig = GeminiGenerationConfig(
-                    temperature = 0.3f,
-                    maxOutputTokens = 2048
-                )
-            )
-
-            val response = GeminiClient.service.generateContent(apiKey, request)
-            if (!response.isSuccessful) {
-                val errorMsg = when (response.code()) {
-                    400 -> "Bad request (HTTP 400): check query format."
-                    401, 403 -> "Authentication failed (HTTP ${response.code()}): Invalid or expired Gemini API key."
-                    404 -> "Gemini model endpoint not found (HTTP 404)."
-                    429 -> "Gemini API rate limit exceeded (HTTP 429). Please retry shortly."
-                    in 500..599 -> "Gemini API service temporarily unavailable (HTTP ${response.code()})."
-                    else -> "Gemini API request failed with HTTP ${response.code()}."
-                }
-                val fallback = getOfflineSearchGroundingFallback(prompt)
-                return@withContext fallback.copy(
-                    summary = "${fallback.summary}\n\n[Live Search Status: $errorMsg - Serving cached benchmark data.]",
-                    isLiveSearch = false
-                )
-            }
-
-            val body = response.body()
-            val candidate = body?.candidates?.firstOrNull()
-
-            val text = candidate?.content?.parts?.joinToString("\n") { it.text ?: "" } ?: "No response generated."
-            val metadata = candidate?.groundingMetadata
-
-            val searchQueries = metadata?.webSearchQueries.orEmpty()
-            val sources = metadata?.groundingChunks?.mapNotNull { chunk ->
-                val web = chunk.web
-                val uri = web?.uri
-                if (uri != null && uri.startsWith("https://", ignoreCase = true)) {
-                    GroundedSource(title = web.title ?: uri, url = uri)
-                } else null
-            }?.distinctBy { it.url } ?: emptyList()
-
-            buildGroundedResult(prompt, text, searchQueries, sources)
-        } catch (e: Exception) {
-            val fallback = getOfflineSearchGroundingFallback(prompt)
-            fallback.copy(
-                summary = "${fallback.summary}\n\n[Live Search Status: Network error (${e.localizedMessage ?: "unreachable"}) - Serving cached benchmark data.]",
-                isLiveSearch = false
-            )
-        }
-    }
+        systemPrompt: String = ""
+    ): SearchGroundedResult = getOfflineSearchGroundingFallback(prompt)
 
     /**
      * Specialized Search Grounded queries
@@ -144,7 +71,7 @@ object SearchGroundingService {
     private fun getOfflineSearchGroundingFallback(prompt: String): SearchGroundedResult {
         return SearchGroundedResult(
             query = prompt,
-            summary = "Live Google Search Grounding is unavailable. No current compensation, hiring, interview or technology-market data was retrieved. Configure a valid user-supplied Gemini API key and retry. Career Hub will not substitute invented benchmarks or generic links for live research.",
+            summary = "Live market research is unavailable because the cloud provider has been disabled. No current compensation, hiring, interview or technology-market data was retrieved. Career Hub will not substitute invented benchmarks or generic links for live research.",
             searchQueriesTriggered = emptyList(),
             sources = emptyList(),
             isLiveSearch = false

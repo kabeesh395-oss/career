@@ -137,102 +137,15 @@ export class AIService {
     return Number.isFinite(years) && years >= 0 ? years : 0;
   }
 
-  private static getApiKey(): string {
-    const key = process.env.GEMINI_API_KEY?.trim() || '';
-    if (!key || /^your[_ -]?(?:google[_ -]?)?gemini[_ -]?api[_ -]?key/i.test(key)) return '';
-    return key;
-  }
-
+  /** Compatibility status for legacy clients. Gemini is intentionally retired. */
   public static getModelName(): string {
-    return process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
-  }
-
-  /**
-   * Real Google Gemini API request using supported model with timeout and validation.
-   */
-  private static async callGemini(prompt: string, systemPrompt?: string): Promise<string | null> {
-    const key = this.getApiKey();
-    if (!key) return null;
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
-    const model = this.getModelName();
-    const requestUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const requestBody = JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
-      generationConfig: {
-        temperature: 0.2,
-        maxOutputTokens: 2048,
-        responseMimeType: 'application/json'
-      }
-    });
-
-    try {
-      // Retry only transient provider failures. The overall timeout bounds all attempts.
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        const response = await fetch(requestUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: requestBody,
-          signal: controller.signal
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          return typeof text === 'string' && text.trim() ? text.trim() : null;
-        }
-
-        const retryable = response.status === 429 || response.status === 500
-          || response.status === 502 || response.status === 503 || response.status === 504;
-        if (!retryable || attempt === 2 || controller.signal.aborted) {
-          console.warn(`[AIService] Gemini API request failed with status ${response.status}.`);
-          return null;
-        }
-
-        const retryAfterHeader = response.headers.get('retry-after');
-        const retryAfter = retryAfterHeader === null ? Number.NaN : Number(retryAfterHeader);
-        const delayMs = Number.isFinite(retryAfter) && retryAfter >= 0
-          ? Math.min(1000, retryAfter * 1000)
-          : 200 * (attempt + 1);
-        await new Promise<void>((resolve, reject) => {
-          const retryTimer = setTimeout(resolve, delayMs);
-          controller.signal.addEventListener('abort', () => {
-            clearTimeout(retryTimer);
-            reject(new Error('Gemini request timed out.'));
-          }, { once: true });
-        });
-      }
-      return null;
-    } catch (err: any) {
-      console.warn(`[AIService] Gemini request failed or timed out: ${err?.name === 'AbortError' ? 'timeout' : 'network error'}.`);
-      return null;
-    } finally {
-      clearTimeout(timeout);
-    }
+    return 'disabled';
   }
 
   public static async verifyGeminiConnectivity(): Promise<{ configured: boolean; reachable: boolean; model: string; latencyMs: number | null; message: string }> {
-    const model = this.getModelName();
-    if (!this.getApiKey()) {
-      return { configured: false, reachable: false, model, latencyMs: null, message: 'GEMINI_API_KEY is not configured on the server.' };
-    }
-    const startedAt = Date.now();
-    const raw = await this.callGemini(
-      'Return exactly this JSON object: {"status":"ok"}',
-      'Connectivity probe only. Return the JSON object {"status":"ok"} and no other content.'
-    );
-    let reachable = false;
-    if (raw) {
-      try { reachable = JSON.parse(raw).status === 'ok'; } catch { reachable = false; }
-    }
     return {
-      configured: true,
-      reachable,
-      model,
-      latencyMs: Date.now() - startedAt,
-      message: reachable ? 'Gemini returned a valid connectivity response.' : 'Gemini is configured but did not return a valid connectivity response.'
+      configured: false, reachable: false, model: this.getModelName(), latencyMs: null,
+      message: 'Gemini is disabled. Career Hub uses deterministic scoring without cloud AI.'
     };
   }
   public static getSupportedRoles(): string[] {
@@ -297,32 +210,6 @@ export class AIService {
     const deterministicSummary = hasRoleSkillEvidence
       ? `Deterministic comparison against Career Hub's configured ${normalizedRole} skill matrix. ${roleReqs.length - skillGaps.length} of ${roleReqs.length} role competencies meet their configured proficiency level. Market demand is not assessed.`
       : `No role-relevant skills are saved yet. Readiness is 0 until you add skill evidence; ${skillGaps.length} gaps are measured against Career Hub's configured ${normalizedRole} matrix. Market demand is not assessed.`;
-
-    // Gemini may explain the configured matrix, but never supplies the numeric
-    // score or skill-gap facts. Those remain grounded in persisted user skills.
-    if (this.getApiKey()) {
-      try {
-        const prompt = `Summarize this deterministic career skill comparison in 1-2 concise sentences. Role: ${normalizedRole}. Configured requirements: ${JSON.stringify(roleReqs.map(({ skill, requiredLevel, category }) => ({ skill, requiredLevel, category })))}. Recorded user skill levels: ${JSON.stringify(userSkills)}. Deterministic gaps: ${JSON.stringify(skillGaps)}. Do not invent skills, proficiency levels, achievements, market demand, salary data, hiring claims or percentages. Return JSON with one string property: roleRequirementsSummary.`;
-        const raw = await this.callGemini(prompt, 'You explain only the supplied role matrix and recorded evidence. Do not add external market facts or unsupported claims.');
-        if (raw) {
-          const parsed = JSON.parse(raw) as { roleRequirementsSummary?: unknown };
-          const summary = typeof parsed.roleRequirementsSummary === 'string' ? parsed.roleRequirementsSummary.trim() : '';
-          const unsupportedClaim = /[0-9$%]|\b(market demand|salary|compensation|hiring rate|employment rate|guaranteed)\b/i.test(summary);
-          if (summary.length >= 30 && summary.length <= 500 && !unsupportedClaim) {
-            return {
-              assessmentAvailable: true,
-              readinessScore,
-              marketDemandRating: 'Not assessed',
-              roleRequirementsSummary: summary,
-              skillGaps,
-              modelUsed: `${this.getModelName()} (deterministic score and skill gaps)`
-            };
-          }
-        }
-      } catch {
-        console.warn('[AIService] Gemini explanation unavailable; retaining deterministic readiness evidence.');
-      }
-    }
 
     return {
       assessmentAvailable: true,

@@ -9,7 +9,6 @@ For on-device edge execution within CareerHub, the selected model architectures 
 | **Llama-3.2-3B-Instruct** | 3.2 Billion | INT8 (W8A8) / QNN Context | Skill gap analysis, ATS recommendations, interview rubric scoring | Qualcomm Hexagon NPU |
 | **Llama-3.2-1B-Instruct** | 1.2 Billion | INT4 (W4A16) / ONNX | Mobile low-power quick text parsing and summary generation | Qualcomm Hexagon NPU |
 | **Whisper-Base** | 74 Million | INT8 Quantized | Audio speech-to-text during mock interview simulation | Qualcomm Hexagon NPU |
-| **Gemini-1.5-Flash** | Scaled Cloud | FP16 / Cloud API | Cloud fallback for high-concurrency remote web access | Google Cloud TPU |
 
 ## 2. Quantization & Qualcomm AI Hub Compilation
 
@@ -33,4 +32,7 @@ qai-hub package --compile-job <JOB_ID> --output-dir ./models/snapdragon_qnn
 When running in zero-network environments without mounted weights, CareerHub utilizes `FallbackDeterministicProvider`:
 - **Algorithm**: Regex-based token boundary analysis matched against normalized canonical skill schemas.
 - **Scoring**: Weighted linear algebra matrix calculation (`earnedScoreWeight / totalScoreWeight`).
-- **Reproducibility**: 100% deterministic output with 0ms cold-start latency.
+- **Reproducibility**: Deterministic output; cold-start latency has not been measured.
+
+## 4. Release provider policy
+Gemini is disabled on Android and the backend; legacy keys cannot initiate network requests. No paid fallback is configured. Core scoring, roadmaps and practice use rule-based analysis, not generated AI. Live market research remains unavailable until a verified, explicitly free provider is integrated. Local model runtime targets above are not implemented or validated.

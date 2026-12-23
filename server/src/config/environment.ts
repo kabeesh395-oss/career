@@ -37,7 +37,8 @@ function loadConfig(): AppConfig {
   const isProd = env === 'production';
 
   const jwtSecret = process.env.JWT_SECRET?.trim() || '';
-  const geminiApiKey = process.env.GEMINI_API_KEY || '';
+  // Legacy config field is retained for compatibility; Gemini is disabled.
+  const geminiApiKey = '';
   const trustProxyHops = parseTrustProxyHops(process.env.TRUST_PROXY_HOPS, env);
 
   // Fail fast in production if critical secrets are missing

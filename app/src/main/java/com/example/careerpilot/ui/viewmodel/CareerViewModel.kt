@@ -358,11 +358,6 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
-        viewModelScope.launch {
-            customGeminiApiKeyValue.collect { key ->
-                GeminiClient.setCustomApiKey(key)
-            }
-        }
     }
 
     fun clearMessage() {
@@ -1300,7 +1295,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 _userMessage.value = if (result.isLiveSearch) {
                     "Google Search Grounded intelligence fetched via gemini-3.5-flash (${result.sources.size} web sources cited)"
                 } else {
-                    "Market intelligence retrieved with verified benchmark sources."
+                    "Live market research is unavailable; no current data retrieved."
                 }
             } catch (e: Exception) {
                 _userMessage.value = "Search Grounding error: ${e.message}"
@@ -1317,7 +1312,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val result = SearchGroundingService.fetchCompanyInterviewIntel(company, role)
                 _searchGroundedResult.value = result
-                _userMessage.value = "Loaded Google Search grounded interview intelligence for $company."
+                _userMessage.value = "Live interview research for $company is unavailable."
             } catch (e: Exception) {
                 _userMessage.value = "Error fetching company intel: ${e.message}"
             } finally {
@@ -1332,7 +1327,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val result = SearchGroundingService.fetchCompensationBenchmarks(role, location, level)
                 _searchGroundedResult.value = result
-                _userMessage.value = "Loaded Google Search grounded compensation benchmarks for $level in $location."
+                _userMessage.value = "Live compensation research for $level in $location is unavailable."
             } catch (e: Exception) {
                 _userMessage.value = "Error fetching compensation intel: ${e.message}"
             } finally {
@@ -1347,7 +1342,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val result = SearchGroundingService.fetchTrendingTechSkills()
                 _searchGroundedResult.value = result
-                _userMessage.value = "Loaded real-time high demand engineering stacks via Google Search."
+                _userMessage.value = "Live technology trends are unavailable."
             } catch (e: Exception) {
                 _userMessage.value = "Error fetching tech trends: ${e.message}"
             } finally {
@@ -1358,13 +1353,13 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun saveCustomGeminiApiKey(apiKey: String) {
         viewModelScope.launch {
-            userPreferencesManager.setCustomGeminiApiKey(apiKey)
-            _geminiConnectivityResult.value = null
-            _userMessage.value = if (apiKey.isBlank()) {
-                "Saved Gemini key cleared. AI features will use their documented offline fallback."
-            } else {
-                "User-supplied Gemini key saved encrypted on this device. Run the connection test to verify provider access."
+            if (apiKey.isNotBlank()) {
+                _userMessage.value = "Gemini is disabled; no new provider key was stored."
+                return@launch
             }
+            userPreferencesManager.setCustomGeminiApiKey("")
+            _geminiConnectivityResult.value = null
+            _userMessage.value = "Legacy Gemini key cleared."
         }
     }
 
@@ -1377,9 +1372,9 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 _geminiConnectivityResult.value = GeminiConnectivityResult(
                     configured = hasCustomGeminiApiKey.value,
                     reachable = false,
-                    model = "gemini-2.5-flash",
+                    model = "disabled",
                     latencyMs = null,
-                    message = "Gemini connectivity could not be verified. Check the network and saved API key."
+                    message = "Gemini is disabled."
                 )
             } finally {
                 _isCheckingGeminiConnectivity.value = false

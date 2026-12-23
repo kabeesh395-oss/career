@@ -1,4 +1,5 @@
-import { AIService, CareerReadinessResult, GeneratedRoadmap, ResumeAnalysisOutput, AnswerEvaluationOutput } from './ai.service.js';
+import { AIService } from './ai.service.js';
+import type { CareerReadinessResult, GeneratedRoadmap, ResumeAnalysisOutput, AnswerEvaluationOutput } from './ai.service.js';
 
 export interface AIProviderStatus {
   providerName: string;
@@ -29,7 +30,7 @@ export interface AIProvider {
 export type IAiProvider = AIProvider;
 
 /**
- * GeminiCloudProvider - Cloud-based inference using Google Gemini models
+ * Legacy provider status retained for API compatibility. Cloud requests are disabled.
  */
 export class GeminiCloudProvider implements AIProvider {
   readonly name = 'GeminiCloudProvider';
@@ -42,17 +43,14 @@ export class GeminiCloudProvider implements AIProvider {
       isAvailable: this.isAvailable(),
       model: AIService.getModelName(),
       snapdragonValidationStatus: 'not_applicable',
-      hardwareAcceleration: 'Google Cloud TPU/GPU Cluster',
-      targetRuntime: 'REST / Server-side SDK',
-      notes: this.isAvailable() 
-        ? 'GEMINI_API_KEY is configured. Gemini is used only for an optional role-summary explanation; numeric readiness, resume review, roadmaps, and interview practice remain deterministic. Verify connectivity separately.'
-        : 'GEMINI_API_KEY is not configured; deterministic processing handles scoring and practice.'
+      hardwareAcceleration: 'None',
+      targetRuntime: 'Disabled',
+      notes: 'Gemini is retired. Legacy API keys are ignored; deterministic analysis remains available.'
     };
   }
 
   isAvailable(): boolean {
-    const key = process.env.GEMINI_API_KEY?.trim() || '';
-    return key.length > 0 && !/^your[_ -]?(?:google[_ -]?)?gemini[_ -]?api[_ -]?key/i.test(key);
+    return false;
   }
 
   async evaluateReadiness(skills: Array<{ name: string; proficiency_level: number }>, targetRole: string, expYears: number): Promise<CareerReadinessResult> {
@@ -195,10 +193,7 @@ export class AiProviderManager {
     if (this.localEdge.isAvailable()) {
       return this.localEdge;
     }
-    if (this.primary.isAvailable()) {
-      return this.primary;
-    }
-    console.warn('[AI Provider] Cloud provider unavailable. Falling back to verified deterministic NLP engine.');
+    // No cloud fallback: legacy keys cannot activate a paid or prohibited provider.
     return this.fallback;
   }
 
