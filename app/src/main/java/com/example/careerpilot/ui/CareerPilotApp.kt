@@ -132,7 +132,12 @@ fun CareerPilotApp(
                     TopAppBar(
                         title = {
                             if (isDashboard) {
-                                CareerHubLogo(size = 28.dp)
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CareerHubLogo(size = 28.dp, iconOnly = true)
+                                    Text("Career Hub", style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold, color = editorialInk())
+                                }
                             } else {
                                 Text(
                                     text = screenTitleFor(currentRoute),
@@ -156,8 +161,8 @@ fun CareerPilotApp(
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = BgSurface,
-                            titleContentColor = TextPrimary
+                            containerColor = if (isDashboard) editorialPaper() else BgSurface,
+                            titleContentColor = if (isDashboard) editorialInk() else TextPrimary
                         ),
                         modifier = Modifier.drawBehind {
                             drawLine(
@@ -201,7 +206,7 @@ fun CareerPilotApp(
                 bottomBar = {
                     val navDividerColor = BorderSubtle
                     NavigationBar(
-                        containerColor = BgSurface,
+                        containerColor = if (isDashboard) editorialPaper() else BgSurface,
                         tonalElevation = 0.dp,
                         modifier = Modifier.drawBehind {
                             drawLine(
@@ -220,8 +225,8 @@ fun CareerPilotApp(
                             animationSpec = spring(stiffness = 700f, dampingRatio = 0.85f),
                             label = "navigationIconScale"
                         )
-                        val selectedAccent = if (androidx.compose.foundation.isSystemInDarkTheme())
-                            Color(0xFF93C5FD) else PrimaryBlue
+                        val selectedAccent = if (isDashboard) editorialAccent()
+                        else if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF93C5FD) else PrimaryBlue
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
@@ -251,8 +256,8 @@ fun CareerPilotApp(
                                 selectedIconColor = selectedAccent,
                                 selectedTextColor = selectedAccent,
                                 indicatorColor = PrimaryBlue.copy(alpha = 0.15f),
-                                unselectedIconColor = TextSecondary,
-                                unselectedTextColor = TextSecondary
+                                unselectedIconColor = if (isDashboard) editorialSecondary() else TextSecondary,
+                                unselectedTextColor = if (isDashboard) editorialSecondary() else TextSecondary
                             ),
                             modifier = Modifier.testTag("nav_${screen.route}")
                         )
