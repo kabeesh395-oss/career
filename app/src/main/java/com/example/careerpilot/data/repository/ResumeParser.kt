@@ -2,7 +2,7 @@ package com.example.careerpilot.data.repository
 
 import com.example.careerpilot.data.model.UserProfile
 import com.example.careerpilot.data.model.UserSkill
-import com.example.careerpilot.data.remote.gemini.GeminiClient
+import com.example.careerpilot.data.remote.freeai.OpenRouterFreeClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -47,7 +47,7 @@ object ResumeParser {
     suspend fun parseResumeWithAi(rawText: String): ParsedResumeData = withContext(Dispatchers.IO) {
         val baseParsed = parseResumeText(rawText)
 
-        if (!GeminiClient.hasValidApiKey()) {
+        if (!OpenRouterFreeClient.hasValidApiKey()) {
             return@withContext baseParsed
         }
 
@@ -69,7 +69,7 @@ object ResumeParser {
                 }
             """.trimIndent()
 
-            val aiResponse = GeminiClient.generateText(rawText, systemPrompt) ?: return@withContext baseParsed
+            val aiResponse = OpenRouterFreeClient.generateText(rawText, systemPrompt) ?: return@withContext baseParsed
             val cleanJson = aiResponse.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
             val jsonObj = JSONObject(cleanJson)
 

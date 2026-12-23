@@ -30,6 +30,7 @@ import com.example.careerpilot.data.remote.github.GitHubRepoItem
 import com.example.careerpilot.ui.components.GlassCard
 import com.example.careerpilot.ui.components.StatusBadge
 import com.example.careerpilot.ui.theme.*
+import com.example.careerpilot.data.remote.freeai.OpenRouterFreeClient
 import com.example.careerpilot.ui.viewmodel.CareerViewModel
 import org.json.JSONArray
 import java.text.SimpleDateFormat
@@ -568,12 +569,36 @@ fun IntegrationsScreen(
         // Offline-first AI status
         item {
             val hasLegacyKey by viewModel.hasCustomGeminiApiKey.collectAsState()
+            val freeEnabled by OpenRouterFreeClient.enabled.collectAsState()
+            var keyInput by remember { mutableStateOf("") }
+            var keyNotice by remember { mutableStateOf("") }
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("AI and offline processing", style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold, color = TextPrimary)
-                    Text("Gemini and paid cloud inference are disabled. Core career assessments use deterministic rules. Live market research requires a verified free provider.",
+                    Text("Core assessments work offline. Optional free Llama AI can assist resume and interview tasks. When enabled, related text is sent to OpenRouter; avoid sensitive information. No paid fallback.",
                         color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text(if (freeEnabled) "Session enabled • connectivity not verified" else "Offline mode • no AI key",
+                        color = TextPrimary, style = MaterialTheme.typography.labelMedium)
+                    OutlinedTextField(
+                        value = keyInput, onValueChange = { keyInput = it },
+                        label = { Text("OpenRouter API key") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(onClick = {
+                        keyNotice = if (OpenRouterFreeClient.configureSession(keyInput)) "Free AI enabled for this session." else "Enter a valid key."
+                        keyInput = ""
+                    }, enabled = keyInput.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                        Text("Enable free AI")
+                    }
+                    if (freeEnabled) OutlinedButton(onClick = {
+                        OpenRouterFreeClient.clearSession()
+                        keyInput = ""
+                        keyNotice = "Free AI disabled."
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Disable free AI") }
+                    if (keyNotice.isNotBlank()) Text(keyNotice, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("Key stays in memory until the app process ends. Live market research remains unavailable.",
+                        color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                     if (hasLegacyKey) {
                         OutlinedButton(onClick = { viewModel.saveCustomGeminiApiKey("") },
                             modifier = Modifier.fillMaxWidth()) {

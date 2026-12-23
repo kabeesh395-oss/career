@@ -2,7 +2,7 @@ package com.example.careerpilot.data.repository
 
 import com.example.careerpilot.data.model.BulletAnalysis
 import com.example.careerpilot.data.model.BulletRewriteOption
-import com.example.careerpilot.data.remote.gemini.GeminiClient
+import com.example.careerpilot.data.remote.freeai.OpenRouterFreeClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -22,7 +22,7 @@ object ResumeBulletRewriter {
     ): BulletAnalysis = withContext(Dispatchers.IO) {
         val baseAnalysis = analyzeAndRewriteBullet(bulletText, targetRole)
 
-        if (!GeminiClient.hasValidApiKey()) {
+        if (!OpenRouterFreeClient.hasValidApiKey()) {
             return@withContext baseAnalysis
         }
 
@@ -36,7 +36,7 @@ object ResumeBulletRewriter {
             """.trimIndent()
 
             val prompt = "Raw bullet: \"$bulletText\"\nTarget Role: \"$targetRole\""
-            val aiResponse = GeminiClient.generateText(prompt, systemPrompt) ?: return@withContext baseAnalysis
+            val aiResponse = OpenRouterFreeClient.generateText(prompt, systemPrompt) ?: return@withContext baseAnalysis
 
             val cleanJson = aiResponse.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
             val jsonObj = JSONObject(cleanJson)

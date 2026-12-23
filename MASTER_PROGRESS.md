@@ -37,3 +37,9 @@ Check Actions on the latest PR #11 head, especially :app:bundleRelease, the sign
 - Career backend and Android Gemini transport retired: saved legacy keys cannot activate calls, deterministic scoring remains available and market research honestly reports unavailable. No new paid cloud provider. Legacy saved key may be cleared by its owner in Integrations. Tests updated to assert zero network calls with a legacy key.
 - Local TypeScript syntax checks passed; isolated readiness/provider contract passed (stubbed DB dependency, no DB access, fetch blocked). Full Android and backend CI on new commit pending. Verify before claiming release.
 - Next: Check exact new head CI and fix failures; review remaining legacy UI/data attribution and alternative free providers, then continue production readiness gates.
+
+## Free AI session integration — 2026-12-23
+- Branch maintenance/daily-2026-12-08; parent fb47607be20111058de027a9834a8efbe7c2c15f. Previous CI #456: in_progress/null.
+- Added opt-in Android OpenRouter fixed free model with zero-price routing, no paid fallback, no stored key, bounded requests and offline fallback. Resume parsing, bullet rewriting, cover letters and interview integration use the new client. Integrations screen displays privacy disclosure and session status; legacy Gemini remains disabled.
+- Regression tests added for opt-in / clear and fixed free model. New CI pending; real provider call requires owner-supplied key in the app. Backend remains offline/deterministic.
+- Next: verify this exact head Android/build/test results, exercise Settings and free-provider failure paths, then verify real authorized free call and signed release readiness.

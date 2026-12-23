@@ -2,7 +2,7 @@ package com.example.careerpilot.data.repository
 
 import com.example.careerpilot.data.model.ConversationMessage
 import com.example.careerpilot.data.model.ProbingChallenge
-import com.example.careerpilot.data.remote.gemini.GeminiClient
+import com.example.careerpilot.data.remote.freeai.OpenRouterFreeClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -67,7 +67,7 @@ object ConversationalInterviewEngine {
     ): Pair<ConversationMessage, Int> = withContext(Dispatchers.IO) {
         val offlineFallback = evaluateAnswerAndGenerateResponse(currentQuestion, userAnswer, isFollowUp)
 
-        if (!GeminiClient.hasValidApiKey()) {
+        if (!OpenRouterFreeClient.hasValidApiKey()) {
             return@withContext offlineFallback
         }
 
@@ -91,7 +91,7 @@ object ConversationalInterviewEngine {
                 Is Follow-Up Round: $isFollowUp
             """.trimIndent()
 
-            val rawResponse = GeminiClient.generateText(prompt, systemPrompt) ?: return@withContext offlineFallback
+            val rawResponse = OpenRouterFreeClient.generateText(prompt, systemPrompt) ?: return@withContext offlineFallback
             val cleanJson = rawResponse.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
             val json = JSONObject(cleanJson)
 
