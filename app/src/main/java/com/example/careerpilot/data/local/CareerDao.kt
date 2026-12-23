@@ -3,6 +3,7 @@ package com.example.careerpilot.data.local
 import androidx.room.*
 import com.example.careerpilot.data.model.*
 import kotlinx.coroutines.flow.Flow
+import kotlin.math.roundToInt
 
 @Dao
 interface CareerDao {
@@ -131,14 +132,55 @@ interface CareerDao {
     @Query("SELECT * FROM interview_answers WHERE interviewId = :sessionId AND userId = :userId ORDER BY questionNumber ASC")
     fun getInterviewAnswersFlow(sessionId: String, userId: String): Flow<List<InterviewAnswer>>
 
-    @Query("SELECT * FROM interview_answers WHERE interviewId = :sessionId AND userId = :userId ORDER BY questionNumber ASC")
+    @Query("SELECT * FROM interview_answers WHERE interviewId = :sessionId AND userId = :userId ORDER BY questionNumber ASC, id ASC")
     suspend fun getInterviewAnswers(sessionId: String, userId: String): List<InterviewAnswer>
+
+    @Query("SELECT * FROM interview_answers WHERE interviewId = :sessionId AND userId = :userId AND questionNumber = :number ORDER BY id ASC LIMIT 1")
+    suspend fun getInterviewAnswerForQuestion(sessionId: String, userId: String, number: Int): InterviewAnswer?
 
     @Query("SELECT * FROM interview_answers WHERE userId = :userId ORDER BY submittedAt DESC")
     suspend fun getAllInterviewAnswers(userId: String): List<InterviewAnswer>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertInterviewAnswer(answer: InterviewAnswer)
+    suspend fun insertInterviewAnswer(answer: InterviewAnswer): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertInterviewSessionIfNew(session: InterviewSession): Long
+
+    @Transaction
+    suspend fun saveInterviewAnswerOnce(
+        candidate: InterviewAnswer,
+        startingSession: InterviewSession?,
+        finishesConversation: Boolean,
+        afterInsert: suspend () -> Unit = {}
+    ): Pair<InterviewAnswer, Boolean> {
+        val existing = getInterviewAnswerForQuestion(
+            candidate.interviewId, candidate.userId, candidate.questionNumber
+        )
+        if (existing != null) return existing to false
+
+        if (startingSession != null) {
+            require(startingSession.id == candidate.interviewId && startingSession.userId == candidate.userId)
+            insertInterviewSessionIfNew(startingSession)
+        }
+        val session = checkNotNull(getInterviewSession(candidate.interviewId, candidate.userId)) {
+            "The interview session does not belong to the current workspace."
+        }
+        check(session.status != "completed") { "This interview is complete and cannot accept another answer." }
+        val saved = candidate.copy(id = insertInterviewAnswer(candidate))
+        val answers = getInterviewAnswers(candidate.interviewId, candidate.userId)
+            .distinctBy { it.questionNumber }
+        insertOrUpdateInterview(
+            session.copy(
+                completedQuestions = answers.size,
+                overallScore = answers.map { it.score }.average().roundToInt(),
+                status = if (finishesConversation || answers.size >= session.totalQuestions)
+                    "completed" else "in_progress"
+            )
+        )
+        afterInsert()
+        return saved to true
+    }
 
     // Learning Resources
     @Query("SELECT * FROM learning_resources WHERE userId = :userId ORDER BY category ASC, id ASC")
@@ -200,6 +242,32 @@ interface CareerDao {
     @Query("DELETE FROM audit_issues WHERE userId = :userId")
     suspend fun clearAuditIssues(userId: String)
 
+    @Query("""
+        UPDATE audit_issues SET status = :newStatus,
+            scoreImpact = CASE WHEN :newStatus = 'RESOLVED' THEN 0 ELSE scoreImpact END,
+            updatedAt = :now
+        WHERE id = :issueId AND userId = :userId
+    """)
+    suspend fun setAuditIssueStatus(issueId: String, userId: String, newStatus: String, now: Long): Int
+
+    @Transaction
+    suspend fun refreshAuditIssues(
+        userId: String,
+        evaluate: (List<AuditIssue>) -> Pair<List<AuditIssue>, AuditScoreSummary>
+    ): AuditScoreSummary {
+        val (issues, summary) = evaluate(getAuditIssues(userId))
+        clearAuditIssues(userId)
+        insertAuditIssues(issues.map { it.copy(userId = userId) })
+        insertAnalyticsEvent(
+            AnalyticsEvent(
+                userId = userId,
+                eventName = "Audit Recalibrated",
+                detail = "Net Readiness: ${summary.netAuditScore}% (${summary.totalDemerits} demerits, ${summary.criticalCount} critical, ${summary.highCount} high)"
+            )
+        )
+        return summary
+    }
+
     // Analytics Events
     @Query("SELECT * FROM analytics_events WHERE userId = :userId ORDER BY timestamp DESC LIMIT 20")
     fun getRecentAnalyticsFlow(userId: String): Flow<List<AnalyticsEvent>>
@@ -253,6 +321,16 @@ interface CareerDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertJobApplication(app: JobApplication)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertJobApplicationIfNew(app: JobApplication): Long
+
+    @Transaction
+    suspend fun saveJobApplicationOnce(app: JobApplication, event: AnalyticsEvent): Boolean {
+        if (insertJobApplicationIfNew(app) == -1L) return false
+        insertAnalyticsEvent(event)
+        return true
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertJobApplications(apps: List<JobApplication>)

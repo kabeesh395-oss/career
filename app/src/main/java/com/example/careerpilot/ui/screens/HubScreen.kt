@@ -75,6 +75,7 @@ fun HubScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .testTag("career_hub_modules")
             .padding(horizontal = Dimens.ContentHorizontalPadding),
         contentPadding = PaddingValues(
             top = Dimens.ContentTopPadding,

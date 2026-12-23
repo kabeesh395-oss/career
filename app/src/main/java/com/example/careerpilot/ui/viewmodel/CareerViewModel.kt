@@ -17,6 +17,7 @@ import com.example.careerpilot.data.remote.gemini.SearchGroundingService
 import com.example.careerpilot.data.remote.github.GitHubRepoItem
 import com.example.careerpilot.data.remote.github.GitHubValidationResult
 import com.example.careerpilot.data.repository.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -52,6 +53,8 @@ sealed interface ResumeUploadState {
     ) : ResumeUploadState
 }
 
+private const val DEVICE_LOCAL_CAREER_OWNER = "careerhub_device_local_v1"
+
 class CareerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: CareerRepository
@@ -65,6 +68,13 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     val authUserState: StateFlow<AuthUserState> = authManager.userState
     fun isFirebaseConfigured(): Boolean = authManager.isFirebaseConfigured()
+
+    private val offlineCareerOwner = DEVICE_LOCAL_CAREER_OWNER.takeUnless { isFirebaseConfigured() }
+    private val applicationDraftController = ApplicationDraftController(::currentApplicationDraftOwner)
+    internal val applicationDraft = applicationDraftController.draft
+    internal val applicationDraftOwner = authUserState
+        .map { state -> state.uid?.takeIf { state.isAuthenticated && it.isNotBlank() } ?: offlineCareerOwner }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, offlineCareerOwner)
     private val customGeminiApiKeyValue: StateFlow<String> = userPreferencesManager.customGeminiApiKey.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -108,6 +118,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     val integrations: StateFlow<List<IntegrationAccount>>
     val recentAnalytics: StateFlow<List<AnalyticsEvent>>
     val auditIssues: StateFlow<List<AuditIssue>>
+    val auditOwner: StateFlow<String?>
     val jobPostings: StateFlow<List<TargetJobPosting>>
     val jobMatches: StateFlow<List<JobMatchResult>>
     val jobApplications: StateFlow<List<JobApplication>>
@@ -136,6 +147,9 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _conversationalMessages = MutableStateFlow<List<ConversationMessage>>(emptyList())
     val conversationalMessages: StateFlow<List<ConversationMessage>> = _conversationalMessages.asStateFlow()
+
+    private val _interviewDraftText = MutableStateFlow("")
+    val interviewDraftText: StateFlow<String> = _interviewDraftText.asStateFlow()
 
     private val _isConversationalMode = MutableStateFlow(true)
     val isConversationalMode: StateFlow<Boolean> = _isConversationalMode.asStateFlow()
@@ -204,8 +218,22 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         repository = CareerRepository(
             dao = db.careerDao(),
             userIdFlow = currentUserIdFlow,
-            userIdProvider = { authManager.getCurrentUserId() }
+            userIdProvider = { authManager.getCurrentUserId() },
+            offlineCareerOwner = offlineCareerOwner
         )
+
+        viewModelScope.launch {
+            applicationDraftOwner.collect { applicationDraftController.onOwnerChanged() }
+        }
+
+        viewModelScope.launch {
+            currentUserIdFlow.distinctUntilChanged().collect {
+                val active = _activeInterviewSession.value
+                if (active != null && active.userId != repository.currentCareerStorageOwner()) {
+                    exitActiveInterview()
+                }
+            }
+        }
 
         userProfile = repository.userProfileFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), null
@@ -242,6 +270,9 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         )
         recentAnalytics = repository.recentAnalyticsFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
+        )
+        auditOwner = repository.auditOwnerFlow.stateIn(
+            viewModelScope, SharingStarted.Eagerly, repository.currentAuditOwner()
         )
         auditIssues = repository.auditIssuesFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
@@ -365,31 +396,36 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun recalibrateAudit() {
+        val owner = repository.currentAuditOwner() ?: return
         viewModelScope.launch {
             _isAnalyzing.value = true
             try {
-                val summary = repository.recalibrateAudit()
+                val summary = repository.recalibrateAudit(owner)
+                if (repository.currentAuditOwner() != owner) return@launch
                 _auditSummary.value = summary
                 refreshNextBestAction()
                 _userMessage.value = "Red flag audit refreshed. Net readiness: ${summary.netAuditScore}%."
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _userMessage.value = "Recalibration failed: ${e.message}"
+                if (repository.currentAuditOwner() == owner) {
+                    _userMessage.value = "Recalibration failed: ${e.message}"
+                }
             } finally {
                 _isAnalyzing.value = false
             }
         }
     }
 
-    fun updateAuditIssueStatus(issueId: String, newStatus: String) {
+    fun updateAuditIssueStatus(issueId: String, newStatus: String, owner: String) {
         viewModelScope.launch {
-            repository.updateAuditIssueStatus(issueId, newStatus)
-            refreshNextBestAction()
-            _userMessage.value = "Issue status updated to $newStatus."
+            if (repository.updateAuditIssueStatus(issueId, newStatus, owner) &&
+                repository.currentAuditOwner() == owner
+            ) {
+                refreshNextBestAction()
+                _userMessage.value = "Issue status updated to $newStatus."
+            }
         }
-    }
-
-    fun resolveAuditIssue(issueId: String) {
-        updateAuditIssueStatus(issueId, "RESOLVED")
     }
 
     fun refreshNextBestAction() {
@@ -543,13 +579,14 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun submitInterviewAnswer(answerText: String) {
         val session = _activeInterviewSession.value ?: return
+        if (_isAnalyzing.value || session.userId != repository.currentCareerStorageOwner()) return
         val qIndex = _currentInterviewQuestionIndex.value
+        _isAnalyzing.value = true
         viewModelScope.launch {
-            _isAnalyzing.value = true
             try {
                 val answer = repository.submitInterviewAnswer(session.id, qIndex, answerText)
                 _lastEvaluation.value = answer
-                _interviewAnswers.value = _interviewAnswers.value + answer
+                _interviewAnswers.value = (_interviewAnswers.value + answer).distinctBy { it.questionNumber }
 
                 if (qIndex + 1 < BenchmarkCatalog.INTERVIEW_QUESTIONS.size) {
                     _currentInterviewQuestionIndex.value = qIndex + 1
@@ -569,6 +606,8 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         _activeInterviewSession.value = null
         _currentInterviewQuestionIndex.value = 0
         _lastEvaluation.value = null
+        _conversationalMessages.value = emptyList()
+        _interviewDraftText.value = ""
     }
 
     fun addPortfolioProject(
@@ -805,7 +844,13 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     // === FEATURE 3: CONVERSATIONAL PROBING INTERVIEW ===
     fun startConversationalInterview(session: InterviewSession) {
-        _activeInterviewSession.value = session
+        if (_activeInterviewSession.value != null) return
+        if (!repository.canStartConversationalInterview()) {
+            _userMessage.value = "Sign in before starting an interview on this installation."
+            return
+        }
+        _activeInterviewSession.value = session.copy(userId = repository.currentCareerStorageOwner())
+        _interviewDraftText.value = ""
         _conversationalMessages.value = listOf(
             ConversationMessage(
                 id = "init_msg",
@@ -818,56 +863,100 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     **Round 1 Question**:
                     ${BenchmarkCatalog.INTERVIEW_QUESTIONS.firstOrNull()?.questionText ?: "Describe how you architected your highest throughput distributed service, and how you handled data consistency across multiple services."}
                 """.trimIndent(),
-                timestamp = System.currentTimeMillis()
+                timestamp = System.currentTimeMillis(),
+                isProbingQuestion = true
             )
         )
     }
 
-    fun submitConversationalTurn(sessionId: String, question: String, answerText: String, isFollowUp: Boolean) {
+    private var conversationWriteInFlight = false
+
+    private fun isCurrentInterview(session: InterviewSession): Boolean =
+        _activeInterviewSession.value?.id == session.id &&
+            session.userId == repository.currentCareerStorageOwner()
+
+    fun updateInterviewDraft(sessionId: String, text: String) {
+        val active = _activeInterviewSession.value?.takeIf { it.id == sessionId } ?: return
+        if (conversationWriteInFlight || !isCurrentInterview(active)) return
+        if (_conversationalMessages.value.lastOrNull { it.sender == "AI" }?.isProbingQuestion != true) return
+        _interviewDraftText.value = text
+    }
+
+    fun submitConversationalTurn(sessionId: String, promptId: String, answerText: String) {
+        val session = _activeInterviewSession.value?.takeIf { it.id == sessionId } ?: return
+        if (answerText.isBlank() || conversationWriteInFlight ||
+            session.userId != repository.currentCareerStorageOwner()
+        ) return
+        val prompts = _conversationalMessages.value.filter { it.sender == "AI" }
+        val prompt = prompts.lastOrNull()?.takeIf { it.id == promptId && it.isProbingQuestion } ?: return
+        _interviewDraftText.value = answerText
+        conversationWriteInFlight = true
+        _isAnalyzing.value = true
         viewModelScope.launch {
-            if (answerText.isBlank()) return@launch
-            
-            // Add user message
             val userMsg = ConversationMessage(
-                id = "user_${System.currentTimeMillis()}",
+                id = "user_${session.id}_${prompts.size}",
                 sender = "USER",
-                content = answerText,
-                timestamp = System.currentTimeMillis()
+                content = answerText
             )
             _conversationalMessages.value = _conversationalMessages.value + userMsg
 
-            _isAnalyzing.value = true
             try {
-                val (aiReply, score) = repository.processInterviewProbingTurn(
-                    sessionId = sessionId,
-                    question = question,
+                val (aiReply, _) = repository.processInterviewProbingTurn(
+                    session = session,
+                    questionNumber = prompts.size,
+                    question = prompt.content,
                     userAnswer = answerText,
-                    isFollowUp = isFollowUp
+                    isFollowUp = prompts.size > 1
                 )
-                _conversationalMessages.value = _conversationalMessages.value + aiReply
+                if (isCurrentInterview(session)) {
+                    _conversationalMessages.value = _conversationalMessages.value + aiReply
+                    _interviewDraftText.value = ""
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _userMessage.value = "Error processing turn: ${e.message}"
+                if (isCurrentInterview(session)) {
+                    _conversationalMessages.value = _conversationalMessages.value.filterNot { it.id == userMsg.id }
+                    _userMessage.value = "Could not save interview response. Your answer is still here. Please try again."
+                }
             } finally {
+                conversationWriteInFlight = false
                 _isAnalyzing.value = false
             }
         }
     }
 
     // === APPLICATION CRM ACTIONS ===
-    fun addJobApplication(company: String, roleTitle: String, stage: String, location: String, salaryOffered: String, notes: String, interviewDate: String) {
+    internal fun currentApplicationDraftOwner(): String? =
+        repository.currentCareerStorageOwner().takeUnless { it == "legacy_user" || it.isBlank() }
+
+    internal fun openApplicationDraft() {
+        if (!applicationDraftController.open()) {
+            _userMessage.value = "Sign in to save applications in this workspace."
+        }
+    }
+
+    internal fun editApplicationDraft(id: String, field: ApplicationDraftField, text: String) =
+        applicationDraftController.edit(id, field, text)
+
+    internal fun dismissApplicationDraft(id: String) = applicationDraftController.dismiss(id)
+
+    internal fun saveApplicationDraft(id: String) {
+        val submitted = applicationDraftController.beginSave(id) ?: return
         viewModelScope.launch {
-            val app = JobApplication(
-                id = "app_${System.currentTimeMillis()}",
-                company = company,
-                roleTitle = roleTitle,
-                stage = stage,
-                location = location,
-                salaryOffered = salaryOffered,
-                notes = notes,
-                interviewDate = interviewDate
-            )
-            repository.addJobApplication(app)
-            _userMessage.value = "Added $company to application pipeline."
+            try {
+                val added = repository.addJobApplication(submitted.toApplication())
+                if (applicationDraftController.finishSave(submitted, succeeded = true)) {
+                    _userMessage.value = if (added) "Job application saved." else "This application is already saved."
+                }
+            } catch (e: CancellationException) {
+                applicationDraftController.finishSave(submitted, succeeded = false)
+                throw e
+            } catch (_: Exception) {
+                if (applicationDraftController.finishSave(submitted, succeeded = false)) {
+                    _userMessage.value = "Could not save application. Please try again."
+                }
+            }
         }
     }
 
