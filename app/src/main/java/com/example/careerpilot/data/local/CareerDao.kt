@@ -151,7 +151,8 @@ interface CareerDao {
     suspend fun saveInterviewAnswerOnce(
         candidate: InterviewAnswer,
         startingSession: InterviewSession?,
-        finishesConversation: Boolean
+        finishesConversation: Boolean,
+        afterInsert: suspend () -> Unit = {}
     ): Pair<InterviewAnswer, Boolean> {
         val existing = getInterviewAnswerForQuestion(
             candidate.interviewId, candidate.userId, candidate.questionNumber
@@ -165,6 +166,7 @@ interface CareerDao {
         val session = checkNotNull(getInterviewSession(candidate.interviewId, candidate.userId)) {
             "The interview session does not belong to the current workspace."
         }
+        check(session.status != "completed") { "This interview is complete and cannot accept another answer." }
         val saved = candidate.copy(id = insertInterviewAnswer(candidate))
         val answers = getInterviewAnswers(candidate.interviewId, candidate.userId)
             .distinctBy { it.questionNumber }
@@ -172,11 +174,11 @@ interface CareerDao {
             session.copy(
                 completedQuestions = answers.size,
                 overallScore = answers.map { it.score }.average().roundToInt(),
-                status = if (finishesConversation || session.status == "completed" ||
-                    answers.size >= session.totalQuestions
-                ) "completed" else "in_progress"
+                status = if (finishesConversation || answers.size >= session.totalQuestions)
+                    "completed" else "in_progress"
             )
         )
+        afterInsert()
         return saved to true
     }
 

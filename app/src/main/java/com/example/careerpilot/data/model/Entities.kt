@@ -136,7 +136,9 @@ data class InterviewAnswer(
     val technicalScore: Int,
     val feedback: String,
     val suggestedImprovement: String,
-    val submittedAt: Long = System.currentTimeMillis()
+    val submittedAt: Long = System.currentTimeMillis(),
+    val conversationReply: String? = null,
+    val conversationReplyIsQuestion: Boolean? = null
 )
 
 @Entity(tableName = "learning_resources")

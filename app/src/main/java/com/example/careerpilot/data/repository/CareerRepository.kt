@@ -120,6 +120,9 @@ class CareerRepository(
     fun currentCareerStorageOwner(): String =
         userIdProvider() ?: offlineCareerOwner ?: currentUid()
 
+    fun canStartConversationalInterview(): Boolean =
+        userIdProvider() != null || offlineCareerOwner != null
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val userProfileFlow: Flow<UserProfile?> = userIdFlow.flatMapLatest { uid ->
         if (uid.isNullOrBlank()) flowOf(null) else dao.getUserProfileFlow(uid)
@@ -1401,16 +1404,24 @@ class CareerRepository(
         isFollowUp: Boolean
     ): Pair<ConversationMessage, Int> = withContext(Dispatchers.IO) {
         val uid = currentCareerStorageOwner()
-        require(session.userId == uid) { "The interview workspace changed before the answer could be saved." }
+        require(canStartConversationalInterview() && session.userId == uid) {
+            "The interview workspace changed before the answer could be saved."
+        }
         require(questionNumber > 0)
         val previous = dao.getInterviewAnswerForQuestion(session.id, uid, questionNumber)
-        if (previous != null) return@withContext alreadySavedTurn(previous)
+        if (previous != null) return@withContext savedConversationReply(previous)
+        check(dao.getInterviewSession(session.id, uid)?.status != "completed") {
+            "This interview is complete and cannot accept another answer."
+        }
 
         val (aiMessage, score) = ConversationalInterviewEngine.evaluateAnswerAndGenerateResponseWithAi(
             currentQuestion = question,
             userAnswer = userAnswer,
             isFollowUp = isFollowUp
         )
+        require(canStartConversationalInterview() && currentCareerStorageOwner() == uid) {
+            "The interview workspace changed before the answer could be saved."
+        }
         val answer = InterviewAnswer(
             userId = uid,
             interviewId = session.id,
@@ -1424,23 +1435,38 @@ class CareerRepository(
             clarityScore = 0,
             technicalScore = 0,
             feedback = aiMessage.feedbackSnippet ?: "Completed round.",
-            suggestedImprovement = "Review the question-specific evaluation criteria and validate your answer with a qualified reviewer; this practice estimate is not a verified skill assessment."
+            suggestedImprovement = "Review the question-specific evaluation criteria and validate your answer with a qualified reviewer; this practice estimate is not a verified skill assessment.",
+            conversationReply = aiMessage.content,
+            conversationReplyIsQuestion = aiMessage.isProbingQuestion
         )
-        val (saved, inserted) = dao.saveInterviewAnswerOnce(answer, session, isFollowUp)
-        if (!inserted) return@withContext alreadySavedTurn(saved)
-
-        recalibrateAudit(uid)
-        aiMessage to score
+        // Room commits the exact reply, answer, session and required audit changes together.
+        val (saved, _) = dao.saveInterviewAnswerOnce(answer, session, isFollowUp) {
+            recalibrateAudit(uid)
+        }
+        savedConversationReply(saved)
     }
 
-    private fun alreadySavedTurn(answer: InterviewAnswer): Pair<ConversationMessage, Int> =
-        ConversationMessage(
+    private fun savedConversationReply(answer: InterviewAnswer): Pair<ConversationMessage, Int> {
+        // Older rows have no stored generated reply. Recover a local practice prompt only;
+        // never resend an existing answer or claim we recovered the original AI output.
+        val wasFollowUp = answer.questionNumber > 1
+        val reply = answer.conversationReply ?: (
+            "The original reply wasn't stored. Here's an offline practice reply.\n\n" +
+                ConversationalInterviewEngine.evaluateAnswerAndGenerateResponse(
+                    currentQuestion = answer.questionText,
+                    userAnswer = answer.answerText,
+                    isFollowUp = wasFollowUp
+                ).first.content
+            )
+        return ConversationMessage(
             id = "saved_turn_${answer.id}",
             sender = "AI",
-            content = "This round's response was already saved. ${answer.feedback}",
+            content = reply,
             timestamp = answer.submittedAt,
+            isProbingQuestion = answer.conversationReplyIsQuestion ?: !wasFollowUp,
             feedbackSnippet = answer.feedback
         ) to answer.score
+    }
 
     // === FEATURE 4: 1-CLICK CAREER STARTER PRESETS (COLD-START RESOLUTION) ===
     suspend fun applyCareerStarterTemplate(roleName: String) = withContext(Dispatchers.IO) {

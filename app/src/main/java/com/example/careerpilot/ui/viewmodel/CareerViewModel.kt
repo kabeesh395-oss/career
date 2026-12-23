@@ -140,6 +140,9 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     private val _conversationalMessages = MutableStateFlow<List<ConversationMessage>>(emptyList())
     val conversationalMessages: StateFlow<List<ConversationMessage>> = _conversationalMessages.asStateFlow()
 
+    private val _interviewDraftText = MutableStateFlow("")
+    val interviewDraftText: StateFlow<String> = _interviewDraftText.asStateFlow()
+
     private val _isConversationalMode = MutableStateFlow(true)
     val isConversationalMode: StateFlow<Boolean> = _isConversationalMode.asStateFlow()
 
@@ -210,6 +213,15 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             userIdProvider = { authManager.getCurrentUserId() },
             offlineCareerOwner = DEVICE_LOCAL_CAREER_OWNER.takeUnless { authManager.isFirebaseConfigured() }
         )
+
+        viewModelScope.launch {
+            currentUserIdFlow.distinctUntilChanged().collect {
+                val active = _activeInterviewSession.value
+                if (active != null && active.userId != repository.currentCareerStorageOwner()) {
+                    exitActiveInterview()
+                }
+            }
+        }
 
         userProfile = repository.userProfileFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), null
@@ -574,6 +586,8 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         _activeInterviewSession.value = null
         _currentInterviewQuestionIndex.value = 0
         _lastEvaluation.value = null
+        _conversationalMessages.value = emptyList()
+        _interviewDraftText.value = ""
     }
 
     fun addPortfolioProject(
@@ -811,7 +825,12 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     // === FEATURE 3: CONVERSATIONAL PROBING INTERVIEW ===
     fun startConversationalInterview(session: InterviewSession) {
         if (_activeInterviewSession.value != null) return
+        if (!repository.canStartConversationalInterview()) {
+            _userMessage.value = "Sign in before starting an interview on this installation."
+            return
+        }
         _activeInterviewSession.value = session.copy(userId = repository.currentCareerStorageOwner())
+        _interviewDraftText.value = ""
         _conversationalMessages.value = listOf(
             ConversationMessage(
                 id = "init_msg",
@@ -824,12 +843,24 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     **Round 1 Question**:
                     ${BenchmarkCatalog.INTERVIEW_QUESTIONS.firstOrNull()?.questionText ?: "Describe how you architected your highest throughput distributed service, and how you handled data consistency across multiple services."}
                 """.trimIndent(),
-                timestamp = System.currentTimeMillis()
+                timestamp = System.currentTimeMillis(),
+                isProbingQuestion = true
             )
         )
     }
 
     private var conversationWriteInFlight = false
+
+    private fun isCurrentInterview(session: InterviewSession): Boolean =
+        _activeInterviewSession.value?.id == session.id &&
+            session.userId == repository.currentCareerStorageOwner()
+
+    fun updateInterviewDraft(sessionId: String, text: String) {
+        val active = _activeInterviewSession.value?.takeIf { it.id == sessionId } ?: return
+        if (conversationWriteInFlight || !isCurrentInterview(active)) return
+        if (_conversationalMessages.value.lastOrNull { it.sender == "AI" }?.isProbingQuestion != true) return
+        _interviewDraftText.value = text
+    }
 
     fun submitConversationalTurn(sessionId: String, promptId: String, answerText: String) {
         val session = _activeInterviewSession.value?.takeIf { it.id == sessionId } ?: return
@@ -837,7 +868,8 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             session.userId != repository.currentCareerStorageOwner()
         ) return
         val prompts = _conversationalMessages.value.filter { it.sender == "AI" }
-        val prompt = prompts.lastOrNull()?.takeIf { it.id == promptId } ?: return
+        val prompt = prompts.lastOrNull()?.takeIf { it.id == promptId && it.isProbingQuestion } ?: return
+        _interviewDraftText.value = answerText
         conversationWriteInFlight = true
         _isAnalyzing.value = true
         viewModelScope.launch {
@@ -856,14 +888,17 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     userAnswer = answerText,
                     isFollowUp = prompts.size > 1
                 )
-                if (_activeInterviewSession.value?.id == session.id) {
+                if (isCurrentInterview(session)) {
                     _conversationalMessages.value = _conversationalMessages.value + aiReply
+                    _interviewDraftText.value = ""
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _conversationalMessages.value = _conversationalMessages.value.filterNot { it.id == userMsg.id }
-                _userMessage.value = "Could not save interview response. Please try again."
+                if (isCurrentInterview(session)) {
+                    _conversationalMessages.value = _conversationalMessages.value.filterNot { it.id == userMsg.id }
+                    _userMessage.value = "Could not save interview response. Your answer is still here. Please try again."
+                }
             } finally {
                 conversationWriteInFlight = false
                 _isAnalyzing.value = false
