@@ -8,7 +8,7 @@ on:
         required: false
         default: 'Automated CI Quality Gate Run'
   push:
-    branches: [ main, fix/code-review-interview-retry ]
+    branches: [ main ]
   pull_request:
     branches: [ main ]
 
@@ -243,6 +243,19 @@ jobs:
 
       - name: Build Android debug APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Verify unsigned API 36 release bundle
+        run: |
+          set -euo pipefail
+          ./gradlew :app:bundleRelease --no-daemon --stacktrace
+          bundle=app/build/outputs/bundle/release/app-release.aab
+          unzip -tq "$bundle"
+          unzip -Z1 "$bundle" > "$RUNNER_TEMP/bundle-entries.txt"
+          grep -Fxq 'base/manifest/AndroidManifest.xml' "$RUNNER_TEMP/bundle-entries.txt"
+          if grep -Eiq '^META-INF/[^/]+\.(SF|RSA|DSA|EC)$' "$RUNNER_TEMP/bundle-entries.txt"; then
+            echo "Verification bundle unexpectedly signed"
+            exit 1
+          fi
 
       - name: Reject incomplete signing settings
         run: |
