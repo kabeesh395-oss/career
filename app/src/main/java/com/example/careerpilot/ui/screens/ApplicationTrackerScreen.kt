@@ -40,6 +40,9 @@ fun ApplicationTrackerScreen(
     val applications by viewModel.jobApplications.collectAsState()
     var draftId by rememberSaveable { mutableStateOf<String?>(null) }
     var savingDraft by remember { mutableStateOf(false) }
+    fun openDraft() {
+        if (draftId == null) draftId = "app_${UUID.randomUUID()}"
+    }
     var selectedFilterStage by remember { mutableStateOf("ALL") }
     var outreachApp by remember { mutableStateOf<JobApplication?>(null) }
     val clipboardManager = LocalClipboardManager.current
@@ -93,7 +96,7 @@ fun ApplicationTrackerScreen(
                 }
 
                 Button(
-                    onClick = { if (draftId == null) draftId = "app_${UUID.randomUUID()}" },
+                    onClick = ::openDraft,
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.testTag("add_application_button")
@@ -190,7 +193,7 @@ fun ApplicationTrackerScreen(
                     title = "No Applications in Pipeline",
                     description = "Track your job applications, interviews, and recruiter follow-ups. Tap 'Add Job' to log your first target position.",
                     actionLabel = "Add First Job",
-                    onActionClick = { showAddDialog = true },
+                    onActionClick = ::openDraft,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
