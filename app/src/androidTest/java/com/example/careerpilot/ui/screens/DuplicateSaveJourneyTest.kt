@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -60,6 +62,7 @@ class DuplicateSaveJourneyTest {
         val file = "duplicate-job-${UUID.randomUUID()}.db"
         val draft = JobApplication(
             id = "qa-original-draft",
+            userId = user,
             company = "QA Example Organization",
             roleTitle = "Android Engineer",
             stage = "APPLIED",
@@ -72,10 +75,13 @@ class DuplicateSaveJourneyTest {
             val db = Room.databaseBuilder(context, AppDatabase::class.java, file).build()
             try {
                 val repo = repository(db)
-                repo.addJobApplication(draft)
-                repo.updateJobApplicationStage(draft, "SCREENING")
+                assertTrue(repo.addJobApplication(draft))
+                // The tracker edits the owner-tagged row it reads from the current workspace.
+                val persisted = db.careerDao().getJobApplications(user).single()
+                assertTrue(repo.updateJobApplicationStage(persisted, "SCREENING"))
                 List(2) { async { repo.addJobApplication(draft) } }.awaitAll()
-                repo.addJobApplication(draft.copy(id = "qa-intentional-second-draft"))
+                    .forEach { assertFalse(it) }
+                assertTrue(repo.addJobApplication(draft.copy(id = "qa-intentional-second-draft")))
             } finally {
                 db.close()
             }
