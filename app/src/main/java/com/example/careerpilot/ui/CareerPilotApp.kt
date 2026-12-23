@@ -7,14 +7,23 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import android.app.Activity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -92,7 +101,7 @@ private fun screenTitleFor(route: String?): String = when (route) {
     else -> "CareerPilot"
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun CareerPilotApp(
     viewModel: CareerViewModel = viewModel()
@@ -115,6 +124,28 @@ fun CareerPilotApp(
 
     val isDashboard = currentRoute == Screen.Dashboard.route
     val isSubScreen = !primaryRoutes.contains(currentRoute)
+    val authUser by viewModel.authUserState.collectAsState()
+    val authLoading by viewModel.isAnalyzing.collectAsState()
+    var localProfileOpen by rememberSaveable { mutableStateOf(false) }
+    val isLoginPage = currentRoute == Screen.Profile.route && !authUser.isAuthenticated && !localProfileOpen
+    LaunchedEffect(currentRoute, authUser.isAuthenticated) {
+        if (currentRoute != Screen.Profile.route || authUser.isAuthenticated) localProfileOpen = false
+    }
+    // The sign-in image is always dark; keep system glyphs readable and restore the app theme on exit.
+    val darkTheme = isSystemInDarkTheme()
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            (view.context as? Activity)?.window?.let { window ->
+                val barColor = if (isLoginPage) Color.Transparent else if (darkTheme) DarkBgBase else LightBgBase
+                window.statusBarColor = barColor.toArgb()
+                window.navigationBarColor = barColor.toArgb()
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !darkTheme && !isLoginPage
+                controller.isAppearanceLightNavigationBars = !darkTheme && !isLoginPage
+            }
+        }
+    }
 
     if (showSplashScreen) {
         CareerHubSplashScreen(
@@ -124,79 +155,84 @@ fun CareerPilotApp(
         MotionGlassAuroraBackdrop {
             Scaffold(
                 containerColor = Color.Transparent,
+                contentWindowInsets = if (isLoginPage) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
                 topBar = {
-                    val topDividerColor = BorderSubtle
-                    TopAppBar(
-                        title = {
-                            if (isDashboard) {
-                                EditorialBrandTitle()
-                            } else {
-                                Text(
-                                    text = screenTitleFor(currentRoute),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                )
-                            }
-                        },
-                        navigationIcon = {
-                            if (isSubScreen) {
-                                IconButton(
-                                    onClick = { navController.popBackStack() }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back",
-                                        tint = TextPrimary
+                    if (!isLoginPage) {
+                        val topDividerColor = BorderSubtle
+                        TopAppBar(
+                            title = {
+                                if (isDashboard) {
+                                    EditorialBrandTitle()
+                                } else {
+                                    Text(
+                                        text = screenTitleFor(currentRoute),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
                                     )
                                 }
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = if (isDashboard) editorialPaper() else BgSurface,
-                            titleContentColor = if (isDashboard) editorialInk() else TextPrimary
-                        ),
-                        modifier = Modifier.drawBehind {
-                            drawLine(
-                                color = topDividerColor,
-                                start = Offset(0f, size.height),
-                                end = Offset(size.width, size.height),
-                                strokeWidth = 1.dp.toPx()
-                            )
-                        },
-                        actions = {
-                            if (isDashboard) {
-                                IconButton(
-                                    onClick = { viewModel.triggerCloudSync() },
-                                    modifier = Modifier.testTag("topbar_sync_btn")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CloudSync,
-                                        contentDescription = "Cloud Sync",
-                                        tint = SuccessGreen,
-                                        modifier = Modifier.size(Dimens.IconLg)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        navController.navigate(Screen.Profile.route) {
-                                            launchSingleTop = true
-                                        }
+                            },
+                            navigationIcon = {
+                                if (isSubScreen) {
+                                    IconButton(
+                                        onClick = { navController.popBackStack() }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = "Back",
+                                            tint = TextPrimary
+                                        )
                                     }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.AccountCircle,
-                                        contentDescription = "Profile",
-                                        tint = TextSecondary,
-                                        modifier = Modifier.size(Dimens.IconLg)
-                                    )
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = if (isDashboard) editorialPaper() else BgSurface,
+                                titleContentColor = if (isDashboard) editorialInk() else TextPrimary
+                            ),
+                            modifier = Modifier.drawBehind {
+                                drawLine(
+                                    color = topDividerColor,
+                                    start = Offset(0f, size.height),
+                                    end = Offset(size.width, size.height),
+                                    strokeWidth = 1.dp.toPx()
+                                )
+                            },
+                            actions = {
+                                if (isDashboard) {
+                                    IconButton(
+                                        onClick = { viewModel.triggerCloudSync() },
+                                        modifier = Modifier.testTag("topbar_sync_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CloudSync,
+                                            contentDescription = "Cloud Sync",
+                                            tint = SuccessGreen,
+                                            modifier = Modifier.size(Dimens.IconLg)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            navController.navigate(Screen.Profile.route) {
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        modifier = Modifier.semantics { testTagsAsResourceId = true }
+                                            .testTag("topbar_profile_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AccountCircle,
+                                            contentDescription = "Profile",
+                                            tint = TextSecondary,
+                                            modifier = Modifier.size(Dimens.IconLg)
+                                        )
+                                    }
                                 }
                             }
-                        }
-                    )
+                        )
+                    }
                 },
                 bottomBar = {
-                    EditorialNavigationBar(
+                    if (!isLoginPage) EditorialNavigationBar(
                         selectedRoute = if (hubChildRoutes.contains(currentRoute)) Screen.Hub.route else currentRoute,
                         onSelect = { route ->
                             if (currentRoute != route) {
@@ -289,7 +325,18 @@ fun CareerPilotApp(
                     IntegrationsScreen(viewModel = viewModel)
                 }
                 composable(Screen.Profile.route) {
-                    ProfileScreen(viewModel = viewModel)
+                    if (!authUser.isAuthenticated && !localProfileOpen) {
+                        CareerLoginScreen(
+                            loading = authLoading,
+                            onEmailSignIn = viewModel::signInWithEmail,
+                            onEmailSignUp = viewModel::signUpWithEmail,
+                            onGoogleSignIn = { viewModel.signInWithGoogle() },
+                            onContinueLocal = { localProfileOpen = true },
+                            onBack = { navController.popBackStack() }
+                        )
+                    } else {
+                        ProfileScreen(viewModel = viewModel, onOpenAuth = { localProfileOpen = false })
+                    }
                 }
                 composable(Screen.Applications.route) {
                     ApplicationTrackerScreen(viewModel = viewModel)

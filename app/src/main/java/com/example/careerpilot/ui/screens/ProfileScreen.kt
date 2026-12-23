@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -18,13 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.careerpilot.data.repository.BenchmarkCatalog
@@ -36,7 +31,8 @@ import com.example.careerpilot.ui.viewmodel.CareerViewModel
 @Composable
 fun ProfileScreen(
     viewModel: CareerViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenAuth: () -> Unit = {}
 ) {
     val profile by viewModel.userProfile.collectAsState()
     val authUser by viewModel.authUserState.collectAsState()
@@ -79,17 +75,6 @@ fun ProfileScreen(
 
         // Firebase Auth & Cloud Firestore Persistence Hero
         item {
-            var authMode by remember { mutableIntStateOf(0) } // 0: Sign In, 1: Sign Up
-            var authEmail by remember { mutableStateOf("") }
-            var authPassword by remember { mutableStateOf("") }
-            var authName by remember { mutableStateOf("") }
-            var passwordVisible by remember { mutableStateOf(false) }
-
-            var authEmailError by remember { mutableStateOf<String?>(null) }
-            var authPasswordError by remember { mutableStateOf<String?>(null) }
-            var authNameError by remember { mutableStateOf<String?>(null) }
-            val focusManager = LocalFocusManager.current
-
             AnimatedGlowingGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -158,234 +143,18 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 if (!authUser.isAuthenticated) {
-                    // Auth Mode Selector
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(BgCard)
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                authMode = 0
-                                authEmailError = null
-                                authPasswordError = null
-                                authNameError = null
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (authMode == 0) PrimaryBlue else Color.Transparent,
-                                contentColor = if (authMode == 0) Color.White else TextSecondary
-                            ),
-                            shape = RoundedCornerShape(6.dp),
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 6.dp)
-                        ) {
-                            Text("Sign In", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Button(
-                            onClick = {
-                                authMode = 1
-                                authEmailError = null
-                                authPasswordError = null
-                                authNameError = null
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (authMode == 1) PrimaryBlue else Color.Transparent,
-                                contentColor = if (authMode == 1) Color.White else TextSecondary
-                            ),
-                            shape = RoundedCornerShape(6.dp),
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 6.dp)
-                        ) {
-                            Text("Create Account", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
+                    Text(
+                        text = "You are working on this device. Sign in if you want to connect a cloud account.",
+                        style = MaterialTheme.typography.bodyMedium, color = TextSecondary
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
-
-                    if (authMode == 1) {
-                        OutlinedTextField(
-                            value = authName,
-                            onValueChange = {
-                                authName = it
-                                if (authNameError != null && it.isNotBlank()) authNameError = null
-                            },
-                            label = { Text("Your Full Name", fontSize = 12.sp) },
-                            placeholder = { Text("e.g. Alex Morgan", fontSize = 12.sp) },
-                            singleLine = true,
-                            isError = authNameError != null,
-                            supportingText = if (authNameError != null) {
-                                { Text(authNameError!!, color = DangerRed, fontSize = 11.sp) }
-                            } else null,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Next
-                            ),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = PrimaryBlue,
-                                unfocusedBorderColor = BorderSubtle,
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
-                                errorBorderColor = DangerRed
-                            ),
-                            modifier = Modifier.fillMaxWidth().testTag("auth_name_field")
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-
-                    OutlinedTextField(
-                        value = authEmail,
-                        onValueChange = {
-                            authEmail = it
-                            if (authEmailError != null && it.isNotBlank()) authEmailError = null
-                        },
-                        label = { Text("Email Address", fontSize = 12.sp) },
-                        placeholder = { Text("engineer@careerhub.io", fontSize = 12.sp) },
-                        singleLine = true,
-                        isError = authEmailError != null,
-                        supportingText = if (authEmailError != null) {
-                            { Text(authEmailError!!, color = DangerRed, fontSize = 11.sp) }
-                        } else null,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Email,
-                            imeAction = ImeAction.Next
-                        ),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryBlue,
-                            unfocusedBorderColor = BorderSubtle,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary,
-                            errorBorderColor = DangerRed
-                        ),
-                        modifier = Modifier.fillMaxWidth().testTag("auth_email_field")
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    OutlinedTextField(
-                        value = authPassword,
-                        onValueChange = {
-                            authPassword = it
-                            if (authPasswordError != null && it.isNotBlank()) authPasswordError = null
-                        },
-                        label = { Text("Password", fontSize = 12.sp) },
-                        placeholder = { Text("••••••••", fontSize = 12.sp) },
-                        singleLine = true,
-                        isError = authPasswordError != null,
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            IconButton(
-                                onClick = { passwordVisible = !passwordVisible },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        },
-                        supportingText = if (authPasswordError != null) {
-                            { Text(authPasswordError!!, color = DangerRed, fontSize = 11.sp) }
-                        } else null,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = { focusManager.clearFocus() }
-                        ),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryBlue,
-                            unfocusedBorderColor = BorderSubtle,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary,
-                            errorBorderColor = DangerRed
-                        ),
-                        modifier = Modifier.fillMaxWidth().testTag("auth_password_field")
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Button(
+                        onClick = onOpenAuth,
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile_open_auth")
                     ) {
-                        Button(
-                            onClick = {
-                                val emailClean = authEmail.trim()
-                                val passClean = authPassword.trim()
-                                val nameClean = authName.trim()
-
-                                var hasError = false
-                                if (authMode == 1 && nameClean.isBlank()) {
-                                    authNameError = "Please enter your name"
-                                    hasError = true
-                                } else {
-                                    authNameError = null
-                                }
-
-                                if (emailClean.isBlank()) {
-                                    authEmailError = "Email is required"
-                                    hasError = true
-                                } else if (!emailClean.contains("@") || !emailClean.contains(".")) {
-                                    authEmailError = "Please enter a valid email address"
-                                    hasError = true
-                                } else {
-                                    authEmailError = null
-                                }
-
-                                if (passClean.isBlank()) {
-                                    authPasswordError = "Password is required"
-                                    hasError = true
-                                } else if (passClean.length < 6) {
-                                    authPasswordError = "Password must be at least 6 characters"
-                                    hasError = true
-                                } else {
-                                    authPasswordError = null
-                                }
-
-                                if (!hasError) {
-                                    focusManager.clearFocus()
-                                    if (authMode == 0) {
-                                        viewModel.signInWithEmail(emailClean, passClean)
-                                    } else {
-                                        viewModel.signUpWithEmail(nameClean, emailClean, passClean)
-                                    }
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 44.dp)
-                                .testTag("email_auth_submit_button")
-                        ) {
-                            Text(
-                                text = if (authMode == 0) "Sign In" else "Create Free Account",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = { viewModel.signInWithGoogle() },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
-                            border = BorderStroke(1.dp, BorderSubtle),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 44.dp)
-                                .testTag("google_signin_button")
-                        ) {
-                            Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = PrimaryBlueGlow)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Google Sign-In", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                        Text("Sign in or create account", fontWeight = FontWeight.SemiBold)
                     }
                 } else {
                     // Authenticated state: sync controls
