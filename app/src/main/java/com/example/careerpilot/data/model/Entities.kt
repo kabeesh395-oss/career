@@ -136,7 +136,9 @@ data class InterviewAnswer(
     val technicalScore: Int,
     val feedback: String,
     val suggestedImprovement: String,
-    val submittedAt: Long = System.currentTimeMillis()
+    val submittedAt: Long = System.currentTimeMillis(),
+    val conversationReply: String? = null,
+    val conversationReplyIsQuestion: Boolean? = null
 )
 
 @Entity(tableName = "learning_resources")
@@ -216,9 +218,9 @@ data class NextBestAction(
     val ctaText: String
 )
 
-@Entity(tableName = "audit_issues")
+@Entity(tableName = "audit_issues", primaryKeys = ["userId", "id"])
 data class AuditIssue(
-    @PrimaryKey val id: String,
+    val id: String,
     val userId: String = "legacy_user",
     val ruleId: String,
     val category: String, // "Resume Quality", "Skill Depth", "Production Evidence", "GitHub Evidence", "Mock Interview", "System Design", "ATS Compatibility"

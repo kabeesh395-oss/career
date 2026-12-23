@@ -10,6 +10,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.math.max
@@ -181,9 +182,16 @@ class CareerRepository(
         if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getRecentAnalyticsFlow(uid)
     }
 
+    private fun resolveAuditOwner(uid: String?): String? =
+        uid?.takeIf { it.isNotBlank() } ?: offlineCareerOwner
+
+    fun currentAuditOwner(): String? = resolveAuditOwner(userIdProvider())
+
+    val auditOwnerFlow: Flow<String?> = userIdFlow.map(::resolveAuditOwner)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val auditIssuesFlow: Flow<List<AuditIssue>> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getAuditIssuesFlow(uid)
+    val auditIssuesFlow: Flow<List<AuditIssue>> = auditOwnerFlow.flatMapLatest { owner ->
+        if (owner == null) flowOf(emptyList()) else dao.getAuditIssuesFlow(owner)
     }
 
     val jobPostingsFlow: Flow<List<TargetJobPosting>> = dao.getJobPostingsFlow()
@@ -367,61 +375,44 @@ class CareerRepository(
     }
 
     suspend fun recalibrateAudit(userId: String? = null): AuditScoreSummary = withContext(Dispatchers.IO) {
-        val uid = userId ?: currentUid()
+        val uid = userId ?: currentAuditOwner() ?: return@withContext AuditScoreSummary()
         val profile = dao.getUserProfile(uid)
         val skills = dao.getUserSkills(uid)
         val projects = dao.getProjects(uid)
         val latestResume = dao.getLatestResumeAudit(uid)
         val interviewAnswers = dao.getAllInterviewAnswers(uid)
         val integrations = dao.getIntegrations(uid)
-        val existingIssues = dao.getAuditIssues(uid)
 
-        val (newIssues, summary) = AuditEngine.evaluateCandidate(
-            profile = profile,
-            skills = skills,
-            projects = projects,
-            latestResume = latestResume,
-            interviewAnswers = interviewAnswers,
-            integrations = integrations,
-            existingIssues = existingIssues
-        )
-
-        dao.clearAuditIssues(uid)
-        val userIssues = newIssues.map { it.copy(userId = uid) }
-        dao.insertAuditIssues(userIssues)
-
-        dao.insertAnalyticsEvent(
-            AnalyticsEvent(
-                userId = uid,
-                eventName = "Audit Recalibrated",
-                detail = "Net Readiness: ${summary.netAuditScore}% (${summary.totalDemerits} demerits, ${summary.criticalCount} critical, ${summary.highCount} high)"
+        dao.refreshAuditIssues(uid) { existingIssues ->
+            AuditEngine.evaluateCandidate(
+                profile = profile,
+                skills = skills,
+                projects = projects,
+                latestResume = latestResume,
+                interviewAnswers = interviewAnswers,
+                integrations = integrations,
+                existingIssues = existingIssues
             )
-        )
-
-        summary
+        }
     }
 
-    suspend fun updateAuditIssueStatus(issueId: String, newStatus: String) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        val issue = dao.getAuditIssue(issueId, uid)
-        if (issue != null) {
-            val updated = issue.copy(
-                status = newStatus,
-                scoreImpact = if (newStatus == "RESOLVED") 0 else issue.scoreImpact,
-                updatedAt = System.currentTimeMillis()
-            )
-            dao.updateAuditIssue(updated)
-            recalibrateAudit(uid)
-
+    suspend fun updateAuditIssueStatus(issueId: String, newStatus: String, expectedOwner: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val uid = currentAuditOwner()
+            if (uid != expectedOwner) return@withContext false
+            val issue = dao.getAuditIssue(issueId, expectedOwner) ?: return@withContext false
+            val updated = dao.setAuditIssueStatus(issueId, expectedOwner, newStatus, System.currentTimeMillis())
+            if (updated == 0) return@withContext false
+            recalibrateAudit(expectedOwner)
             dao.insertAnalyticsEvent(
                 AnalyticsEvent(
-                    userId = uid,
+                    userId = expectedOwner,
                     eventName = "Audit Issue Status Updated",
                     detail = "${issue.title} -> $newStatus"
                 )
             )
+            true
         }
-    }
 
     suspend fun updateProfile(profile: UserProfile) = withContext(Dispatchers.IO) {
         val uid = currentUid()

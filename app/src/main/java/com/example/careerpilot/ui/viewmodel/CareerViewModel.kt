@@ -111,6 +111,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     val integrations: StateFlow<List<IntegrationAccount>>
     val recentAnalytics: StateFlow<List<AnalyticsEvent>>
     val auditIssues: StateFlow<List<AuditIssue>>
+    val auditOwner: StateFlow<String?>
     val jobPostings: StateFlow<List<TargetJobPosting>>
     val jobMatches: StateFlow<List<JobMatchResult>>
     val jobApplications: StateFlow<List<JobApplication>>
@@ -247,6 +248,9 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         recentAnalytics = repository.recentAnalyticsFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
         )
+        auditOwner = repository.auditOwnerFlow.stateIn(
+            viewModelScope, SharingStarted.Eagerly, repository.currentAuditOwner()
+        )
         auditIssues = repository.auditIssuesFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
         )
@@ -369,31 +373,36 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun recalibrateAudit() {
+        val owner = repository.currentAuditOwner() ?: return
         viewModelScope.launch {
             _isAnalyzing.value = true
             try {
-                val summary = repository.recalibrateAudit()
+                val summary = repository.recalibrateAudit(owner)
+                if (repository.currentAuditOwner() != owner) return@launch
                 _auditSummary.value = summary
                 refreshNextBestAction()
                 _userMessage.value = "Red flag audit refreshed. Net readiness: ${summary.netAuditScore}%."
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _userMessage.value = "Recalibration failed: ${e.message}"
+                if (repository.currentAuditOwner() == owner) {
+                    _userMessage.value = "Recalibration failed: ${e.message}"
+                }
             } finally {
                 _isAnalyzing.value = false
             }
         }
     }
 
-    fun updateAuditIssueStatus(issueId: String, newStatus: String) {
+    fun updateAuditIssueStatus(issueId: String, newStatus: String, owner: String) {
         viewModelScope.launch {
-            repository.updateAuditIssueStatus(issueId, newStatus)
-            refreshNextBestAction()
-            _userMessage.value = "Issue status updated to $newStatus."
+            if (repository.updateAuditIssueStatus(issueId, newStatus, owner) &&
+                repository.currentAuditOwner() == owner
+            ) {
+                refreshNextBestAction()
+                _userMessage.value = "Issue status updated to $newStatus."
+            }
         }
-    }
-
-    fun resolveAuditIssue(issueId: String) {
-        updateAuditIssueStatus(issueId, "RESOLVED")
     }
 
     fun refreshNextBestAction() {

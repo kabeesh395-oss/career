@@ -51,7 +51,11 @@ fun AuditCenterScreen(
     viewModel: CareerViewModel,
     onNavigate: (String) -> Unit = {}
 ) {
-    val auditIssues by viewModel.auditIssues.collectAsState()
+    val observedAuditIssues by viewModel.auditIssues.collectAsState()
+    val auditOwner by viewModel.auditOwner.collectAsState()
+    val auditIssues = remember(observedAuditIssues, auditOwner) {
+        observedAuditIssues.filter { it.userId == auditOwner }
+    }
     val auditSummary by viewModel.auditSummary.collectAsState()
     val userProfile by viewModel.userProfile.collectAsState()
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
@@ -59,8 +63,8 @@ fun AuditCenterScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedSeverityFilter by remember { mutableStateOf("ALL") }
     var selectedCategoryFilter by remember { mutableStateOf("ALL") }
-    var selectedIssueForDetail by remember { mutableStateOf<AuditIssue?>(null) }
-    var showExplainabilitySheet by remember { mutableStateOf(false) }
+    var selectedIssueForDetail by remember(auditOwner) { mutableStateOf<AuditIssue?>(null) }
+    var showExplainabilitySheet by remember(auditOwner) { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
 
@@ -303,7 +307,7 @@ fun AuditCenterScreen(
                         onInspectClick = { selectedIssueForDetail = issue },
                         onStartFix = { onNavigate(issue.targetRoute) },
                         onStatusChange = { newStatus ->
-                            viewModel.updateAuditIssueStatus(issue.id, newStatus)
+                            viewModel.updateAuditIssueStatus(issue.id, newStatus, issue.userId)
                         }
                     )
                 }
@@ -325,7 +329,7 @@ fun AuditCenterScreen(
                 onNavigate(issue.targetRoute)
             },
             onStatusChange = { newStatus ->
-                viewModel.updateAuditIssueStatus(issue.id, newStatus)
+                viewModel.updateAuditIssueStatus(issue.id, newStatus, issue.userId)
                 selectedIssueForDetail = issue.copy(status = newStatus)
             }
         )
