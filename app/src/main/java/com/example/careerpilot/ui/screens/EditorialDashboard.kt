@@ -1,5 +1,6 @@
 package com.example.careerpilot.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -8,18 +9,19 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.MicNone
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -27,9 +29,9 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -76,7 +78,7 @@ internal fun EditorialDashboardIntro(
 ) {
     val ink = editorialInk()
     val secondary = editorialSecondary()
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
                 "Your next move.",
@@ -97,7 +99,7 @@ internal fun EditorialDashboardIntro(
         if (!hasReadinessScore) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val illustrationFits = maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.25f
-                val illustrationSide = (maxWidth * .41f).coerceAtMost(148.dp)
+                val illustrationSide = (maxWidth * .40f).coerceAtMost(136.dp)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -126,14 +128,14 @@ internal fun EditorialDashboardIntro(
                     style = MaterialTheme.typography.bodyMedium, color = secondary
                 )
                 Spacer(Modifier.height(5.dp))
-                EditorialReadinessSteps()
+                EditorialReadinessSteps(onNavigate)
             }
             Column {
                 HorizontalDivider(color = editorialDivider())
-                EditorialActionRow("Audit resume", "Check for resume and skill gaps.", Icons.Default.Description,
+                EditorialActionRow("Audit resume", "Check for resume and skill gaps.", R.drawable.ic_editorial_resume_scan,
                     modifier = Modifier.testTag("editorial_resume_action"), onClick = { onNavigate("resume") })
                 HorizontalDivider(color = editorialDivider())
-                EditorialActionRow("Practice interview", "Build confidence with realistic questions.", Icons.Default.MicNone,
+                EditorialActionRow("Practice interview", "Build confidence with realistic questions.", R.drawable.ic_editorial_interview_wave,
                     modifier = Modifier.testTag("editorial_interview_action"), onClick = { onNavigate("interview") })
             }
         }
@@ -160,46 +162,60 @@ private fun EditorialCompass(modifier: Modifier, animate: Boolean) {
     )
 }
 
+private data class EditorialStep(val label: String, val route: String, val icon: Int)
+
 @Composable
-private fun EditorialReadinessSteps() {
+private fun EditorialReadinessSteps(onNavigate: (String) -> Unit) {
     val divider = editorialDivider()
     val accent = editorialAccent()
     val secondary = editorialSecondary()
-    val steps = listOf("Assessment" to Icons.Default.Assessment, "Evidence" to Icons.Default.Layers,
-        "Plan" to Icons.Default.LocationOn)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // At larger text scale allow the diagram's labels to wrap without clipping.
-        Column {
-            Box(Modifier.fillMaxWidth().height(44.dp)) {
-                Canvas(Modifier.fillMaxSize()) {
-                    drawLine(divider,
-                        androidx.compose.ui.geometry.Offset(size.width / 6f, size.height / 2f),
-                        androidx.compose.ui.geometry.Offset(size.width * 5f / 6f, size.height / 2f),
-                        strokeWidth = 1.5.dp.toPx())
-                }
-                Row(Modifier.fillMaxSize()) {
-                    steps.forEachIndexed { index, (_, icon) ->
-                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                            Box(
-                                Modifier.size(42.dp).clip(CircleShape)
-                                    .background(if (index == 0) EditorialButton else editorialPaper())
-                                    .then(if (index == 0) Modifier else Modifier.border(1.5.dp, divider, CircleShape)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(icon, contentDescription = null,
-                                    tint = if (index == 0) Color.White else secondary,
-                                    modifier = Modifier.size(22.dp))
-                            }
-                        }
+    val steps = listOf(
+        EditorialStep("Assessment", "career", R.drawable.ic_editorial_assessment),
+        EditorialStep("Evidence", "audit", R.drawable.ic_editorial_evidence),
+        EditorialStep("Plan", "roadmap", R.drawable.ic_editorial_plan)
+    )
+    Box(Modifier.fillMaxWidth()) {
+        Canvas(Modifier.fillMaxWidth().height(44.dp)) {
+            drawLine(divider,
+                androidx.compose.ui.geometry.Offset(size.width / 6f, size.height / 2f),
+                androidx.compose.ui.geometry.Offset(size.width * 5f / 6f, size.height / 2f),
+                strokeWidth = 1.dp.toPx())
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            steps.forEachIndexed { index, step ->
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val hovered by interaction.collectIsHoveredAsState()
+                val emphasized = index == 0
+                val tint = if (emphasized || hovered || pressed) accent else secondary
+                val tileColor by animateColorAsState(
+                    targetValue = tint.copy(alpha = if (pressed) .23f else if (hovered) .17f else if (emphasized) .13f else .07f)
+                        .compositeOver(editorialPaper()),
+                    animationSpec = tween(140), label = "stepTint"
+                )
+                Column(
+                    Modifier.weight(1f).heightIn(min = 62.dp)
+                        .clip(RoundedCornerShape(13.dp)).testTag("editorial_step_${step.route}")
+                        .hoverable(interaction)
+                        .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button) {
+                            onNavigate(step.route)
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        Modifier.size(44.dp).clip(RoundedCornerShape(13.dp))
+                            .background(tileColor)
+                            .border(1.dp, tint.copy(alpha = if (emphasized) .32f else .14f), RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(painterResource(step.icon), contentDescription = null,
+                            tint = tint, modifier = Modifier.size(27.dp))
                     }
-                }
-            }
-            Spacer(Modifier.height(5.dp))
-            Row(Modifier.fillMaxWidth()) {
-                steps.forEachIndexed { index, (label, _) ->
-                    Text(label, modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
-                        fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (index == 0) accent else secondary, style = MaterialTheme.typography.labelSmall)
+                    Text(step.label, modifier = Modifier.padding(horizontal = 2.dp), textAlign = TextAlign.Center,
+                        fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (emphasized) accent else secondary, style = MaterialTheme.typography.labelMedium,
+                        letterSpacing = .1.sp)
                 }
             }
         }
@@ -210,20 +226,35 @@ private fun EditorialReadinessSteps() {
 internal fun EditorialActionRow(
     title: String,
     subtitle: String,
-    icon: ImageVector,
+    icon: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val accent = editorialAccent()
+    val tint by animateColorAsState(
+        targetValue = accent.copy(alpha = if (pressed) .23f else if (hovered) .17f else .09f)
+            .compositeOver(editorialPaper()),
+        animationSpec = tween(140), label = "actionTint"
+    )
     Row(modifier.fillMaxWidth().heightIn(min = 60.dp)
-        .clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
+        .clip(RoundedCornerShape(10.dp))
+        .hoverable(interaction)
+        .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onClick)
+        .padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, contentDescription = null, tint = editorialAccent(), modifier = Modifier.size(27.dp))
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(tint),
+            contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = accent, modifier = Modifier.size(27.dp))
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = editorialInk())
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = editorialSecondary())
         }
         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null,
-            tint = editorialSecondary(), modifier = Modifier.size(20.dp))
+            tint = editorialSecondary(), modifier = Modifier.size(18.dp))
     }
 }

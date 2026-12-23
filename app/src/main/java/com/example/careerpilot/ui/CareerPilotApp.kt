@@ -1,9 +1,6 @@
 package com.example.careerpilot.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -132,12 +129,7 @@ fun CareerPilotApp(
                     TopAppBar(
                         title = {
                             if (isDashboard) {
-                                Row(verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    CareerHubLogo(size = 28.dp, iconOnly = true)
-                                    Text("Career Hub", style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold, color = editorialInk())
-                                }
+                                EditorialBrandTitle()
                             } else {
                                 Text(
                                     text = screenTitleFor(currentRoute),
@@ -204,66 +196,19 @@ fun CareerPilotApp(
                     )
                 },
                 bottomBar = {
-                    val navDividerColor = BorderSubtle
-                    NavigationBar(
-                        containerColor = if (isDashboard) editorialPaper() else BgSurface,
-                        tonalElevation = 0.dp,
-                        modifier = Modifier.drawBehind {
-                            drawLine(
-                                color = navDividerColor,
-                                start = Offset(0f, 0f),
-                                end = Offset(size.width, 0f),
-                                strokeWidth = 1.dp.toPx()
-                            )
-                        }
-                    ) {
-                    primaryNavItems.forEach { screen ->
-                        val selected = currentRoute == screen.route ||
-                            (screen == Screen.Hub && hubChildRoutes.contains(currentRoute))
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (selected) 1.12f else 1f,
-                            animationSpec = spring(stiffness = 700f, dampingRatio = 0.85f),
-                            label = "navigationIconScale"
-                        )
-                        val selectedAccent = if (isDashboard) editorialAccent()
-                        else if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF93C5FD) else PrimaryBlue
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (currentRoute != screen.route) {
-                                    navController.navigate(screen.route) {
-                                        popUpTo(Screen.Dashboard.route) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
+                    EditorialNavigationBar(
+                        selectedRoute = if (hubChildRoutes.contains(currentRoute)) Screen.Hub.route else currentRoute,
+                        onSelect = { route ->
+                            if (currentRoute != route) {
+                                navController.navigate(route) {
+                                    popUpTo(Screen.Dashboard.route) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = screen.icon,
-                                    contentDescription = screen.title,
-                                    modifier = Modifier.scale(iconScale)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = screen.title,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = selectedAccent,
-                                selectedTextColor = selectedAccent,
-                                indicatorColor = PrimaryBlue.copy(alpha = 0.15f),
-                                unselectedIconColor = if (isDashboard) editorialSecondary() else TextSecondary,
-                                unselectedTextColor = if (isDashboard) editorialSecondary() else TextSecondary
-                            ),
-                            modifier = Modifier.testTag("nav_${screen.route}")
-                        )
-                    }
-                }
-            },
+                            }
+                        }
+                    )
+                },
             snackbarHost = { SnackbarHost(snackbarHostState) }
         ) { innerPadding ->
             NavHost(
