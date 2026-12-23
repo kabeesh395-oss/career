@@ -1,4 +1,4 @@
-name: Career Hub app draft isolated validation
+name: Career Hub application draft emulator validation
 on:
   push:
     branches: [dot/application-draft-validation-20261223]
