@@ -17,7 +17,7 @@ class BauhausDashboardTest {
     val compose = createComposeRule()
 
     @Test
-    fun staticHeroStillDisplaysWorkspaceAndTarget() {
+    fun redesignedHeroDisplaysWorkspaceAndTarget() {
         compose.setContent {
             MaterialTheme {
                 BauhausDashboardHero(
@@ -27,9 +27,10 @@ class BauhausDashboardTest {
                 )
             }
         }
-        compose.onNodeWithText("Your career workspace").assertIsDisplayed()
+        compose.onNodeWithText("CAREER HUB  /  YOUR NEXT MOVE").assertIsDisplayed()
         compose.onNodeWithText("Welcome, Kabeesh").assertIsDisplayed()
         compose.onNodeWithText("Android Developer").assertIsDisplayed()
+        compose.onNodeWithText("Build evidence. Find your next step.").assertIsDisplayed()
     }
 
     @Test
