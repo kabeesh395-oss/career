@@ -6,10 +6,17 @@ import { AnalyticsService } from '../services/analytics.service.js';
 const router = Router();
 router.use(authenticate);
 
-const TrackEventSchema = z.object({
-  eventName: z.string().min(1, 'Event name is required'),
-  eventData: z.record(z.string(), z.any()).optional(),
-  idempotencyKey: z.string().optional()
+export const TrackEventSchema = z.object({
+  eventName: z.string().trim().min(1, 'Event name is required').max(80, 'Event name must be 80 characters or fewer'),
+  eventData: z.record(z.string(), z.unknown()).optional().refine(
+    data => {
+      if (data === undefined) return true;
+      const serialized = JSON.stringify(data);
+      return serialized !== undefined && Buffer.byteLength(serialized, 'utf8') <= 8192;
+    },
+    'Event data must not exceed 8 KiB'
+  ),
+  idempotencyKey: z.string().max(128, 'Idempotency key must be 128 characters or fewer').optional()
 });
 
 // GET /api/analytics/dashboard
@@ -34,7 +41,7 @@ router.post('/event', (req: AuthenticatedRequest, res: Response, next) => {
   } catch (err: any) {
     if (err.name === 'ZodError') {
       return res.status(422).json({
-        error: { code: 'VALIDATION_ERROR', message: err.errors.map((e: any) => e.message).join(', ') }
+        error: { code: 'VALIDATION_ERROR', message: err.issues.map((e: any) => e.message).join(', ') }
       });
     }
     next(err);

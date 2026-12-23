@@ -9,16 +9,36 @@ export function getApiBase(): string {
   return '/api';
 }
 
+export function isNativePlatform(): boolean { return Capacitor.isNativePlatform(); }
+
 function getToken(): string | null {
-  return localStorage.getItem('cp_token');
+  return isNativePlatform() ? localStorage.getItem('cp_token') : null;
+}
+
+function getCsrfToken(): string | null {
+  if (typeof sessionStorage !== 'undefined') {
+    const stored = sessionStorage.getItem('cp_csrf_token');
+    if (stored) return stored;
+  }
+  if (typeof document === 'undefined') return null;
+  const entry = document.cookie.split(';').map(value => value.trim()).find(value => value.startsWith('cp_csrf='));
+  if (!entry) return null;
+  try { return decodeURIComponent(entry.slice('cp_csrf='.length)); }
+  catch { return null; }
+}
+
+function captureCsrfToken(response: Response): void {
+  const token = response.headers.get('x-csrf-token');
+  if (token && typeof sessionStorage !== 'undefined') sessionStorage.setItem('cp_csrf_token', token);
 }
 
 export function setToken(token: string) {
-  localStorage.setItem('cp_token', token);
+  if (isNativePlatform()) localStorage.setItem('cp_token', token);
 }
 
 export function clearToken() {
   localStorage.removeItem('cp_token');
+  if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('cp_csrf_token');
 }
 
 export async function api<T = any>(
@@ -30,9 +50,10 @@ export async function api<T = any>(
     ...(options.headers as Record<string, string> || {}),
   };
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (isNativePlatform()) headers['X-Client-Platform'] = 'native';
+  const csrfToken = getCsrfToken();
+  if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
 
   // Don't set Content-Type for FormData (browser sets boundary automatically)
   if (!(options.body instanceof FormData)) {
@@ -41,8 +62,11 @@ export async function api<T = any>(
 
   const res = await fetch(`${getApiBase()}${endpoint}`, {
     ...options,
+    credentials: 'include',
     headers,
   });
+
+  captureCsrfToken(res);
 
   if (res.status === 401) {
     clearToken();
@@ -80,3 +104,31 @@ export async function api<T = any>(
   return data as T;
 }
 
+export async function apiBlob(endpoint: string): Promise<Blob> {
+  const token = getToken();
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (isNativePlatform()) headers['X-Client-Platform'] = 'native';
+  const csrfToken = getCsrfToken();
+  if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+
+  const response = await fetch(`${getApiBase()}${endpoint}`, { method: 'GET', credentials: 'include', headers });
+  captureCsrfToken(response);
+  if (response.status === 401) {
+    clearToken();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+      window.location.hash = '';
+    }
+    throw new Error('Session expired. Please log in again.');
+  }
+  if (!response.ok) {
+    let message = `Export failed with status ${response.status}.`;
+    try {
+      const payload = await response.json();
+      message = payload?.error?.message || payload?.message || message;
+    } catch { /* keep generic status message */ }
+    throw new Error(message);
+  }
+  return response.blob();
+}

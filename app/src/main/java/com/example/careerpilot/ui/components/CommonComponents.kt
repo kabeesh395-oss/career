@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -39,7 +41,7 @@ import com.example.careerpilot.ui.theme.Dimens
 @Composable
 fun CareerCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(12.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     borderColor: Color = BorderSubtle,
     backgroundColor: Color = BgCard,
     onClick: (() -> Unit)? = null,
@@ -64,19 +66,23 @@ fun CareerCard(
 @Composable
 fun CareerCardHighlight(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(12.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     borderColor: Color = PrimaryBlue.copy(alpha = 0.5f),
     backgroundColor: Color = BgCard,
     accentGlow: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    CareerCard(
-        modifier = modifier,
-        shape = shape,
-        borderColor = borderColor,
-        backgroundColor = backgroundColor,
-        onClick = onClick,
+    // A restrained tonal gradient gives key insights hierarchy without obscuring text.
+    val accent = accentGlow ?: PrimaryBlue
+    val highlight = lerp(backgroundColor, accent, 0.08f)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(highlight, backgroundColor)))
+            .border(Dimens.CardBorderWidth, borderColor, shape)
+            .then(if (onClick != null) Modifier.subtleClickable(onClick = onClick) else Modifier)
+            .padding(Dimens.CardPadding),
         content = content
     )
 }
@@ -87,7 +93,7 @@ fun CareerCardHighlight(
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(12.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     borderColor: Color = BorderSubtle,
     backgroundColor: Color = BgCard,
     glowColor: Color? = null,
@@ -108,7 +114,7 @@ fun GlassCard(
 @Composable
 fun GradientGlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(12.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     startColor: Color = BgCard,
     endColor: Color = BgCard,
     borderColor: Color = BorderSubtle,
@@ -128,7 +134,7 @@ fun GradientGlassCard(
 @Composable
 fun AnimatedGlowingGlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(12.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     backgroundColor: Color = BgCard,
     accentColor: Color = PrimaryBlue,
     onClick: (() -> Unit)? = null,
@@ -147,7 +153,7 @@ fun AnimatedGlowingGlassCard(
 @Composable
 fun MotionGlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(12.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     baseColor: Color = BgCard,
     borderColor: Color = BorderSubtle,
     glowColor: Color? = null,

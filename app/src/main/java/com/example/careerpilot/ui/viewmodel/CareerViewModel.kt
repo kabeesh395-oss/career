@@ -11,11 +11,13 @@ import com.example.careerpilot.data.firebase.FirestoreSyncManager
 import com.example.careerpilot.data.local.AppDatabase
 import com.example.careerpilot.data.model.*
 import com.example.careerpilot.data.remote.gemini.GeminiClient
+import com.example.careerpilot.data.remote.gemini.GeminiConnectivityResult
 import com.example.careerpilot.data.remote.gemini.SearchGroundedResult
 import com.example.careerpilot.data.remote.gemini.SearchGroundingService
 import com.example.careerpilot.data.remote.github.GitHubRepoItem
 import com.example.careerpilot.data.remote.github.GitHubValidationResult
 import com.example.careerpilot.data.repository.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -51,6 +53,8 @@ sealed interface ResumeUploadState {
     ) : ResumeUploadState
 }
 
+private const val DEVICE_LOCAL_CAREER_OWNER = "careerhub_device_local_v1"
+
 class CareerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: CareerRepository
@@ -64,11 +68,25 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     val authUserState: StateFlow<AuthUserState> = authManager.userState
     fun isFirebaseConfigured(): Boolean = authManager.isFirebaseConfigured()
-    val customGeminiApiKey: StateFlow<String> = userPreferencesManager.customGeminiApiKey.stateIn(
+
+    private val offlineCareerOwner = DEVICE_LOCAL_CAREER_OWNER.takeUnless { isFirebaseConfigured() }
+    private val applicationDraftController = ApplicationDraftController(::currentApplicationDraftOwner)
+    internal val applicationDraft = applicationDraftController.draft
+    internal val applicationDraftOwner = authUserState
+        .map { state -> state.uid?.takeIf { state.isAuthenticated && it.isNotBlank() } ?: offlineCareerOwner }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, offlineCareerOwner)
+    private val customGeminiApiKeyValue: StateFlow<String> = userPreferencesManager.customGeminiApiKey.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.Eagerly,
         initialValue = ""
     )
+    val hasCustomGeminiApiKey: StateFlow<Boolean> = customGeminiApiKeyValue
+        .map { it.isNotBlank() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val _geminiConnectivityResult = MutableStateFlow<GeminiConnectivityResult?>(null)
+    val geminiConnectivityResult: StateFlow<GeminiConnectivityResult?> = _geminiConnectivityResult.asStateFlow()
+    private val _isCheckingGeminiConnectivity = MutableStateFlow(false)
+    val isCheckingGeminiConnectivity: StateFlow<Boolean> = _isCheckingGeminiConnectivity.asStateFlow()
     
     private val _cloudSyncStatus = MutableStateFlow(CloudSyncStatus())
     val cloudSyncStatus: StateFlow<CloudSyncStatus> = _cloudSyncStatus.asStateFlow()
@@ -100,6 +118,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     val integrations: StateFlow<List<IntegrationAccount>>
     val recentAnalytics: StateFlow<List<AnalyticsEvent>>
     val auditIssues: StateFlow<List<AuditIssue>>
+    val auditOwner: StateFlow<String?>
     val jobPostings: StateFlow<List<TargetJobPosting>>
     val jobMatches: StateFlow<List<JobMatchResult>>
     val jobApplications: StateFlow<List<JobApplication>>
@@ -129,14 +148,27 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     private val _conversationalMessages = MutableStateFlow<List<ConversationMessage>>(emptyList())
     val conversationalMessages: StateFlow<List<ConversationMessage>> = _conversationalMessages.asStateFlow()
 
+    private val _interviewDraftText = MutableStateFlow("")
+    val interviewDraftText: StateFlow<String> = _interviewDraftText.asStateFlow()
+
     private val _isConversationalMode = MutableStateFlow(true)
     val isConversationalMode: StateFlow<Boolean> = _isConversationalMode.asStateFlow()
 
     private val _currentProbeChallenge = MutableStateFlow<ProbingChallenge?>(null)
     val currentProbeChallenge: StateFlow<ProbingChallenge?> = _currentProbeChallenge.asStateFlow()
 
-    private val _auditSummary = MutableStateFlow(AuditScoreSummary())
-    val auditSummary: StateFlow<AuditScoreSummary> = _auditSummary.asStateFlow()
+    private val _workspaceAuditSummary = MutableStateFlow<WorkspaceAuditSummary?>(null)
+    internal val workspaceAuditSummary = _workspaceAuditSummary.asStateFlow()
+    val auditSummary: StateFlow<AuditScoreSummary>
+
+    internal fun auditOwnerFor(state: AuthUserState): String? =
+        state.uid?.takeIf { state.isAuthenticated && it.isNotBlank() } ?: offlineCareerOwner
+
+    private fun publishAuditSummary(owner: String, summary: AuditScoreSummary) {
+        if (repository.currentAuditOwner() == owner) {
+            _workspaceAuditSummary.value = WorkspaceAuditSummary(owner, summary)
+        }
+    }
 
     private val _nextBestAction = MutableStateFlow<NextBestAction?>(null)
     val nextBestAction: StateFlow<NextBestAction?> = _nextBestAction.asStateFlow()
@@ -196,8 +228,22 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         repository = CareerRepository(
             dao = db.careerDao(),
             userIdFlow = currentUserIdFlow,
-            userIdProvider = { authManager.getCurrentUserId() }
+            userIdProvider = { authManager.getCurrentUserId() },
+            offlineCareerOwner = offlineCareerOwner
         )
+
+        viewModelScope.launch {
+            applicationDraftOwner.collect { applicationDraftController.onOwnerChanged() }
+        }
+
+        viewModelScope.launch {
+            currentUserIdFlow.distinctUntilChanged().collect {
+                val active = _activeInterviewSession.value
+                if (active != null && active.userId != repository.currentCareerStorageOwner()) {
+                    exitActiveInterview()
+                }
+            }
+        }
 
         userProfile = repository.userProfileFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), null
@@ -235,6 +281,11 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         recentAnalytics = repository.recentAnalyticsFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
         )
+        auditOwner = repository.auditOwnerFlow.stateIn(
+            viewModelScope, SharingStarted.Eagerly, repository.currentAuditOwner()
+        )
+        auditSummary = combine(auditOwner, workspaceAuditSummary, ::visibleAuditSummary)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, AuditScoreSummary())
         auditIssues = repository.auditIssuesFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
         )
@@ -267,10 +318,10 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                         val parts = prof.targetSalary.split(";")
                         if (parts.size >= 5) {
                             _salaryNegotiation.value = SalaryNegotiationState(
-                                baseSalary = parts[0].toDoubleOrNull() ?: 165000.0,
-                                equityGrant = parts[1].toDoubleOrNull() ?: 200000.0,
-                                signOn = parts[2].toDoubleOrNull() ?: 20000.0,
-                                bonusPercent = parts[3].toDoubleOrNull() ?: 15.0,
+                                baseSalary = parts[0].toDoubleOrNull() ?: 0.0,
+                                equityGrant = parts[1].toDoubleOrNull() ?: 0.0,
+                                signOn = parts[2].toDoubleOrNull() ?: 0.0,
+                                bonusPercent = parts[3].toDoubleOrNull() ?: 0.0,
                                 selectedScenarioIndex = parts[4].toIntOrNull() ?: 0
                             )
                         }
@@ -285,7 +336,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 repository.initializeDefaultDataIfEmpty(uid)
                 if (uid != null) {
                     val summary = repository.recalibrateAudit(uid)
-                    _auditSummary.value = summary
+                    publishAuditSummary(uid, summary)
                     val postings = repository.jobPostingsFlow.first()
                     if (postings.isNotEmpty()) {
                         _selectedJobPosting.value = postings.first()
@@ -294,7 +345,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     }
                     refreshNextBestAction()
                 } else {
-                    _auditSummary.value = AuditScoreSummary()
+                    _workspaceAuditSummary.value = null
                     _activeJobMatch.value = null
                     _nextBestAction.value = null
                 }
@@ -303,11 +354,13 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch {
             auditIssues.collect { issues ->
-                val profile = userProfile.value
+                val owner = repository.currentAuditOwner() ?: return@collect
+                if (issues.any { it.userId != owner }) return@collect
+                val profile = visibleAuditProfile(owner, userProfile.value)
                 val hasEvaluatedData = profile?.readinessScore != null && profile.readinessScore > 0
                 if (!hasEvaluatedData) {
-                    val current = _auditSummary.value
-                    _auditSummary.value = current.copy(
+                    val current = visibleAuditSummary(owner, _workspaceAuditSummary.value)
+                    publishAuditSummary(owner, current.copy(
                         readinessScore = null,
                         netAuditScore = null,
                         totalDemerits = 0,
@@ -320,7 +373,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                         hasEvaluatedData = false,
                         profileConfidence = "NOT_EVALUATED",
                         lastEvaluatedAt = System.currentTimeMillis()
-                    )
+                    ))
                 } else {
                     val baseReadiness = profile.readinessScore
                     val openIssues = issues.filter { it.status != "RESOLVED" }
@@ -332,8 +385,8 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     val low = openIssues.count { it.severity == "LOW" }
                     val resolved = issues.count { it.status == "RESOLVED" }
 
-                    val current = _auditSummary.value
-                    _auditSummary.value = current.copy(
+                    val current = visibleAuditSummary(owner, _workspaceAuditSummary.value)
+                    publishAuditSummary(owner, current.copy(
                         readinessScore = baseReadiness,
                         netAuditScore = netScore,
                         totalDemerits = totalDemerits,
@@ -345,16 +398,11 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                         totalIssuesCount = issues.size,
                         hasEvaluatedData = true,
                         lastEvaluatedAt = System.currentTimeMillis()
-                    )
+                    ))
                 }
             }
         }
 
-        viewModelScope.launch {
-            customGeminiApiKey.collect { key ->
-                GeminiClient.setCustomApiKey(key)
-            }
-        }
     }
 
     fun clearMessage() {
@@ -362,31 +410,36 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun recalibrateAudit() {
+        val owner = repository.currentAuditOwner() ?: return
         viewModelScope.launch {
             _isAnalyzing.value = true
             try {
-                val summary = repository.recalibrateAudit()
-                _auditSummary.value = summary
+                val summary = repository.recalibrateAudit(owner)
+                if (repository.currentAuditOwner() != owner) return@launch
+                publishAuditSummary(owner, summary)
                 refreshNextBestAction()
                 _userMessage.value = "Red flag audit refreshed. Net readiness: ${summary.netAuditScore}%."
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _userMessage.value = "Recalibration failed: ${e.message}"
+                if (repository.currentAuditOwner() == owner) {
+                    _userMessage.value = "Recalibration failed: ${e.message}"
+                }
             } finally {
                 _isAnalyzing.value = false
             }
         }
     }
 
-    fun updateAuditIssueStatus(issueId: String, newStatus: String) {
+    fun updateAuditIssueStatus(issueId: String, newStatus: String, owner: String) {
         viewModelScope.launch {
-            repository.updateAuditIssueStatus(issueId, newStatus)
-            refreshNextBestAction()
-            _userMessage.value = "Issue status updated to $newStatus."
+            if (repository.updateAuditIssueStatus(issueId, newStatus, owner) &&
+                repository.currentAuditOwner() == owner
+            ) {
+                refreshNextBestAction()
+                _userMessage.value = "Issue status updated to $newStatus."
+            }
         }
-    }
-
-    fun resolveAuditIssue(issueId: String) {
-        updateAuditIssueStatus(issueId, "RESOLVED")
     }
 
     fun refreshNextBestAction() {
@@ -436,9 +489,11 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun initializeDefaultDataIfEmpty() {
         viewModelScope.launch {
+            val owner = repository.currentAuditOwner()
             repository.initializeDefaultDataIfEmpty()
-            val summary = repository.recalibrateAudit()
-            _auditSummary.value = summary
+            if (owner != null && repository.currentAuditOwner() == owner) {
+                publishAuditSummary(owner, repository.recalibrateAudit(owner))
+            }
             refreshNextBestAction()
         }
     }
@@ -449,7 +504,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 repository.applyCareerStarterTemplate(roleName)
                 refreshNextBestAction()
-                _userMessage.value = "Career preset applied for $roleName. Profile, roadmap, and skills updated!"
+                _userMessage.value = "Target role updated for $roleName. Existing skills and projects were preserved; your skill gaps and roadmap were recalculated."
             } catch (e: Exception) {
                 _userMessage.value = "Failed to apply preset: ${e.message}"
             } finally {
@@ -475,14 +530,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun addOrUpdateSkill(skillName: String, category: String, level: Int) {
         viewModelScope.launch {
-            repository.addOrUpdateUserSkill(
-                UserSkill(
-                    skillName = skillName,
-                    category = category,
-                    proficiencyLevel = level,
-                    verified = level >= 4
-                )
-            )
+            repository.addOrUpdateUserSkill(createSelfReportedSkill(skillName, category, level))
             refreshNextBestAction()
             _userMessage.value = "Skill '$skillName' updated (Level $level/5)."
         }
@@ -547,13 +595,14 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun submitInterviewAnswer(answerText: String) {
         val session = _activeInterviewSession.value ?: return
+        if (_isAnalyzing.value || session.userId != repository.currentCareerStorageOwner()) return
         val qIndex = _currentInterviewQuestionIndex.value
+        _isAnalyzing.value = true
         viewModelScope.launch {
-            _isAnalyzing.value = true
             try {
                 val answer = repository.submitInterviewAnswer(session.id, qIndex, answerText)
                 _lastEvaluation.value = answer
-                _interviewAnswers.value = _interviewAnswers.value + answer
+                _interviewAnswers.value = (_interviewAnswers.value + answer).distinctBy { it.questionNumber }
 
                 if (qIndex + 1 < BenchmarkCatalog.INTERVIEW_QUESTIONS.size) {
                     _currentInterviewQuestionIndex.value = qIndex + 1
@@ -573,6 +622,8 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         _activeInterviewSession.value = null
         _currentInterviewQuestionIndex.value = 0
         _lastEvaluation.value = null
+        _conversationalMessages.value = emptyList()
+        _interviewDraftText.value = ""
     }
 
     fun addPortfolioProject(
@@ -809,7 +860,13 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     // === FEATURE 3: CONVERSATIONAL PROBING INTERVIEW ===
     fun startConversationalInterview(session: InterviewSession) {
-        _activeInterviewSession.value = session
+        if (_activeInterviewSession.value != null) return
+        if (!repository.canStartConversationalInterview()) {
+            _userMessage.value = "Sign in before starting an interview on this installation."
+            return
+        }
+        _activeInterviewSession.value = session.copy(userId = repository.currentCareerStorageOwner())
+        _interviewDraftText.value = ""
         _conversationalMessages.value = listOf(
             ConversationMessage(
                 id = "init_msg",
@@ -822,71 +879,118 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     **Round 1 Question**:
                     ${BenchmarkCatalog.INTERVIEW_QUESTIONS.firstOrNull()?.questionText ?: "Describe how you architected your highest throughput distributed service, and how you handled data consistency across multiple services."}
                 """.trimIndent(),
-                timestamp = System.currentTimeMillis()
+                timestamp = System.currentTimeMillis(),
+                isProbingQuestion = true
             )
         )
     }
 
-    fun submitConversationalTurn(sessionId: String, question: String, answerText: String, isFollowUp: Boolean) {
+    private var conversationWriteInFlight = false
+
+    private fun isCurrentInterview(session: InterviewSession): Boolean =
+        _activeInterviewSession.value?.id == session.id &&
+            session.userId == repository.currentCareerStorageOwner()
+
+    fun updateInterviewDraft(sessionId: String, text: String) {
+        val active = _activeInterviewSession.value?.takeIf { it.id == sessionId } ?: return
+        if (conversationWriteInFlight || !isCurrentInterview(active)) return
+        if (_conversationalMessages.value.lastOrNull { it.sender == "AI" }?.isProbingQuestion != true) return
+        _interviewDraftText.value = text
+    }
+
+    fun submitConversationalTurn(sessionId: String, promptId: String, answerText: String) {
+        val session = _activeInterviewSession.value?.takeIf { it.id == sessionId } ?: return
+        if (answerText.isBlank() || conversationWriteInFlight ||
+            session.userId != repository.currentCareerStorageOwner()
+        ) return
+        val prompts = _conversationalMessages.value.filter { it.sender == "AI" }
+        val prompt = prompts.lastOrNull()?.takeIf { it.id == promptId && it.isProbingQuestion } ?: return
+        _interviewDraftText.value = answerText
+        conversationWriteInFlight = true
+        _isAnalyzing.value = true
         viewModelScope.launch {
-            if (answerText.isBlank()) return@launch
-            
-            // Add user message
             val userMsg = ConversationMessage(
-                id = "user_${System.currentTimeMillis()}",
+                id = "user_${session.id}_${prompts.size}",
                 sender = "USER",
-                content = answerText,
-                timestamp = System.currentTimeMillis()
+                content = answerText
             )
             _conversationalMessages.value = _conversationalMessages.value + userMsg
 
-            _isAnalyzing.value = true
             try {
-                val (aiReply, score) = repository.processInterviewProbingTurn(
-                    sessionId = sessionId,
-                    question = question,
+                val (aiReply, _) = repository.processInterviewProbingTurn(
+                    session = session,
+                    questionNumber = prompts.size,
+                    question = prompt.content,
                     userAnswer = answerText,
-                    isFollowUp = isFollowUp
+                    isFollowUp = prompts.size > 1
                 )
-                _conversationalMessages.value = _conversationalMessages.value + aiReply
+                if (isCurrentInterview(session)) {
+                    _conversationalMessages.value = _conversationalMessages.value + aiReply
+                    _interviewDraftText.value = ""
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _userMessage.value = "Error processing turn: ${e.message}"
+                if (isCurrentInterview(session)) {
+                    _conversationalMessages.value = _conversationalMessages.value.filterNot { it.id == userMsg.id }
+                    _userMessage.value = "Could not save interview response. Your answer is still here. Please try again."
+                }
             } finally {
+                conversationWriteInFlight = false
                 _isAnalyzing.value = false
             }
         }
     }
 
     // === APPLICATION CRM ACTIONS ===
-    fun addJobApplication(company: String, roleTitle: String, stage: String, location: String, salaryOffered: String, notes: String, interviewDate: String) {
+    internal fun currentApplicationDraftOwner(): String? =
+        repository.currentCareerStorageOwner().takeUnless { it == "legacy_user" || it.isBlank() }
+
+    internal fun openApplicationDraft() {
+        if (!applicationDraftController.open()) {
+            _userMessage.value = "Sign in to save applications in this workspace."
+        }
+    }
+
+    internal fun editApplicationDraft(id: String, field: ApplicationDraftField, text: String) =
+        applicationDraftController.edit(id, field, text)
+
+    internal fun dismissApplicationDraft(id: String) = applicationDraftController.dismiss(id)
+
+    internal fun saveApplicationDraft(id: String) {
+        val submitted = applicationDraftController.beginSave(id) ?: return
         viewModelScope.launch {
-            val app = JobApplication(
-                id = "app_${System.currentTimeMillis()}",
-                company = company,
-                roleTitle = roleTitle,
-                stage = stage,
-                location = location,
-                salaryOffered = salaryOffered,
-                notes = notes,
-                interviewDate = interviewDate,
-                matchScore = 85
-            )
-            repository.addJobApplication(app)
-            _userMessage.value = "Added $company to application pipeline."
+            try {
+                val added = repository.addJobApplication(submitted.toApplication())
+                if (applicationDraftController.finishSave(submitted, succeeded = true)) {
+                    _userMessage.value = if (added) "Job application saved." else "This application is already saved."
+                }
+            } catch (e: CancellationException) {
+                applicationDraftController.finishSave(submitted, succeeded = false)
+                throw e
+            } catch (_: Exception) {
+                if (applicationDraftController.finishSave(submitted, succeeded = false)) {
+                    _userMessage.value = "Could not save application. Please try again."
+                }
+            }
         }
     }
 
     fun updateApplicationStage(app: JobApplication, newStage: String) {
         viewModelScope.launch {
-            repository.updateJobApplicationStage(app, newStage)
-            _userMessage.value = "${app.company} advanced to $newStage."
+            if (repository.updateJobApplicationStage(app, newStage) &&
+                currentApplicationDraftOwner() == app.userId
+            ) {
+                _userMessage.value = "${app.company} advanced to $newStage."
+            }
         }
     }
 
     fun deleteApplication(app: JobApplication) {
         viewModelScope.launch {
-            repository.deleteJobApplication(app)
-            _userMessage.value = "Removed ${app.company} application."
+            if (repository.deleteJobApplication(app) && currentApplicationDraftOwner() == app.userId) {
+                _userMessage.value = "Removed ${app.company} application."
+            }
         }
     }
 
@@ -901,7 +1005,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     // === PEER MATCHING ACTIONS ===
     fun bookPeerSession(peer: PeerMatch) {
         viewModelScope.launch {
-            _userMessage.value = "Peer mock session booked with ${peer.peerName}! Calendar invite generated."
+            _userMessage.value = "Peer scheduling is not connected. No session or calendar invitation was created."
         }
     }
 
@@ -913,10 +1017,25 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun generateSkillSprintFromGap(gapId: Long) {
+        viewModelScope.launch {
+            val created = repository.generateSkillSprintFromGap(gapId)
+            _userMessage.value = if (created) {
+                "A practice sprint was generated from your saved skill gap."
+            } else {
+                "No new sprint was created. Refresh career analysis or check whether this gap already has a sprint."
+            }
+        }
+    }
+
     fun claimSprintReward(sprintId: String) {
         viewModelScope.launch {
-            repository.claimSprintReward(sprintId)
-            _userMessage.value = "GitHub milestone proof submitted & verified! Credential badge awarded."
+            val claimed = repository.claimSprintReward(sprintId)
+            _userMessage.value = if (claimed) {
+                "Sprint completion recorded as self-reported; no external proof was verified."
+            } else {
+                "Complete every sprint milestone before marking the sprint complete."
+            }
         }
     }
 
@@ -957,7 +1076,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 if (result.isSuccess && result.rawText.isNotBlank()) {
                     _resumeUploadState.value = ResumeUploadState.Processing(
                         fileName = result.fileName,
-                        step = "Gemini AI ATS parsing skills, roles & experience...",
+                        step = "Extracting resume skills, roles and experience...",
                         progress = 0.65f,
                         details = "Recognizing technical competencies & career metrics"
                     )
@@ -966,7 +1085,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     
                     _resumeUploadState.value = ResumeUploadState.Processing(
                         fileName = result.fileName,
-                        step = "Calibrating ATS benchmark score & skill matrix...",
+                        step = "Calculating resume fit estimate and skill matrix...",
                         progress = 0.90f,
                         details = "Running keyword density and readability audits"
                     )
@@ -1015,9 +1134,9 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     
                     _resumeUploadState.value = ResumeUploadState.Success(
                         info = pdfInfo,
-                        message = "PDF '${result.fileName}' parsed. ATS Audit calibrated."
+                        message = "PDF '${result.fileName}' parsed. Resume fit estimate updated."
                     )
-                    _userMessage.value = "PDF '${result.fileName}' uploaded and parsed successfully. ATS Audit score updated."
+                    _userMessage.value = "PDF '${result.fileName}' uploaded and parsed successfully. Resume fit estimate updated."
                 } else {
                     val errMsg = result.errorMessage ?: "Could not extract text. Ensure file is not scanned-image only."
                     _resumeUploadState.value = ResumeUploadState.Error(
@@ -1097,7 +1216,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     info = pdfInfo,
                     message = "Sample candidate '${sample.fileName}' loaded successfully."
                 )
-                _userMessage.value = "Sample PDF '${sample.fileName}' loaded and analyzed. ATS Audit calibrated."
+                _userMessage.value = "Sample PDF '${sample.fileName}' loaded and analyzed. Resume fit estimate updated."
             } catch (e: Exception) {
                 _resumeUploadState.value = ResumeUploadState.Error(
                     errorMessage = e.localizedMessage ?: "Failed to parse sample PDF",
@@ -1161,15 +1280,17 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     // === RECRUITER OUTREACH & COVER LETTER GENERATION ===
     fun generateOutreachForApplication(app: JobApplication): GeneratedOutreachLetter {
-        val profile = userProfile.value ?: UserProfile()
-        val skills = userSkills.value.map { it.skillName }
+        val profile = userProfile.value?.takeIf { it.id == app.userId } ?: UserProfile(id = app.userId)
+        val skills = userSkills.value.filter { it.userId == app.userId }.map { it.skillName }
         return AiCareerAssistant.generateOutreachAndCoverLetter(app, profile, skills)
     }
 
     // === REMINDER NOTIFICATION SIMULATION ===
     fun scheduleInterviewReminder(app: JobApplication, timeframe: String = "24h") {
         viewModelScope.launch {
-            _userMessage.value = "Push reminder set for ${app.company} interview ($timeframe before session)."
+            if (currentApplicationDraftOwner() == app.userId) {
+                _userMessage.value = "Push reminder set for ${app.company} interview ($timeframe before session)."
+            }
         }
     }
 
@@ -1181,13 +1302,8 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 val result = authManager.signInWithEmailAndPassword(email, pass)
                 if (result.isSuccess) {
                     val user = result.getOrNull()
-                    val currentProfile = userProfile.value ?: UserProfile()
-                    updateProfileEntity(
-                        currentProfile.copy(
-                            fullName = user?.displayName ?: currentProfile.fullName,
-                            email = user?.email ?: currentProfile.email
-                        )
-                    )
+                    val uid = user?.uid ?: return@launch
+                    if (!repository.storeAuthenticatedProfileIdentity(uid, user.displayName, user.email)) return@launch
                     _userMessage.value = "Signed in successfully as ${user?.displayName ?: "User"}."
                     triggerCloudSync()
                 } else {
@@ -1208,13 +1324,11 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 val result = authManager.signUpWithEmailAndPassword(name, email, pass)
                 if (result.isSuccess) {
                     val user = result.getOrNull()
-                    val currentProfile = userProfile.value ?: UserProfile()
-                    updateProfileEntity(
-                        currentProfile.copy(
-                            fullName = name.ifEmpty { user?.displayName ?: "User" },
-                            email = email.ifEmpty { user?.email ?: "user@careerhub.io" }
+                    val uid = user?.uid ?: return@launch
+                    if (!repository.storeAuthenticatedProfileIdentity(
+                            uid, name.ifBlank { user.displayName.orEmpty() }, email.ifBlank { user.email.orEmpty() }
                         )
-                    )
+                    ) return@launch
                     _userMessage.value = "Account created successfully. Welcome, ${name.ifEmpty { "Engineer" }}."
                     triggerCloudSync()
                 } else {
@@ -1285,7 +1399,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 _userMessage.value = if (result.isLiveSearch) {
                     "Google Search Grounded intelligence fetched via gemini-3.5-flash (${result.sources.size} web sources cited)"
                 } else {
-                    "Market intelligence retrieved with verified benchmark sources."
+                    "Live market research is unavailable; no current data retrieved."
                 }
             } catch (e: Exception) {
                 _userMessage.value = "Search Grounding error: ${e.message}"
@@ -1302,7 +1416,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val result = SearchGroundingService.fetchCompanyInterviewIntel(company, role)
                 _searchGroundedResult.value = result
-                _userMessage.value = "Loaded Google Search grounded interview intelligence for $company."
+                _userMessage.value = "Live interview research for $company is unavailable."
             } catch (e: Exception) {
                 _userMessage.value = "Error fetching company intel: ${e.message}"
             } finally {
@@ -1317,7 +1431,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val result = SearchGroundingService.fetchCompensationBenchmarks(role, location, level)
                 _searchGroundedResult.value = result
-                _userMessage.value = "Loaded Google Search grounded compensation benchmarks for $level in $location."
+                _userMessage.value = "Live compensation research for $level in $location is unavailable."
             } catch (e: Exception) {
                 _userMessage.value = "Error fetching compensation intel: ${e.message}"
             } finally {
@@ -1332,7 +1446,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val result = SearchGroundingService.fetchTrendingTechSkills()
                 _searchGroundedResult.value = result
-                _userMessage.value = "Loaded real-time high demand engineering stacks via Google Search."
+                _userMessage.value = "Live technology trends are unavailable."
             } catch (e: Exception) {
                 _userMessage.value = "Error fetching tech trends: ${e.message}"
             } finally {
@@ -1343,8 +1457,32 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun saveCustomGeminiApiKey(apiKey: String) {
         viewModelScope.launch {
-            userPreferencesManager.setCustomGeminiApiKey(apiKey)
-            _userMessage.value = "Google AI Studio Key updated. Gemini Search Grounding Active."
+            if (apiKey.isNotBlank()) {
+                _userMessage.value = "Gemini is disabled; no new provider key was stored."
+                return@launch
+            }
+            userPreferencesManager.setCustomGeminiApiKey("")
+            _geminiConnectivityResult.value = null
+            _userMessage.value = "Legacy Gemini key cleared."
+        }
+    }
+
+    fun verifyGeminiConnection() {
+        viewModelScope.launch {
+            _isCheckingGeminiConnectivity.value = true
+            try {
+                _geminiConnectivityResult.value = GeminiClient.verifyConnectivity()
+            } catch (_: Exception) {
+                _geminiConnectivityResult.value = GeminiConnectivityResult(
+                    configured = hasCustomGeminiApiKey.value,
+                    reachable = false,
+                    model = "disabled",
+                    latencyMs = null,
+                    message = "Gemini is disabled."
+                )
+            } finally {
+                _isCheckingGeminiConnectivity.value = false
+            }
         }
     }
 

@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -29,6 +30,7 @@ import com.example.careerpilot.data.remote.github.GitHubRepoItem
 import com.example.careerpilot.ui.components.GlassCard
 import com.example.careerpilot.ui.components.StatusBadge
 import com.example.careerpilot.ui.theme.*
+import com.example.careerpilot.data.remote.freeai.OpenRouterFreeClient
 import com.example.careerpilot.ui.viewmodel.CareerViewModel
 import org.json.JSONArray
 import java.text.SimpleDateFormat
@@ -564,101 +566,44 @@ fun IntegrationsScreen(
         }
 
         // ==========================================
-        // GOOGLE AI STUDIO (GEMINI 1.5 FLASH) CARD
-        // ==========================================
+        // Offline-first AI status
         item {
-            val customApiKey by viewModel.customGeminiApiKey.collectAsState()
-            var apiKeyInput by remember(customApiKey) { mutableStateOf(customApiKey) }
-            val hasCustomKey = customApiKey.isNotBlank()
-
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                borderColor = if (hasCustomKey) AccentCyan.copy(alpha = 0.5f) else BorderSubtle
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(BgCard),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = "Google AI Studio",
-                                    tint = AccentCyan,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = "Google AI Studio (Gemini)",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                )
-                                Text(
-                                    text = "Live Search Grounding & ATS Telemetry API",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary
-                                )
-                            }
-                        }
-
-                        StatusBadge(
-                            text = if (hasCustomKey) "ACTIVE" else "BUILT-IN",
-                            statusType = if (hasCustomKey) "primary" else "neutral"
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
+            val hasLegacyKey by viewModel.hasCustomGeminiApiKey.collectAsState()
+            val freeEnabled by OpenRouterFreeClient.enabled.collectAsState()
+            var keyInput by remember { mutableStateOf("") }
+            var keyNotice by remember { mutableStateOf("") }
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("AI and offline processing", style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Text("Core assessments work offline. Optional free Llama AI can assist resume and interview tasks. When enabled, related text is sent to OpenRouter; avoid sensitive information. No paid fallback.",
+                        color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text(if (freeEnabled) "Session enabled • connectivity not verified" else "Offline mode • no AI key",
+                        color = TextPrimary, style = MaterialTheme.typography.labelMedium)
                     OutlinedTextField(
-                        value = apiKeyInput,
-                        onValueChange = { apiKeyInput = it },
-                        label = { Text("Google AI Studio API Key (AIzaSy...)") },
-                        placeholder = { Text("Paste Gemini API Key from Google AI Studio") },
-                        singleLine = true,
-                        leadingIcon = {
-                            Icon(imageVector = Icons.Default.Key, contentDescription = null, tint = TextMuted)
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey"))
-                                context.startActivity(intent)
-                            }) {
-                                Icon(imageVector = Icons.Default.OpenInNew, contentDescription = "Get Key", tint = AccentCyan)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
+                        value = keyInput, onValueChange = { keyInput = it },
+                        label = { Text("OpenRouter API key") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
                     )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Button(
-                        onClick = {
-                            viewModel.saveCustomGeminiApiKey(apiKeyInput)
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Save Google AI Studio Key", fontSize = 14.sp)
+                    Button(onClick = {
+                        keyNotice = if (OpenRouterFreeClient.configureSession(keyInput)) "Free AI enabled for this session." else "Enter a valid key."
+                        keyInput = ""
+                    }, enabled = keyInput.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                        Text("Enable free AI")
+                    }
+                    if (freeEnabled) OutlinedButton(onClick = {
+                        OpenRouterFreeClient.clearSession()
+                        keyInput = ""
+                        keyNotice = "Free AI disabled."
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Disable free AI") }
+                    if (keyNotice.isNotBlank()) Text(keyNotice, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text("Key stays in memory until the app process ends. Live market research remains unavailable.",
+                        color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    if (hasLegacyKey) {
+                        OutlinedButton(onClick = { viewModel.saveCustomGeminiApiKey("") },
+                            modifier = Modifier.fillMaxWidth()) {
+                            Text("Clear legacy Gemini key")
+                        }
                     }
                 }
             }

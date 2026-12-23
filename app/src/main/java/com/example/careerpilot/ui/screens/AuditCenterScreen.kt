@@ -41,6 +41,8 @@ import com.example.careerpilot.data.model.AuditScoreSummary
 import com.example.careerpilot.ui.components.CompanyLogoBadge
 import com.example.careerpilot.ui.theme.*
 import com.example.careerpilot.ui.viewmodel.CareerViewModel
+import com.example.careerpilot.ui.viewmodel.visibleAuditProfile
+import com.example.careerpilot.ui.viewmodel.visibleAuditSummary
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -51,16 +53,23 @@ fun AuditCenterScreen(
     viewModel: CareerViewModel,
     onNavigate: (String) -> Unit = {}
 ) {
-    val auditIssues by viewModel.auditIssues.collectAsState()
-    val auditSummary by viewModel.auditSummary.collectAsState()
-    val userProfile by viewModel.userProfile.collectAsState()
+    val observedAuditIssues by viewModel.auditIssues.collectAsState()
+    val auditAuthState by viewModel.authUserState.collectAsState()
+    val auditOwner = viewModel.auditOwnerFor(auditAuthState)
+    val auditIssues = remember(observedAuditIssues, auditOwner) {
+        observedAuditIssues.filter { it.userId == auditOwner }
+    }
+    val cachedAuditSummary by viewModel.workspaceAuditSummary.collectAsState()
+    val cachedProfile by viewModel.userProfile.collectAsState()
+    val auditSummary = visibleAuditSummary(auditOwner, cachedAuditSummary)
+    val userProfile = visibleAuditProfile(auditOwner, cachedProfile)
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedSeverityFilter by remember { mutableStateOf("ALL") }
     var selectedCategoryFilter by remember { mutableStateOf("ALL") }
-    var selectedIssueForDetail by remember { mutableStateOf<AuditIssue?>(null) }
-    var showExplainabilitySheet by remember { mutableStateOf(false) }
+    var selectedIssueForDetail by remember(auditOwner) { mutableStateOf<AuditIssue?>(null) }
+    var showExplainabilitySheet by remember(auditOwner) { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
 
@@ -303,7 +312,7 @@ fun AuditCenterScreen(
                         onInspectClick = { selectedIssueForDetail = issue },
                         onStartFix = { onNavigate(issue.targetRoute) },
                         onStatusChange = { newStatus ->
-                            viewModel.updateAuditIssueStatus(issue.id, newStatus)
+                            viewModel.updateAuditIssueStatus(issue.id, newStatus, issue.userId)
                         }
                     )
                 }
@@ -325,7 +334,7 @@ fun AuditCenterScreen(
                 onNavigate(issue.targetRoute)
             },
             onStatusChange = { newStatus ->
-                viewModel.updateAuditIssueStatus(issue.id, newStatus)
+                viewModel.updateAuditIssueStatus(issue.id, newStatus, issue.userId)
                 selectedIssueForDetail = issue.copy(status = newStatus)
             }
         )

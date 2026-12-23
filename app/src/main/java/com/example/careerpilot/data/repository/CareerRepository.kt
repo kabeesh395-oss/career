@@ -10,19 +10,119 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+internal fun nextSprintCompletedMilestones(currentCompleted: Int, totalMilestones: Int, selectedIndex: Int): Int? {
+    if (selectedIndex !in 0 until totalMilestones) return null
+    return when {
+        selectedIndex < currentCompleted -> selectedIndex
+        selectedIndex == currentCompleted -> currentCompleted + 1
+        else -> null
+    }
+}
+internal fun skillSprintIdForUser(userId: String, templateId: String): String =
+    "sprint_${UUID.nameUUIDFromBytes((userId + ":" + templateId).toByteArray(Charsets.UTF_8))}"
+
+internal fun codingChallengeIdForUser(userId: String, templateId: String): String =
+    "challenge_${UUID.nameUUIDFromBytes((userId + ":" + templateId).toByteArray(Charsets.UTF_8))}"
+
+internal fun opportunityIdForUser(userId: String, templateId: String): String =
+    "opportunity_${UUID.nameUUIDFromBytes((userId + ":" + templateId).toByteArray(Charsets.UTF_8))}"
+
+internal fun assignOpportunitiesToUser(userId: String, templates: List<CareerOpportunity>): List<CareerOpportunity> =
+    templates.map { template ->
+        template.copy(
+            id = opportunityIdForUser(userId, template.id),
+            userId = userId,
+            status = "EXPLORING",
+            userNotes = "",
+            reminderSet = false,
+            matchScore = 0
+        )
+    }
+
+internal fun assignLearningResourcesToUser(userId: String, templates: List<LearningResource>): List<LearningResource> =
+    templates.map { template ->
+        template.copy(
+            id = 0,
+            userId = userId,
+            status = "NOT_STARTED",
+            progressPercent = 0,
+            startedAt = null,
+            completedAt = null,
+            lastStudiedAt = null,
+            studyMinutesSpent = 0,
+            notes = "",
+            isCompleted = false
+        )
+    }
+
+internal fun isSkillGapForActiveRole(gap: SkillGap, activeRole: String): Boolean =
+    activeRole.isNotBlank() && gap.targetRole.trim().equals(activeRole.trim(), ignoreCase = true)
+
+internal fun buildSkillSprintFromGap(userId: String, gap: SkillGap): SkillSprint {
+    val skill = gap.skillName.trim().ifBlank { "Selected skill" }
+    val role = gap.targetRole.trim().ifBlank { "your target role" }
+    val current = gap.currentLevel.coerceIn(0, 5)
+    val required = gap.requiredLevel.coerceIn(1, 5)
+    return SkillSprint(
+        id = skillSprintIdForUser(userId, "gap:${gap.id}"),
+        userId = userId,
+        sourceGapId = gap.id,
+        sprintTitle = "$skill Practice Sprint",
+        targetSkill = skill,
+        description = "Generated from your saved $role skill gap (current self-reported level $current/5; target $required/5; priority ${gap.priority}). Practice guidance only; no credential or skill level is verified.",
+        durationDays = 7,
+        currentDay = 1,
+        milestoneTasks = listOf(
+            "Review official $skill documentation and summarize three core concepts.",
+            "Complete a small beginner exercise with $skill and save your work.",
+            "Build one role-relevant feature for $role that uses $skill; document assumptions and edge cases.",
+            "Add tests, review the result, and write a short README describing what you learned."
+        ),
+        completedMilestones = 0,
+        badgeName = "Self-reported practice",
+        rewardXp = 0,
+        isClaimed = false
+    )
+}
+
+internal fun calculateInterviewPracticeIndicator(answerText: String, keywords: List<String>): Pair<Int, Int> {
+    val normalizedAnswer = answerText.lowercase()
+    val distinctKeywords = keywords.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
+    val matchedKeywords = distinctKeywords.count { normalizedAnswer.contains(it) }
+    val wordCount = answerText.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+    val keywordSignal = if (distinctKeywords.isEmpty()) 0f else matchedKeywords.toFloat() / distinctKeywords.size
+    val lengthSignal = min(wordCount, 120).toFloat() / 120f
+    val indicator = (keywordSignal * 70f + lengthSignal * 30f).roundToInt().coerceIn(0, 100)
+    return indicator to matchedKeywords
+}
+
+internal fun isSprintReadyToClaim(sprint: SkillSprint): Boolean =
+    sprint.milestoneTasks.isNotEmpty() &&
+        sprint.completedMilestones == sprint.milestoneTasks.size &&
+        !sprint.isClaimed
+
 class CareerRepository(
     private val dao: CareerDao,
     private val userIdFlow: Flow<String?> = flowOf(null),
-    private val userIdProvider: () -> String? = { null }
+    private val userIdProvider: () -> String? = { null },
+    private val offlineCareerOwner: String? = null
 ) {
 
     fun currentUid(): String = userIdProvider() ?: "legacy_user"
+
+    // New on-device practice/CRM records never reveal legacy or signed-in account history.
+    fun currentCareerStorageOwner(): String =
+        userIdProvider() ?: offlineCareerOwner ?: currentUid()
+
+    fun canStartConversationalInterview(): Boolean =
+        userIdProvider() != null || offlineCareerOwner != null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val userProfileFlow: Flow<UserProfile?> = userIdFlow.flatMapLatest { uid ->
@@ -56,20 +156,26 @@ class CareerRepository(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val latestResumeAuditFlow: Flow<ResumeAudit?> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(null) else dao.getLatestResumeAuditFlow(uid)
+        val owner = resolveAuditOwner(uid)
+        if (owner == null) flowOf(null) else dao.getLatestResumeAuditFlow(owner)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val resumeAuditsFlow: Flow<List<ResumeAudit>> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getResumeAuditsFlow(uid)
+        val owner = resolveAuditOwner(uid)
+        if (owner == null) flowOf(emptyList()) else dao.getResumeAuditsFlow(owner)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val interviewsFlow: Flow<List<InterviewSession>> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getInterviewsFlow(uid)
+        val owner = uid?.takeIf { it.isNotBlank() } ?: offlineCareerOwner
+        if (owner == null) flowOf(emptyList()) else dao.getInterviewsFlow(owner)
     }
 
-    val learningResourcesFlow: Flow<List<LearningResource>> = dao.getLearningResourcesFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val learningResourcesFlow: Flow<List<LearningResource>> = userIdFlow.flatMapLatest { uid ->
+        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getLearningResourcesFlow(uid)
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val integrationsFlow: Flow<List<IntegrationAccount>> = userIdFlow.flatMapLatest { uid ->
@@ -81,9 +187,16 @@ class CareerRepository(
         if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getRecentAnalyticsFlow(uid)
     }
 
+    private fun resolveAuditOwner(uid: String?): String? =
+        uid?.takeIf { it.isNotBlank() } ?: offlineCareerOwner
+
+    fun currentAuditOwner(): String? = resolveAuditOwner(userIdProvider())
+
+    val auditOwnerFlow: Flow<String?> = userIdFlow.map(::resolveAuditOwner)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val auditIssuesFlow: Flow<List<AuditIssue>> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getAuditIssuesFlow(uid)
+    val auditIssuesFlow: Flow<List<AuditIssue>> = auditOwnerFlow.flatMapLatest { owner ->
+        if (owner == null) flowOf(emptyList()) else dao.getAuditIssuesFlow(owner)
     }
 
     val jobPostingsFlow: Flow<List<TargetJobPosting>> = dao.getJobPostingsFlow()
@@ -95,13 +208,23 @@ class CareerRepository(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val jobApplicationsFlow: Flow<List<JobApplication>> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getJobApplicationsFlow(uid)
+        val owner = uid?.takeIf { it.isNotBlank() } ?: offlineCareerOwner
+        if (owner == null) flowOf(emptyList()) else dao.getJobApplicationsFlow(owner)
     }
 
-    val codingChallengesFlow: Flow<List<CodingChallenge>> = dao.getCodingChallengesFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val codingChallengesFlow: Flow<List<CodingChallenge>> = userIdFlow.flatMapLatest { uid ->
+        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getCodingChallengesFlow(uid)
+    }
     val peerMatchesFlow: Flow<List<PeerMatch>> = dao.getPeerMatchesFlow()
-    val skillSprintsFlow: Flow<List<SkillSprint>> = dao.getSkillSprintsFlow()
-    val opportunitiesFlow: Flow<List<CareerOpportunity>> = dao.getOpportunitiesFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val skillSprintsFlow: Flow<List<SkillSprint>> = userIdFlow.flatMapLatest { uid ->
+        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getSkillSprintsFlow(uid)
+    }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val opportunitiesFlow: Flow<List<CareerOpportunity>> = userIdFlow.flatMapLatest { uid ->
+        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getOpportunitiesFlow(uid)
+    }
 
     suspend fun initializeDefaultDataIfEmpty(userId: String? = null) = withContext(Dispatchers.IO) {
         val uid = userId ?: currentUid()
@@ -131,9 +254,9 @@ class CareerRepository(
             )
         }
 
-        // Global Presets Initialization (catalog items shared across users)
-        val existingResources = dao.getLearningResources()
-        if (existingResources.isEmpty()) {
+        // Each account gets its own progress rows for the shared curated learning catalog.
+        val existingResources = dao.getLearningResources(uid)
+        if (uid.isNotBlank() && uid != "legacy_user" && existingResources.isEmpty()) {
             val learningList = listOf(
                 LearningResource(
                     title = "Mastering Distributed Systems & Consistency Patterns",
@@ -221,7 +344,7 @@ class CareerRepository(
                     isCompleted = false
                 )
             )
-            dao.insertLearningResources(learningList)
+            dao.insertLearningResources(assignLearningResourcesToUser(uid, learningList))
         }
 
         val existingPostings = dao.getJobPostings()
@@ -229,77 +352,81 @@ class CareerRepository(
             dao.insertJobPostings(JobMatcherEngine.PRESET_JOB_POSTINGS)
         }
 
-        val initialChallengeSeedId = BenchmarkCatalog.INITIAL_CODING_CHALLENGES.firstOrNull()?.id
-        val existingChallenges = initialChallengeSeedId?.let { dao.getCodingChallenge(it) }
-        if (shouldSeedInitialCodingChallenges(initialChallengeSeedId, existingChallenges)) {
-            dao.insertCodingChallenges(BenchmarkCatalog.INITIAL_CODING_CHALLENGES)
-            dao.insertPeerMatches(BenchmarkCatalog.INITIAL_PEER_MATCHES)
-            dao.insertSkillSprints(BenchmarkCatalog.INITIAL_SKILL_SPRINTS)
+        if (uid.isNotBlank() && uid != "legacy_user" && dao.getSkillSprints(uid).isEmpty()) {
+            val userSprints = BenchmarkCatalog.INITIAL_SKILL_SPRINTS.map { template ->
+                template.copy(id = skillSprintIdForUser(uid, template.id), userId = uid)
+            }
+            dao.insertSkillSprints(userSprints)
         }
 
-        val existingOpps = dao.getAllOpportunities()
-        if (existingOpps.isEmpty()) {
-            dao.insertOpportunities(BenchmarkCatalog.INITIAL_OPPORTUNITIES)
+        if (uid.isNotBlank() && uid != "legacy_user") {
+            val initialChallengeSeedId = BenchmarkCatalog.INITIAL_CODING_CHALLENGES.firstOrNull()?.id
+            val scopedSeedId = initialChallengeSeedId?.let { codingChallengeIdForUser(uid, it) }
+            val existingSeed = dao.getCodingChallenges(uid).firstOrNull { it.id == scopedSeedId }
+            if (shouldSeedInitialCodingChallenges(scopedSeedId, existingSeed)) {
+                val userChallenges = BenchmarkCatalog.INITIAL_CODING_CHALLENGES.map { template ->
+                    template.copy(id = codingChallengeIdForUser(uid, template.id), userId = uid)
+                }
+                dao.insertCodingChallenges(userChallenges)
+            }
+        }
+
+        val existingOpps = dao.getAllOpportunities(uid)
+        if (uid.isNotBlank() && uid != "legacy_user" && existingOpps.isEmpty()) {
+            dao.insertOpportunities(assignOpportunitiesToUser(uid, BenchmarkCatalog.INITIAL_OPPORTUNITIES))
         }
 
         dao.clearDummyPeerMatches()
     }
 
     suspend fun recalibrateAudit(userId: String? = null): AuditScoreSummary = withContext(Dispatchers.IO) {
-        val uid = userId ?: currentUid()
+        val uid = userId ?: currentAuditOwner() ?: return@withContext AuditScoreSummary()
         val profile = dao.getUserProfile(uid)
         val skills = dao.getUserSkills(uid)
         val projects = dao.getProjects(uid)
         val latestResume = dao.getLatestResumeAudit(uid)
         val interviewAnswers = dao.getAllInterviewAnswers(uid)
         val integrations = dao.getIntegrations(uid)
-        val existingIssues = dao.getAuditIssues(uid)
 
-        val (newIssues, summary) = AuditEngine.evaluateCandidate(
-            profile = profile,
-            skills = skills,
-            projects = projects,
-            latestResume = latestResume,
-            interviewAnswers = interviewAnswers,
-            integrations = integrations,
-            existingIssues = existingIssues
-        )
-
-        dao.clearAuditIssues(uid)
-        val userIssues = newIssues.map { it.copy(userId = uid) }
-        dao.insertAuditIssues(userIssues)
-
-        dao.insertAnalyticsEvent(
-            AnalyticsEvent(
-                userId = uid,
-                eventName = "Audit Recalibrated",
-                detail = "Net Readiness: ${summary.netAuditScore}% (${summary.totalDemerits} demerits, ${summary.criticalCount} critical, ${summary.highCount} high)"
+        dao.refreshAuditIssues(uid) { existingIssues ->
+            AuditEngine.evaluateCandidate(
+                profile = profile,
+                skills = skills,
+                projects = projects,
+                latestResume = latestResume,
+                interviewAnswers = interviewAnswers,
+                integrations = integrations,
+                existingIssues = existingIssues
             )
-        )
-
-        summary
+        }
     }
 
-    suspend fun updateAuditIssueStatus(issueId: String, newStatus: String) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        val issue = dao.getAuditIssue(issueId, uid)
-        if (issue != null) {
-            val updated = issue.copy(
-                status = newStatus,
-                scoreImpact = if (newStatus == "RESOLVED") 0 else issue.scoreImpact,
-                updatedAt = System.currentTimeMillis()
-            )
-            dao.updateAuditIssue(updated)
-            recalibrateAudit(uid)
-
+    suspend fun updateAuditIssueStatus(issueId: String, newStatus: String, expectedOwner: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val uid = currentAuditOwner()
+            if (uid != expectedOwner) return@withContext false
+            val issue = dao.getAuditIssue(issueId, expectedOwner) ?: return@withContext false
+            val updated = dao.setAuditIssueStatus(issueId, expectedOwner, newStatus, System.currentTimeMillis())
+            if (updated == 0) return@withContext false
+            recalibrateAudit(expectedOwner)
             dao.insertAnalyticsEvent(
                 AnalyticsEvent(
-                    userId = uid,
+                    userId = expectedOwner,
                     eventName = "Audit Issue Status Updated",
                     detail = "${issue.title} -> $newStatus"
                 )
             )
+            true
         }
+
+    suspend fun storeAuthenticatedProfileIdentity(
+        expectedUid: String,
+        displayName: String?,
+        email: String?
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (expectedUid.isBlank() || userIdProvider() != expectedUid) return@withContext false
+        dao.updateAuthenticatedProfileIdentity(expectedUid, displayName, email)
+        userIdProvider() == expectedUid
     }
 
     suspend fun updateProfile(profile: UserProfile) = withContext(Dispatchers.IO) {
@@ -513,11 +640,11 @@ class CareerRepository(
             progressPercent = percent,
             status = "in_progress"
         )
-        dao.clearRoadmaps(uid)
+        // Keep previous roadmaps as history; active-roadmap queries select the newest inserted row.
         dao.insertOrUpdateRoadmap(roadmap)
 
         val userItems = items.map { it.copy(userId = uid, roadmapId = roadmapId) }
-        dao.clearRoadmapItems(uid)
+        // Preserve tasks attached to older roadmaps; insert only this roadmap's new tasks.
         dao.insertRoadmapItems(userItems)
 
         dao.insertAnalyticsEvent(
@@ -564,8 +691,13 @@ class CareerRepository(
         )
     }
 
-    suspend fun analyzeResumeText(rawText: String, filename: String): ResumeAudit = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+    suspend fun analyzeResumeText(
+        rawText: String,
+        filename: String,
+        expectedOwner: String? = currentAuditOwner()
+    ): ResumeAudit = withContext(Dispatchers.IO) {
+        val uid = requireNotNull(expectedOwner) { "Sign in before saving resume analysis." }
+        require(uid == currentAuditOwner()) { "The resume workspace changed before saving." }
         val lower = rawText.lowercase()
         val profile = dao.getUserProfile(uid)
         val targetRole = profile?.targetRole ?: "Full Stack Engineer"
@@ -647,14 +779,14 @@ class CareerRepository(
             AnalyticsEvent(
                 userId = uid,
                 eventName = "Resume Analyzed",
-                detail = "ATS Score calculated: $overallScore/100"
+                detail = "Deterministic resume fit estimate calculated: $overallScore/100"
             )
         )
         audit
     }
 
     suspend fun startInterviewSession(roleTarget: String, difficulty: String): InterviewSession = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+        val uid = currentCareerStorageOwner()
         val sessionId = UUID.randomUUID().toString()
         val session = InterviewSession(
             id = sessionId,
@@ -683,31 +815,15 @@ class CareerRepository(
         questionIndex: Int,
         answerText: String
     ): InterviewAnswer = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+        val uid = currentCareerStorageOwner()
         val question = BenchmarkCatalog.INTERVIEW_QUESTIONS[questionIndex]
-        val lowerAnswer = answerText.lowercase()
+        val (practiceIndicator, matchedKeywords) = calculateInterviewPracticeIndicator(answerText, question.keywords)
+        val wordCount = answerText.trim().split(Regex("\\s+")).count { it.isNotBlank() }
 
-        val keywordMatches = question.keywords.count { lowerAnswer.contains(it.lowercase()) }
-        val keywordRatio = keywordMatches.toFloat() / max(1, question.keywords.size).toFloat()
-
-        val wordCount = answerText.split(Regex("\\s+")).count { it.isNotBlank() }
-
-        val clarityScore = when {
-            wordCount in 35..180 -> 90
-            wordCount in 20..300 -> 78
-            else -> 60
-        }
-
-        val technicalScore = min(98, (keywordRatio * 75f + min(25f, (wordCount / 5f))).roundToInt())
-        val score = ((clarityScore * 0.4f) + (technicalScore * 0.6f)).roundToInt()
-
-        val feedback = when {
-            score >= 85 -> "Outstanding answer! Articulated the core architectural trade-offs, addressed latency bottlenecks, and demonstrated staff-level clarity."
-            score >= 70 -> "Solid technical foundation. Touched upon the essential components, but could be elevated by providing specific production metrics and edge case mitigations."
-            else -> "Good preliminary attempt. Expand your response with concrete system components like distributed caches, query plans, or idempotency keys."
-        }
-
-        val improvement = "Recommendation: Frame your answers using the STAR method (Situation, Task, Action, Result) and explicitly mention performance trade-offs."
+        val feedback = "Offline practice indicator only — not an AI evaluation or expert grade. " +
+            "It detected $matchedKeywords of " + question.keywords.distinct().size + " question keywords across $wordCount words. " +
+            "Keyword presence and answer length do not establish technical correctness, clarity, or job readiness."
+        val improvement = "Use the question rubric to review missing concepts, trade-offs and failure cases. Ask a qualified reviewer to validate technical correctness."
 
         val answer = InterviewAnswer(
             userId = uid,
@@ -718,47 +834,20 @@ class CareerRepository(
             difficulty = question.difficulty,
             rubric = question.rubric,
             answerText = answerText,
-            score = score,
-            clarityScore = clarityScore,
-            technicalScore = technicalScore,
+            score = practiceIndicator,
+            clarityScore = 0,
+            technicalScore = 0,
             feedback = feedback,
             suggestedImprovement = improvement
         )
 
-        dao.insertInterviewAnswer(answer)
-
-        val answers = dao.getInterviewAnswers(sessionId, uid)
-        val avgScore = if (answers.isNotEmpty()) answers.map { it.score }.average().roundToInt() else score
-        val session = dao.getInterviewSession(sessionId, uid)
-        if (session != null) {
-            val isCompleted = answers.size >= session.totalQuestions
-            dao.insertOrUpdateInterview(
-                session.copy(
-                    completedQuestions = answers.size,
-                    overallScore = avgScore,
-                    status = if (isCompleted) "completed" else "in_progress",
-                    feedbackSummary = if (isCompleted) "Interview completed with overall score $avgScore%." else session.feedbackSummary
-                )
-            )
-        }
-
-        recalibrateAudit(uid)
-
-        dao.insertAnalyticsEvent(
-            AnalyticsEvent(
-                userId = uid,
-                eventName = "Interview Answer Submitted",
-                detail = "Question ${questionIndex + 1} scored $score/100"
-            )
-        )
-
-        answer
+        dao.saveInterviewAnswerOnce(answer, startingSession = null, finishesConversation = false).first
     }
 
     suspend fun getNextBestAction(): NextBestAction = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        val profile = dao.getUserProfile(uid)
-        if (profile == null || profile.targetRole.isBlank()) {
+        val uid = currentAuditOwner()
+        val profile = uid?.let { dao.getUserProfile(it) }
+        if (uid == null || profile == null || profile.targetRole.isBlank()) {
             return@withContext NextBestAction(
                 actionId = "nba_onboarding",
                 title = "Define Target Role & Objectives",
@@ -879,7 +968,7 @@ class CareerRepository(
     // REAL LEARNING RESOURCE WORKFLOW
     // ==========================================
     suspend fun startLearningResource(resourceId: Long) = withContext(Dispatchers.IO) {
-        val resource = dao.getLearningResource(resourceId) ?: return@withContext
+        val resource = dao.getLearningResource(resourceId, currentUid()) ?: return@withContext
         val now = System.currentTimeMillis()
         val updated = resource.copy(
             status = "IN_PROGRESS",
@@ -904,7 +993,7 @@ class CareerRepository(
         newProgressPercent: Int,
         userNotes: String
     ) = withContext(Dispatchers.IO) {
-        val resource = dao.getLearningResource(resourceId) ?: return@withContext
+        val resource = dao.getLearningResource(resourceId, currentUid()) ?: return@withContext
         val now = System.currentTimeMillis()
         val totalMinutes = resource.studyMinutesSpent + max(0, additionalMinutes)
         val cappedPercent = if (resource.status == "COMPLETED") 100 else newProgressPercent.coerceIn(0, 95)
@@ -931,7 +1020,7 @@ class CareerRepository(
         selectedQuizIndex: Int,
         userNotes: String
     ): Boolean = withContext(Dispatchers.IO) {
-        val resource = dao.getLearningResource(resourceId) ?: return@withContext false
+        val resource = dao.getLearningResource(resourceId, currentUid()) ?: return@withContext false
         val isQuizCorrect = selectedQuizIndex == resource.quizCorrectIndex
 
         if (isQuizCorrect) {
@@ -951,8 +1040,8 @@ class CareerRepository(
             dao.insertAnalyticsEvent(
                 AnalyticsEvent(
                     userId = currentUid(),
-                    eventName = "Learning Verified & Completed",
-                    detail = "Mastered '${resource.title}' (+${resource.estimatedMinutes}m competency credit)"
+                    eventName = "Learning Progress Updated",
+                    detail = "User marked '${resource.title}' complete (+${resource.estimatedMinutes}m self-reported learning credit)"
                 )
             )
             return@withContext true
@@ -969,7 +1058,7 @@ class CareerRepository(
     }
 
     suspend fun resetLearningResource(resourceId: Long) = withContext(Dispatchers.IO) {
-        val resource = dao.getLearningResource(resourceId) ?: return@withContext
+        val resource = dao.getLearningResource(resourceId, currentUid()) ?: return@withContext
         val updated = resource.copy(
             status = "NOT_STARTED",
             progressPercent = 0,
@@ -1300,7 +1389,7 @@ class CareerRepository(
     }
 
     suspend fun applyBulletReplacement(originalBullet: String, newBulletText: String) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+        val uid = currentAuditOwner() ?: return@withContext
         val latest = dao.getLatestResumeAudit(uid)
         if (latest != null) {
             val updatedResumeText = if (latest.rawText.contains(originalBullet)) {
@@ -1308,252 +1397,116 @@ class CareerRepository(
             } else {
                 "${latest.rawText}\n• $newBulletText"
             }
-            val reAudited = analyzeResumeText(updatedResumeText, latest.filename).copy(userId = uid)
-            dao.insertResumeAudit(reAudited)
-            recalibrateAudit(uid)
+            analyzeResumeText(updatedResumeText, latest.filename, expectedOwner = uid)
         }
     }
 
     // === FEATURE 3: CONVERSATIONAL MOCK AI PROBING ===
     suspend fun processInterviewProbingTurn(
-        sessionId: String,
+        session: InterviewSession,
+        questionNumber: Int,
         question: String,
         userAnswer: String,
         isFollowUp: Boolean
     ): Pair<ConversationMessage, Int> = withContext(Dispatchers.IO) {
-        val uid = currentUid()
+        val uid = currentCareerStorageOwner()
+        require(canStartConversationalInterview() && session.userId == uid) {
+            "The interview workspace changed before the answer could be saved."
+        }
+        require(questionNumber > 0)
+        val previous = dao.getInterviewAnswerForQuestion(session.id, uid, questionNumber)
+        if (previous != null) return@withContext savedConversationReply(previous)
+        check(dao.getInterviewSession(session.id, uid)?.status != "completed") {
+            "This interview is complete and cannot accept another answer."
+        }
+
         val (aiMessage, score) = ConversationalInterviewEngine.evaluateAnswerAndGenerateResponseWithAi(
             currentQuestion = question,
             userAnswer = userAnswer,
             isFollowUp = isFollowUp
         )
-
-        // Save answer entry
-        val existingAnswers = dao.getInterviewAnswers(sessionId, uid)
-        val newAnswer = InterviewAnswer(
+        require(canStartConversationalInterview() && currentCareerStorageOwner() == uid) {
+            "The interview workspace changed before the answer could be saved."
+        }
+        val answer = InterviewAnswer(
             userId = uid,
-            interviewId = sessionId,
-            questionNumber = existingAnswers.size + 1,
+            interviewId = session.id,
+            questionNumber = questionNumber,
             questionText = question,
             category = "Conversational Probing",
-            difficulty = "Senior",
+            difficulty = session.difficulty,
             rubric = "Production trade-offs & edge cases",
             answerText = userAnswer,
             score = score,
-            clarityScore = (score * 0.95f).toInt().coerceIn(40, 98),
-            technicalScore = score,
+            clarityScore = 0,
+            technicalScore = 0,
             feedback = aiMessage.feedbackSnippet ?: "Completed round.",
-            suggestedImprovement = if (score >= 80) "Maintain deep quantitative metric focus." else "Quantify latencies and error boundaries under concurrency."
+            suggestedImprovement = "Review the question-specific evaluation criteria and validate your answer with a qualified reviewer; this practice estimate is not a verified skill assessment.",
+            conversationReply = aiMessage.content,
+            conversationReplyIsQuestion = aiMessage.isProbingQuestion
         )
-        dao.insertInterviewAnswer(newAnswer)
-
-        // Update overall session score
-        val allAnswers = dao.getInterviewAnswers(sessionId, uid)
-        val avgScore = allAnswers.map { it.score }.average().toInt()
-        val session = dao.getInterviewSession(sessionId, uid)
-        if (session != null) {
-            dao.insertOrUpdateInterview(session.copy(userId = uid, overallScore = avgScore, status = if (isFollowUp) "completed" else "in_progress"))
+        // Room commits the exact reply, answer, session and required audit changes together.
+        val (saved, _) = dao.saveInterviewAnswerOnce(answer, session, isFollowUp) {
+            recalibrateAudit(uid)
         }
+        savedConversationReply(saved)
+    }
 
-        recalibrateAudit(uid)
-        return@withContext Pair(aiMessage, score)
+    private fun savedConversationReply(answer: InterviewAnswer): Pair<ConversationMessage, Int> {
+        // Older rows have no stored generated reply. Recover a local practice prompt only;
+        // never resend an existing answer or claim we recovered the original AI output.
+        val wasFollowUp = answer.questionNumber > 1
+        val reply = answer.conversationReply ?: (
+            "The original reply wasn't stored. Here's an offline practice reply.\n\n" +
+                ConversationalInterviewEngine.evaluateAnswerAndGenerateResponse(
+                    currentQuestion = answer.questionText,
+                    userAnswer = answer.answerText,
+                    isFollowUp = wasFollowUp
+                ).first.content
+            )
+        return ConversationMessage(
+            id = "saved_turn_${answer.id}",
+            sender = "AI",
+            content = reply,
+            timestamp = answer.submittedAt,
+            isProbingQuestion = answer.conversationReplyIsQuestion ?: !wasFollowUp,
+            feedbackSnippet = answer.feedback
+        ) to answer.score
     }
 
     // === FEATURE 4: 1-CLICK CAREER STARTER PRESETS (COLD-START RESOLUTION) ===
     suspend fun applyCareerStarterTemplate(roleName: String) = withContext(Dispatchers.IO) {
         val uid = currentUid()
+        val normalizedRole = roleName.trim()
+        require(normalizedRole.isNotBlank()) { "Choose a target role before applying a career preset." }
+
         val currentProfile = dao.getUserProfile(uid) ?: UserProfile(id = uid)
-        
-        val (headline, industry, salary, skills, projects) = when (roleName) {
-            "Android Mobile Engineer" -> {
-                Quint(
-                    "Senior Android Architect & Kotlin Specialist",
-                    "Consumer Mobile & FinTech",
-                    "$145,000 - $185,000",
-                    listOf(
-                        UserSkill(userId = uid, skillName = "Kotlin & Coroutines", category = "Mobile", proficiencyLevel = 5, verified = true),
-                        UserSkill(userId = uid, skillName = "Jetpack Compose", category = "Mobile", proficiencyLevel = 5, verified = true),
-                        UserSkill(userId = uid, skillName = "Room & SQLite Persistence", category = "Mobile", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "Android Architecture (MVVM/MVI)", category = "Mobile", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "Performance Profiling & Memory Leaks", category = "Mobile", proficiencyLevel = 3, verified = false),
-                        UserSkill(userId = uid, skillName = "Gradle & CI/CD Automation", category = "DevOps & Cloud", proficiencyLevel = 3, verified = false)
-                    ),
-                    listOf(
-                        PortfolioProject(
-                            userId = uid,
-                            title = "High-Performance Mobile Finance & Trading App",
-                            description = "Real-time crypto & stock portfolio tracker with Jetpack Compose Canvas charts, offline Room caching, and biometrics.",
-                            repositoryUrl = "https://github.com/alexchen/compose-fintech",
-                            liveUrl = "https://play.google.com/store/apps/details?id=com.fintech.app",
-                            status = "completed",
-                            technologies = "Kotlin, Jetpack Compose, Room, Coroutines, Flow, Retrofit",
-                            skillsTargeted = "Mobile, Jetpack Compose, State Management"
-                        ),
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Offline-First Voice AI Audio Journal",
-                            description = "Low-latency audio transcription and AI summarizer using on-device ML Kit and background Coroutine workers.",
-                            repositoryUrl = "https://github.com/alexchen/voice-ai-journal",
-                            liveUrl = "https://play.google.com/store/apps/details?id=com.voiceai.journal",
-                            status = "in_progress",
-                            technologies = "Kotlin, Room, WorkManager, CameraX, Compose M3",
-                            skillsTargeted = "Mobile, Background Processing, On-Device AI"
-                        )
-                    )
-                )
-            }
-            "AI / Machine Learning Engineer" -> {
-                Quint(
-                    "Applied AI Engineer & LLM Systems Specialist",
-                    "Enterprise AI & Autonomous Agents",
-                    "$160,000 - $210,000",
-                    listOf(
-                        UserSkill(userId = uid, skillName = "Python & PyTorch", category = "Programming Languages", proficiencyLevel = 5, verified = true),
-                        UserSkill(userId = uid, skillName = "LLM Prompting & Function Calling", category = "AI & ML", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "RAG & Vector Embeddings", category = "AI & ML", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "Vector Databases (pgvector/Pinecone)", category = "AI & ML", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "FastAPI & Model Serving", category = "Backend", proficiencyLevel = 3, verified = false),
-                        UserSkill(userId = uid, skillName = "Data Pipelines & Feature Stores", category = "Data", proficiencyLevel = 3, verified = false)
-                    ),
-                    listOf(
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Enterprise Autonomous RAG Knowledge Base",
-                            description = "High-accuracy semantic document intelligence engine with hybrid lexical-vector retrieval and self-corrective query reranking.",
-                            repositoryUrl = "https://github.com/alexchen/enterprise-rag",
-                            liveUrl = "https://rag-demo.careerhub.ai",
-                            status = "completed",
-                            technologies = "Python, FastAPI, pgvector, LangChain, OpenAI/Gemini",
-                            skillsTargeted = "AI, Vector Search, Information Retrieval"
-                        ),
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Agentic Code Review & Quality Assurance Bot",
-                            description = "Multi-agent LLM workflow analyzing PR diffs against security vulnerabilities, test coverage gaps, and architectural anti-patterns.",
-                            repositoryUrl = "https://github.com/alexchen/agentic-pr-review",
-                            liveUrl = "https://pr-agent.careerhub.ai",
-                            status = "in_progress",
-                            technologies = "Python, PyTorch, Transformers, GitHub Webhooks",
-                            skillsTargeted = "AI Agents, Code Analysis, Developer Tooling"
-                        )
-                    )
-                )
-            }
-            "DevOps / Cloud Platform Engineer" -> {
-                Quint(
-                    "Cloud Infrastructure & Platform Architect",
-                    "Cloud Computing & SaaS Infrastructure",
-                    "$150,000 - $195,000",
-                    listOf(
-                        UserSkill(userId = uid, skillName = "Kubernetes & Container Orchestration", category = "DevOps & Cloud", proficiencyLevel = 5, verified = true),
-                        UserSkill(userId = uid, skillName = "AWS Cloud Architecture", category = "DevOps & Cloud", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "Terraform & Infrastructure-as-Code", category = "DevOps & Cloud", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "CI/CD Automation (GitHub Actions)", category = "DevOps & Cloud", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "Observability (Prometheus/Grafana)", category = "DevOps & Cloud", proficiencyLevel = 3, verified = false),
-                        UserSkill(userId = uid, skillName = "Linux Internals & Bash Scripting", category = "Programming Languages", proficiencyLevel = 4, verified = true)
-                    ),
-                    listOf(
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Multi-Region Kubernetes Platform with GitOps",
-                            description = "Automated zero-downtime cluster provisioning with Terraform, ArgoCD GitOps pipelines, and Istio service mesh mTLS.",
-                            repositoryUrl = "https://github.com/alexchen/gitops-k8s-platform",
-                            liveUrl = "https://grafana.cloud-infra.dev",
-                            status = "completed",
-                            technologies = "Kubernetes, Terraform, ArgoCD, Helm, AWS EKS, Prometheus",
-                            skillsTargeted = "DevOps, Kubernetes, Infrastructure-as-Code"
-                        ),
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Serverless Cloud Security Auditor & Auto-Remediator",
-                            description = "Event-driven security scanner detecting S3 public buckets, unrotated IAM keys, and deploying automated remediation lambdas.",
-                            repositoryUrl = "https://github.com/alexchen/cloud-security-auditor",
-                            liveUrl = "https://security.cloud-infra.dev",
-                            status = "in_progress",
-                            technologies = "AWS Lambda, Python, EventBridge, CloudWatch",
-                            skillsTargeted = "Cloud Security, Serverless, Compliance Automation"
-                        )
-                    )
-                )
-            }
-            else -> {
-                // Full Stack Engineer
-                Quint(
-                    "Senior Full Stack Software Architect",
-                    "Enterprise B2B Software & FinTech",
-                    "$140,000 - $180,000",
-                    listOf(
-                        UserSkill(userId = uid, skillName = "TypeScript & React", category = "Frontend", proficiencyLevel = 5, verified = true),
-                        UserSkill(userId = uid, skillName = "Node.js & Express / NestJS", category = "Backend", proficiencyLevel = 5, verified = true),
-                        UserSkill(userId = uid, skillName = "PostgreSQL & Database Design", category = "Databases", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "Redis Caching & PubSub", category = "Databases", proficiencyLevel = 3, verified = false),
-                        UserSkill(userId = uid, skillName = "Docker & Containerization", category = "DevOps & Cloud", proficiencyLevel = 4, verified = true),
-                        UserSkill(userId = uid, skillName = "RESTful & GraphQL API Design", category = "Backend", proficiencyLevel = 4, verified = true)
-                    ),
-                    listOf(
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Distributed Real-Time Collaboration Canvas",
-                            description = "Multiplayer interactive whiteboard powered by WebSockets, CRDT synchronization algorithms, and Redis pub/sub backplane.",
-                            repositoryUrl = "https://github.com/alexchen/realtime-canvas",
-                            liveUrl = "https://canvas.dev-preview.app",
-                            status = "completed",
-                            technologies = "TypeScript, React, Node.js, WebSockets, Redis, PostgreSQL",
-                            skillsTargeted = "Full Stack, Concurrency, Real-Time Architecture"
-                        ),
-                        PortfolioProject(
-                            userId = uid,
-                            title = "Idempotent Payment Gateway & Ledger Engine",
-                            description = "High-throughput financial ledger handling double-entry accounting, distributed locks, and automated reconciliation.",
-                            repositoryUrl = "https://github.com/alexchen/payment-ledger",
-                            liveUrl = "https://ledger.dev-preview.app",
-                            status = "in_progress",
-                            technologies = "Node.js, TypeScript, PostgreSQL, Docker, Jest",
-                            skillsTargeted = "Backend, Distributed Transactions, Financial Systems"
-                        )
-                    )
-                )
-            }
-        }
+        dao.insertOrUpdateProfile(applyCareerStarterRole(currentProfile, uid, normalizedRole))
 
-        // 1. Update Profile
-        dao.insertOrUpdateProfile(
-            currentProfile.copy(
-                id = uid,
-                targetRole = roleName,
-                headline = headline,
-                targetIndustry = industry,
-                targetSalary = salary,
-                readinessScore = 82
-            )
-        )
-
-        // 2. Refresh Skills & Projects
-        dao.clearUserSkills(uid)
-        dao.insertUserSkills(skills)
-
-        dao.clearProjects(uid)
-        projects.forEach { dao.insertProject(it) }
-
-        // 3. Recalibrate Skill Gaps and Roadmap
-        recalibrateSkillGaps(roleName, uid)
-        generateRoadmapForRole(roleName, uid)
+        // Recalculate derived guidance from the user's real evidence only.
+        // Never clear or fabricate user skills, projects, salary, headline, or readiness.
+        recalibrateSkillGaps(normalizedRole, uid)
+        generateRoadmapForRole(normalizedRole, uid)
         recalibrateAudit(uid)
 
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
                 userId = uid,
-                eventName = "Career Preset Applied",
-                detail = "Applied full 1-click starter configuration for $roleName."
+                eventName = "Career Target Role Updated",
+                detail = "Updated target role to $normalizedRole; existing skills and projects were preserved."
             )
         )
     }
 
     // === JOB APPLICATION CRM ACTIONS ===
-    suspend fun addJobApplication(app: JobApplication) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        dao.insertJobApplication(app.copy(userId = uid))
-        dao.insertAnalyticsEvent(
+    suspend fun addJobApplication(app: JobApplication): Boolean = withContext(Dispatchers.IO) {
+        val uid = currentCareerStorageOwner()
+        // A UI draft carries the owner captured before any asynchronous work. Never rebind it.
+        require(app.userId == "legacy_user" || app.userId == uid) {
+            "This application draft belongs to a different workspace."
+        }
+        dao.saveJobApplicationOnce(
+            app.copy(userId = uid),
             AnalyticsEvent(
                 userId = uid,
                 eventName = "Job Application Added",
@@ -1562,9 +1515,10 @@ class CareerRepository(
         )
     }
 
-    suspend fun updateJobApplicationStage(app: JobApplication, newStage: String) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        dao.updateJobApplication(app.copy(userId = uid, stage = newStage))
+    suspend fun updateJobApplicationStage(app: JobApplication, newStage: String): Boolean = withContext(Dispatchers.IO) {
+        val uid = currentAuditOwner()
+        if (uid == null || app.userId != uid) return@withContext false
+        if (dao.updateOwnedJobApplicationStage(app.id, uid, newStage) == 0) return@withContext false
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
                 userId = uid,
@@ -1572,15 +1526,17 @@ class CareerRepository(
                 detail = "${app.company} -> $newStage"
             )
         )
+        true
     }
 
-    suspend fun deleteJobApplication(app: JobApplication) = withContext(Dispatchers.IO) {
-        dao.deleteJobApplication(app)
+    suspend fun deleteJobApplication(app: JobApplication): Boolean = withContext(Dispatchers.IO) {
+        val uid = currentAuditOwner()
+        uid != null && app.userId == uid && dao.deleteOwnedJobApplication(app.id, uid) > 0
     }
 
     // === CODING SANDBOX ACTIONS ===
     suspend fun toggleCodingChallengeCompletion(challengeId: String) = withContext(Dispatchers.IO) {
-        val challenge = dao.getCodingChallenge(challengeId)
+        val challenge = dao.getCodingChallenge(challengeId, currentUid())
         if (challenge != null) {
             val updated = challenge.copy(isCompleted = !challenge.isCompleted)
             dao.updateCodingChallenge(updated)
@@ -1588,7 +1544,7 @@ class CareerRepository(
                 AnalyticsEvent(
                     userId = currentUid(),
                     eventName = if (updated.isCompleted) "Challenge Completed" else "Challenge Reopened",
-                    detail = "Coding sandbox: ${challenge.title}"
+                    detail = "Self-reported coding practice state for ${challenge.title}; static checks do not execute or externally grade code."
                 )
             )
         }
@@ -1596,14 +1552,11 @@ class CareerRepository(
 
     // === SKILL SPRINTS ACTIONS ===
     suspend fun toggleSprintMilestone(sprintId: String, milestoneIndex: Int) = withContext(Dispatchers.IO) {
-        val sprint = dao.getSkillSprint(sprintId)
-        if (sprint != null) {
+        val sprint = dao.getSkillSprint(sprintId, currentUid())
+        if (sprint != null && !sprint.isClaimed) {
             val total = sprint.milestoneTasks.size
-            val newCompleted = if (milestoneIndex < sprint.completedMilestones) {
-                max(0, milestoneIndex)
-            } else {
-                min(total, milestoneIndex + 1)
-            }
+            val newCompleted = nextSprintCompletedMilestones(sprint.completedMilestones, total, milestoneIndex)
+                ?: return@withContext
             val updated = sprint.copy(
                 completedMilestones = newCompleted,
                 currentDay = min(sprint.durationDays, max(1, newCompleted * 2))
@@ -1619,24 +1572,42 @@ class CareerRepository(
         }
     }
 
-    suspend fun claimSprintReward(sprintId: String) = withContext(Dispatchers.IO) {
-        val sprint = dao.getSkillSprint(sprintId)
-        if (sprint != null) {
-            val updated = sprint.copy(isClaimed = true, completedMilestones = sprint.milestoneTasks.size)
-            dao.updateSkillSprint(updated)
-            dao.insertAnalyticsEvent(
-                AnalyticsEvent(
-                    userId = currentUid(),
-                    eventName = "Sprint Badge Awarded",
-                    detail = "Claimed ${sprint.badgeName} (+${sprint.rewardXp} XP)"
-                )
+    suspend fun generateSkillSprintFromGap(gapId: Long): Boolean = withContext(Dispatchers.IO) {
+        val uid = currentUid()
+        if (uid.isBlank() || uid == "legacy_user") return@withContext false
+        val activeRole = dao.getUserProfile(uid)?.targetRole.orEmpty()
+        val gap = dao.getSkillGaps(uid).firstOrNull { it.id == gapId } ?: return@withContext false
+        if (!isSkillGapForActiveRole(gap, activeRole)) return@withContext false
+        val sprint = buildSkillSprintFromGap(uid, gap)
+        if (dao.getSkillSprint(sprint.id, uid) != null) return@withContext false
+        dao.insertSkillSprint(sprint)
+        dao.insertAnalyticsEvent(
+            AnalyticsEvent(
+                userId = uid,
+                eventName = "Skill Sprint Generated",
+                detail = "Practice sprint generated from saved ${gap.skillName} gap for ${gap.targetRole}."
             )
-        }
+        )
+        true
     }
 
+    suspend fun claimSprintReward(sprintId: String): Boolean = withContext(Dispatchers.IO) {
+        val sprint = dao.getSkillSprint(sprintId, currentUid()) ?: return@withContext false
+        if (!isSprintReadyToClaim(sprint)) return@withContext false
+        dao.updateSkillSprint(sprint.copy(isClaimed = true))
+        dao.insertAnalyticsEvent(
+            AnalyticsEvent(
+                userId = currentUid(),
+                eventName = "Sprint Completion Self-Reported",
+                detail = "Self-reported completion of ${sprint.sprintTitle}; no external proof was verified."
+            )
+        )
+        true
+    }
     suspend fun updateOpportunityStatus(opportunityId: String, newStatus: String) = withContext(Dispatchers.IO) {
-        dao.updateOpportunityStatus(opportunityId, newStatus)
-        val opp = dao.getOpportunityById(opportunityId)
+        val uid = currentUid()
+        dao.updateOpportunityStatus(opportunityId, uid, newStatus)
+        val opp = dao.getOpportunityById(opportunityId, uid)
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
                 userId = currentUid(),
@@ -1647,12 +1618,13 @@ class CareerRepository(
     }
 
     suspend fun updateOpportunityNotes(opportunityId: String, notes: String) = withContext(Dispatchers.IO) {
-        dao.updateOpportunityNotes(opportunityId, notes)
+        dao.updateOpportunityNotes(opportunityId, currentUid(), notes)
     }
 
     suspend fun toggleOpportunityReminder(opportunityId: String, reminderSet: Boolean) = withContext(Dispatchers.IO) {
-        dao.updateOpportunityReminder(opportunityId, reminderSet)
-        val opp = dao.getOpportunityById(opportunityId)
+        val uid = currentUid()
+        dao.updateOpportunityReminder(opportunityId, uid, reminderSet)
+        val opp = dao.getOpportunityById(opportunityId, uid)
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
                 userId = currentUid(),
@@ -1663,7 +1635,8 @@ class CareerRepository(
     }
 
     suspend fun addCustomOpportunity(opportunity: CareerOpportunity) = withContext(Dispatchers.IO) {
-        dao.insertOpportunity(opportunity)
+        val uid = currentUid()
+        dao.insertOpportunity(opportunity.copy(id = opportunityIdForUser(uid, opportunity.id), userId = uid))
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
                 userId = currentUid(),
@@ -1674,15 +1647,25 @@ class CareerRepository(
     }
 }
 
+internal fun createSelfReportedSkill(skillName: String, category: String, level: Int): UserSkill {
+    require(skillName.isNotBlank() && category.isNotBlank())
+    require(level in 1..5)
+    return UserSkill(
+        skillName = skillName.trim(),
+        category = category.trim(),
+        proficiencyLevel = level,
+        verified = false,
+        source = "self_reported"
+    )
+}
+
+internal fun applyCareerStarterRole(profile: UserProfile, userId: String, roleName: String): UserProfile {
+    require(roleName.isNotBlank()) { "Target role cannot be blank." }
+    return profile.copy(id = userId, targetRole = roleName.trim())
+}
+
 internal fun shouldSeedInitialCodingChallenges(
     seedChallengeId: String?,
     existingSeedChallenge: CodingChallenge?
 ): Boolean = seedChallengeId != null && existingSeedChallenge == null
 
-private data class Quint<A, B, C, D, E>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D,
-    val fifth: E
-)

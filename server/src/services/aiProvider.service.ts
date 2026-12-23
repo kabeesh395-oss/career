@@ -1,4 +1,5 @@
-import { AIService, CareerReadinessResult, GeneratedRoadmap, ResumeAnalysisOutput, AnswerEvaluationOutput } from './ai.service.js';
+import { AIService } from './ai.service.js';
+import type { CareerReadinessResult, GeneratedRoadmap, ResumeAnalysisOutput, AnswerEvaluationOutput } from './ai.service.js';
 
 export interface AIProviderStatus {
   providerName: string;
@@ -29,7 +30,7 @@ export interface AIProvider {
 export type IAiProvider = AIProvider;
 
 /**
- * GeminiCloudProvider - Cloud-based inference using Google Gemini models
+ * Legacy provider status retained for API compatibility. Cloud requests are disabled.
  */
 export class GeminiCloudProvider implements AIProvider {
   readonly name = 'GeminiCloudProvider';
@@ -40,18 +41,16 @@ export class GeminiCloudProvider implements AIProvider {
       providerName: this.name,
       type: this.type,
       isAvailable: this.isAvailable(),
-      model: 'gemini-2.5-flash',
+      model: AIService.getModelName(),
       snapdragonValidationStatus: 'not_applicable',
-      hardwareAcceleration: 'Google Cloud TPU/GPU Cluster',
-      targetRuntime: 'REST / Server-side SDK',
-      notes: this.isAvailable() 
-        ? 'Active server-side cloud inference provider.'
-        : 'GEMINI_API_KEY environment variable not configured.'
+      hardwareAcceleration: 'None',
+      targetRuntime: 'Disabled',
+      notes: 'Gemini is retired. Legacy API keys are ignored; deterministic analysis remains available.'
     };
   }
 
   isAvailable(): boolean {
-    return !!process.env.GEMINI_API_KEY;
+    return false;
   }
 
   async evaluateReadiness(skills: Array<{ name: string; proficiency_level: number }>, targetRole: string, expYears: number): Promise<CareerReadinessResult> {
@@ -102,7 +101,7 @@ export class LocalInferenceProvider implements AIProvider {
       snapdragonValidationStatus: 'validation_pending', // Strictly honest: never claim validation before physical test
       hardwareAcceleration: 'Qualcomm® Hexagon™ NPU (QNN SDK Target)',
       targetRuntime: 'ONNX Runtime / Qualcomm AI Engine Direct (QNN)',
-      notes: 'Snapdragon validation pending. Physical device testing scheduled on Snapdragon X Elite / Snapdragon 8 Gen 3 hardware. Simulated benchmarks are disabled.'
+      notes: 'Target integration only. No local model weights or QNN runtime are mounted, and on-device NPU execution has not been implemented or validated. Simulated benchmarks are disabled.'
     };
   }
 
@@ -194,10 +193,7 @@ export class AiProviderManager {
     if (this.localEdge.isAvailable()) {
       return this.localEdge;
     }
-    if (this.primary.isAvailable()) {
-      return this.primary;
-    }
-    console.warn('[AI Provider] Cloud provider unavailable. Falling back to verified deterministic NLP engine.');
+    // No cloud fallback: legacy keys cannot activate a paid or prohibited provider.
     return this.fallback;
   }
 

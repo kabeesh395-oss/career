@@ -3,10 +3,14 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { z } from 'zod';
 import { getDatabase } from '../db/database.js';
-import { generateToken, authenticate, AuthenticatedRequest } from '../middleware/auth.js';
+import { generateToken, authenticate, AuthenticatedRequest, setAuthCookies, clearAuthCookies } from '../middleware/auth.js';
 import { AnalyticsService } from '../services/analytics.service.js';
 
 const router = Router();
+
+// Run bcrypt verification for unknown accounts too, reducing email-enumeration timing leaks.
+// This process-local hash has no corresponding account.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 10);
 
 const SignupSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -15,7 +19,7 @@ const SignupSchema = z.object({
     .max(128, 'Password must be 128 characters or fewer')
     .regex(/[A-Za-z]/, 'Password must contain a letter')
     .regex(/[0-9]/, 'Password must contain a number'),
-  fullName: z.string().min(2, 'Full name is required')
+  fullName: z.string().trim().min(2, 'Full name is required').max(120, 'Full name must be 120 characters or fewer')
 });
 
 const LoginSchema = z.object({
@@ -56,7 +60,7 @@ router.post('/signup', async (req, res, next) => {
 
       db.prepare(`
         INSERT INTO profiles (id, user_id, headline, bio, experience_years, target_role, onboarding_completed, created_at, updated_at)
-        VALUES (?, ?, 'Software Engineer', '', 1, 'Full Stack Engineer', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        VALUES (?, ?, '', '', 0, NULL, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       `).run(profileId, userId);
     });
 
@@ -64,6 +68,7 @@ router.post('/signup', async (req, res, next) => {
 
     const userPayload = { id: userId, email: normalizedEmail, role: 'user' };
     const token = generateToken(userPayload);
+    setAuthCookies(res, token);
 
     AnalyticsService.trackEvent(userId, 'user_signup', { method: 'password' });
 
@@ -74,14 +79,14 @@ router.post('/signup', async (req, res, next) => {
         fullName: fullName.trim(),
         role: 'user'
       },
-      token
+      ...((req.headers.origin && req.headers['x-client-platform'] !== 'native') ? {} : { token })
     });
   } catch (err: any) {
     if (err.name === 'ZodError') {
       return res.status(422).json({
         error: {
           code: 'VALIDATION_ERROR',
-          message: err.errors.map((e: any) => e.message).join(', ')
+          message: err.issues.map((e: any) => e.message).join(', ')
         }
       });
     }
@@ -98,17 +103,9 @@ router.post('/login', async (req, res, next) => {
     const normalizedEmail = email.toLowerCase().trim();
     const user = db.prepare('SELECT * FROM users WHERE email = ?').get(normalizedEmail) as any;
 
-    if (!user) {
-      return res.status(401).json({
-        error: {
-          code: 'INVALID_CREDENTIALS',
-          message: 'Invalid email or password.'
-        }
-      });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password_hash);
-    if (!isMatch) {
+    const passwordHash = user?.password_hash || DUMMY_PASSWORD_HASH;
+    const isMatch = await bcrypt.compare(password, passwordHash);
+    if (!user || !isMatch) {
       return res.status(401).json({
         error: {
           code: 'INVALID_CREDENTIALS',
@@ -119,6 +116,7 @@ router.post('/login', async (req, res, next) => {
 
     const userPayload = { id: user.id, email: user.email, role: user.role };
     const token = generateToken(userPayload, Number(user.token_version || 0));
+    setAuthCookies(res, token);
 
     AnalyticsService.trackEvent(user.id, 'user_login', { method: 'password' });
 
@@ -130,14 +128,14 @@ router.post('/login', async (req, res, next) => {
         role: user.role,
         avatarUrl: user.avatar_url
       },
-      token
+      ...((req.headers.origin && req.headers['x-client-platform'] !== 'native') ? {} : { token })
     });
   } catch (err: any) {
     if (err.name === 'ZodError') {
       return res.status(422).json({
         error: {
           code: 'VALIDATION_ERROR',
-          message: err.errors.map((e: any) => e.message).join(', ')
+          message: err.issues.map((e: any) => e.message).join(', ')
         }
       });
     }
@@ -185,6 +183,7 @@ router.post('/logout', authenticate, (req: AuthenticatedRequest, res: Response, 
     const db = getDatabase();
     db.prepare('UPDATE users SET token_version = token_version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
       .run(req.user!.id);
+    clearAuthCookies(res);
     return res.json({ success: true, message: 'Session revoked successfully.' });
   } catch (err) {
     next(err);

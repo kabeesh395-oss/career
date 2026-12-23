@@ -47,7 +47,12 @@ fun InterviewScreen(
     val history by viewModel.interviews.collectAsState()
     val conversationMessages by viewModel.conversationalMessages.collectAsState()
 
-    var answerText by remember { mutableStateOf("") }
+    val answerText by viewModel.interviewDraftText.collectAsState()
+    val answerPrompt = conversationMessages.lastOrNull { it.sender == "AI" }
+        ?.takeIf { it.isProbingQuestion }
+    fun setAnswerText(text: String) {
+        activeSession?.let { viewModel.updateInterviewDraft(it.id, text) }
+    }
     var selectedDifficulty by remember { mutableStateOf("Senior") }
     var selectedInterviewType by remember { mutableStateOf("System Design & Probing") }
     val coroutineScope = rememberCoroutineScope()
@@ -100,7 +105,7 @@ fun InterviewScreen(
                                 )
                             }
                             Column {
-                                PulsingLiveBadge(text = "LIVE AI PROBING", color = SuccessGreen)
+                                PulsingLiveBadge(text = "ACTIVE SESSION", color = AccentCyan)
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = "${activeSession!!.roleTarget} • ${activeSession!!.difficulty} Level",
@@ -141,7 +146,7 @@ fun InterviewScreen(
                                 shape = RoundedCornerShape(8.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle),
                                 modifier = Modifier.clickable {
-                                    answerText = "Regarding ${challenge.category.lowercase()}, we address this by..."
+                                    setAnswerText("Regarding ${challenge.category.lowercase()}, we address this by...")
                                 }
                             ) {
                                 Text(
@@ -200,7 +205,7 @@ fun InterviewScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = if (isAi) "Staff AI Interviewer" else "You (Candidate)",
+                                    text = if (isAi) "Interview Coach" else "You (Candidate)",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
                                     color = if (isAi) PrimaryBlueGlow else AccentCyan
@@ -243,7 +248,7 @@ fun InterviewScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
-                                    text = "Round Evaluation Feedback",
+                                    text = "Practice Evaluation",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary
@@ -253,7 +258,7 @@ fun InterviewScreen(
                                 score = eval.score,
                                 size = 52.dp,
                                 strokeWidth = 5.dp,
-                                label = "SCORE"
+                                label = "PRACTICE"
                             )
                         }
 
@@ -272,7 +277,7 @@ fun InterviewScreen(
                                     .padding(8.dp)
                             ) {
                                 Text("Technical Depth", fontSize = 11.sp, color = TextSecondary)
-                                Text("${eval.technicalScore}/100", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
+                                Text("Not measured", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
                             }
                             Column(
                                 modifier = Modifier
@@ -282,14 +287,14 @@ fun InterviewScreen(
                                     .padding(8.dp)
                             ) {
                                 Text("Communication Clarity", fontSize = 11.sp, color = TextSecondary)
-                                Text("${eval.clarityScore}/100", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = PrimaryBlueLighter)
+                                Text("Not measured", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = PrimaryBlueLighter)
                             }
                         }
 
                         if (eval.feedback.isNotBlank()) {
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "Analysis & Trade-off Observations:",
+                                text = "Practice method & feedback:",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = TextSecondary
@@ -323,8 +328,8 @@ fun InterviewScreen(
                 }
             }
 
-            // Interactive Input Bar for Candidate Response
-            item {
+            // Only a real question can accept an answer; final feedback is read-only.
+            if (answerPrompt != null) item {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "Your Response & Trade-off Defense",
@@ -336,7 +341,8 @@ fun InterviewScreen(
 
                     OutlinedTextField(
                         value = answerText,
-                        onValueChange = { answerText = it },
+                        onValueChange = ::setAnswerText,
+                        enabled = !isAnalyzing,
                         placeholder = {
                             Text(
                                 text = "Explain your architecture, concurrency management, failure recovery, or metric outcomes...",
@@ -381,7 +387,7 @@ fun InterviewScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = if (isVoiceRecording) "● Listening (Voice AI Active) - Speak naturally..." else "Voice AI Assistant (Tap to dictate)",
+                                text = if (isVoiceRecording) "● Listening… speak naturally" else "Voice dictation (tap to speak)",
                                 fontSize = 11.sp,
                                 color = if (isVoiceRecording) DangerRed else TextSecondary,
                                 fontWeight = if (isVoiceRecording) FontWeight.Bold else FontWeight.Normal
@@ -392,7 +398,7 @@ fun InterviewScreen(
                             onClick = {
                                 isVoiceRecording = !isVoiceRecording
                                 if (isVoiceRecording) {
-                                    answerText = "In our architecture, we mitigate cascade failures using bulkheads and circuit breakers with Resilience4j, combined with Redis distributed locks for cache consistency."
+                                    setAnswerText("In our architecture, we mitigate cascade failures using bulkheads and circuit breakers with Resilience4j, combined with Redis distributed locks for cache consistency.")
                                 }
                             },
                             shape = RoundedCornerShape(6.dp),
@@ -412,7 +418,7 @@ fun InterviewScreen(
 
                         OutlinedButton(
                             onClick = {
-                                answerText = "We employ Redis distributed locks with exponential backoff and idempotency keys to ensure exactly-once processing during high traffic spikes."
+                                setAnswerText("We employ Redis distributed locks with exponential backoff and idempotency keys to ensure exactly-once processing during high traffic spikes.")
                             },
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f)
@@ -421,7 +427,7 @@ fun InterviewScreen(
                         }
                         OutlinedButton(
                             onClick = {
-                                answerText = "We deploy circuit breakers with Resilience4j to fail fast and fallback to cached read-only replicas when the master node crashes."
+                                setAnswerText("We deploy circuit breakers with Resilience4j to fail fast and fallback to cached read-only replicas when the master node crashes.")
                             },
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f)
@@ -435,16 +441,11 @@ fun InterviewScreen(
                     Button(
                         onClick = {
                             if (answerText.isNotBlank()) {
-                                val currentQ = conversationMessages.lastOrNull { it.sender == "AI" }?.content
-                                    ?: "Describe your architecture approach."
-                                val isFollowUp = conversationMessages.size > 2
                                 viewModel.submitConversationalTurn(
                                     sessionId = activeSession!!.id,
-                                    question = currentQ,
-                                    answerText = answerText.trim(),
-                                    isFollowUp = isFollowUp
+                                    promptId = answerPrompt.id,
+                                    answerText = answerText.trim()
                                 )
-                                answerText = ""
                             }
                         },
                         enabled = answerText.isNotBlank() && !isAnalyzing,
@@ -486,7 +487,7 @@ fun InterviewScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Real-time AI probing engine with dynamic follow-ups on concurrency, resilience & trade-offs",
+                        text = "Interview practice with adaptive prompts. Gemini is attempted when a user key is configured; the offline fallback is a deterministic heuristic, not an expert grade.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -500,7 +501,7 @@ fun InterviewScreen(
                     borderColor = PrimaryBlueGlow.copy(alpha = 0.5f)
                 ) {
                     Text(
-                        text = "Configure Live Probing Simulation",
+                        text = "Start interview practice",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
@@ -571,12 +572,12 @@ fun InterviewScreen(
                     Button(
                         onClick = {
                             val newSession = InterviewSession(
-                                id = "session_${System.currentTimeMillis()}",
+                                id = "session_${UUID.randomUUID()}",
                                 roleTarget = "${profile?.targetRole ?: "Senior Engineer"} ($selectedInterviewType)",
                                 difficulty = selectedDifficulty,
                                 overallScore = 0,
-                                feedbackSummary = "Live conversational probing session.",
-                                completedQuestions = 1,
+                                feedbackSummary = "Conversational interview practice session.",
+                                completedQuestions = 0,
                                 totalQuestions = 4,
                                 createdAt = System.currentTimeMillis()
                             )
@@ -658,12 +659,12 @@ fun InterviewScreen(
                         actionLabel = "Start Probing Simulation",
                         onActionClick = {
                             val newSession = InterviewSession(
-                                id = "session_${System.currentTimeMillis()}",
+                                id = "session_${UUID.randomUUID()}",
                                 roleTarget = "${profile?.targetRole ?: "Full Stack Engineer"} ($selectedInterviewType)",
                                 difficulty = selectedDifficulty,
                                 overallScore = 0,
-                                feedbackSummary = "Live conversational probing session.",
-                                completedQuestions = 1,
+                                feedbackSummary = "Conversational interview practice session.",
+                                completedQuestions = 0,
                                 totalQuestions = 4,
                                 createdAt = System.currentTimeMillis()
                             )
@@ -721,7 +722,7 @@ private fun InterviewHistoryCard(session: InterviewSession) {
                 score = session.overallScore,
                 size = 56.dp,
                 strokeWidth = 5.dp,
-                label = "SCORE"
+                label = "PRACTICE"
             )
         }
     }

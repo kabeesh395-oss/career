@@ -75,6 +75,7 @@ fun HubScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .testTag("career_hub_modules")
             .padding(horizontal = Dimens.ContentHorizontalPadding),
         contentPadding = PaddingValues(
             top = Dimens.ContentTopPadding,
@@ -118,33 +119,27 @@ private fun HubGrid(
     onNavigate: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing)) {
-        var i = 0
-        while (i < items.size) {
-            if (i == items.size - 1) {
-                // Balanced trailing item spans full width
+        for (cards in items.chunked(2)) {
+            if (cards.size == 1) {
+                val card = cards.single()
                 HubGridItem(
-                    item = items[i],
-                    onClick = { onNavigate(items[i].route) },
+                    item = card,
+                    onClick = { onNavigate(card.route) },
                     modifier = Modifier.fillMaxWidth()
                 )
-                i++
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(Dimens.ItemSpacing)
                 ) {
-                    HubGridItem(
-                        item = items[i],
-                        onClick = { onNavigate(items[i].route) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    HubGridItem(
-                        item = items[i + 1],
-                        onClick = { onNavigate(items[i + 1].route) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    for (card in cards) {
+                        HubGridItem(
+                            item = card,
+                            onClick = { onNavigate(card.route) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
-                i += 2
             }
         }
     }

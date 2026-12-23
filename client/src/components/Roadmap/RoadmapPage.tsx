@@ -1,57 +1,87 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 
 export default function RoadmapPage() {
+  const { user } = useAuth();
+  const userIdRef = useRef(user?.id);
+  userIdRef.current = user?.id;
   const [roadmap, setRoadmap] = useState<any>(null);
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
 
-  const loadRoadmap = async () => {
+  const loadRoadmap = async (isCurrent: () => boolean = () => true) => {
     setError('');
     try {
       const data = await api('/roadmap');
+      if (!isCurrent()) return;
       setRoadmap(data.roadmap);
       setItems(data.items || []);
     } catch (err: any) {
-      setError(err?.message || 'Failed to load roadmap.');
+      if (isCurrent()) setError(err?.message || 'Failed to load roadmap.');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadRoadmap();
-  }, []);
+    let active = true;
+    setRoadmap(null);
+    setItems([]);
+    setLoading(true);
+    setGenerating(false);
+    setTogglingId(null);
+    setError('');
+    setNotice('');
+    setExpandedItem(null);
+    if (!user?.id) {
+      setLoading(false);
+      return () => { active = false; };
+    }
+    void loadRoadmap(() => active);
+    return () => { active = false; };
+  }, [user?.id]);
 
   const generateRoadmap = async () => {
+    const requestedUserId = user?.id;
+    if (!requestedUserId) return;
     setGenerating(true);
     setError('');
+    setNotice('');
     try {
       const data = await api('/roadmap/generate', { method: 'POST', body: JSON.stringify({}) });
+      if (userIdRef.current !== requestedUserId) return;
       setRoadmap(data.roadmap);
       setItems(data.items || []);
     } catch (err: any) {
-      setError(err?.message || 'Failed to generate roadmap.');
+      if (userIdRef.current !== requestedUserId) return;
+      const message = err?.message || 'Failed to generate roadmap.';
+      if (message.includes('No actionable skill gaps')) setNotice(message);
+      else setError(message);
     } finally {
-      setGenerating(false);
+      if (userIdRef.current === requestedUserId) setGenerating(false);
     }
   };
 
   const toggleTask = async (itemId: string) => {
+    const requestedUserId = user?.id;
+    if (!requestedUserId) return;
     setTogglingId(itemId);
     setError('');
     try {
       const data = await api(`/roadmap/items/${itemId}`, { method: 'PATCH', body: JSON.stringify({}) });
+      if (userIdRef.current !== requestedUserId) return;
       setItems(prev => prev.map(i => (i.id === itemId ? data.item : i)));
       setRoadmap(data.roadmap);
     } catch (err: any) {
-      setError(err?.message || 'Failed to update roadmap milestone.');
+      if (userIdRef.current === requestedUserId) setError(err?.message || 'Failed to update roadmap milestone.');
     } finally {
-      setTogglingId(null);
+      if (userIdRef.current === requestedUserId) setTogglingId(null);
     }
   };
 
@@ -85,6 +115,12 @@ export default function RoadmapPage() {
           {generating ? 'Generating…' : roadmap ? 'Regenerate from Gaps' : 'Generate Roadmap'}
         </button>
       </div>
+
+      {notice && (
+        <div role="status" style={{ background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.3)', borderRadius: 10, padding: '10px 14px', color: '#93c5fd', fontSize: 13 }}>
+          {notice}
+        </div>
+      )}
 
       {error && (
         <div
@@ -135,7 +171,7 @@ export default function RoadmapPage() {
             No Career Roadmap Generated Yet
           </h3>
           <p style={{ color: '#94a3b8', fontSize: 13.5, maxWidth: 480, margin: '0 auto 18px', lineHeight: 1.5 }}>
-            Generate a 3-phase curriculum tailored to your target role and skill gaps.
+            Generate a practice plan using only your saved target-role skill gaps. No generic tasks are added when evidence is missing.
           </p>
           <button type="button" className="btn-primary" onClick={generateRoadmap} disabled={generating}>
             {generating ? 'Generating…' : 'Generate Roadmap'}

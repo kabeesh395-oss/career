@@ -10,7 +10,7 @@ const router = Router();
 router.use(authenticate);
 
 const StartInterviewSchema = z.object({
-  targetRole: z.string().optional(),
+  targetRole: z.string().trim().min(2).max(120).optional(),
   difficulty: z.enum(['junior', 'intermediate', 'advanced', 'expert']).default('intermediate')
 });
 
@@ -76,7 +76,7 @@ router.post('/start', async (req: AuthenticatedRequest, res: Response, next) => 
   } catch (err: any) {
     if (err.name === 'ZodError') {
       return res.status(422).json({
-        error: { code: 'VALIDATION_ERROR', message: err.errors.map((e: any) => e.message).join(', ') }
+        error: { code: 'VALIDATION_ERROR', message: err.issues.map((e: any) => e.message).join(', ') }
       });
     }
     next(err);
@@ -142,7 +142,7 @@ router.post('/:interviewId/answer', async (req: AuthenticatedRequest, res: Respo
       });
     }
 
-    // AI / Heuristic evaluation of answer
+    // Deterministic offline practice indicator; it is not a live AI evaluation or a quality grade.
     const evalResult = await AIService.evaluateInterviewAnswer(
       question.question_text,
       answerText,
@@ -210,7 +210,7 @@ router.post('/:interviewId/answer', async (req: AuthenticatedRequest, res: Respo
   } catch (err: any) {
     if (err.name === 'ZodError') {
       return res.status(422).json({
-        error: { code: 'VALIDATION_ERROR', message: err.errors.map((e: any) => e.message).join(', ') }
+        error: { code: 'VALIDATION_ERROR', message: err.issues.map((e: any) => e.message).join(', ') }
       });
     }
     next(err);

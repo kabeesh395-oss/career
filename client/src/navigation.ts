@@ -28,7 +28,7 @@ export function resolveRoute(rawRoute: string): ResolvedRoute {
     case 'resume':
       return { section: 'resume', subTab: sub === 'job_description' || sub === 'jd' ? 'job_description' : 'resume' };
     case 'practice':
-      return { section: 'practice', subTab: sub === 'learning' ? 'learning' : 'interview' };
+      return { section: 'practice', subTab: sub === 'learning' ? 'learning' : sub === 'assessment' ? 'assessment' : 'interview' };
     case 'interview':
       return { section: 'practice', subTab: 'interview' };
     case 'learning':

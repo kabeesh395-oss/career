@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.secrets)
 }
 
 // Firebase configuration is supplied by each developer/CI environment.
@@ -15,44 +14,50 @@ if (file("google-services.json").isFile) {
 
 android {
     namespace = "com.example"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.aistudio.careerpilot.vynwkq"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 2
+        targetSdk = 36
+        versionCode = 3
         versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // UTP's default /sdcard/Android/media output directory is not writable by
+        // the emulator shell on the Android 15 CI image. Use the shell-writable
+        // Download directory so result collection does not crash instrumentation.
+        testInstrumentationRunnerArguments["additionalTestOutputDir"] = "/sdcard/Download/career-hub-instrumentation"
     }
 
-    signingConfigs {
-        create("release") {
-            val keystorePath = providers.gradleProperty("RELEASE_STORE_FILE")
-                .orElse(providers.environmentVariable("RELEASE_STORE_FILE"))
-                .orElse("debug.keystore")
-            val keystorePassword = providers.gradleProperty("RELEASE_STORE_PASSWORD")
-                .orElse(providers.environmentVariable("RELEASE_STORE_PASSWORD"))
-                .orElse("")
-            val keyAliasValue = providers.gradleProperty("RELEASE_KEY_ALIAS")
-                .orElse(providers.environmentVariable("RELEASE_KEY_ALIAS"))
-                .orElse("")
-            val keyPasswordValue = providers.gradleProperty("RELEASE_KEY_PASSWORD")
-                .orElse(providers.environmentVariable("RELEASE_KEY_PASSWORD"))
-                .orElse("")
-
-            storeFile = rootProject.file(keystorePath.get())
-            storePassword = keystorePassword.get()
-            keyAlias = keyAliasValue.get()
-            keyPassword = keyPasswordValue.get()
+    // No credentials means an unsigned verification bundle. Never substitute a debug key.
+    val uploadSettings = listOf(
+        "RELEASE_STORE_FILE", "RELEASE_STORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD"
+    ).associateWith { name ->
+        providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orNull
+    }
+    if (uploadSettings.values.any { it != null }) {
+        require(uploadSettings.values.all { !it.isNullOrBlank() }) {
+            "Release signing requires all four nonblank RELEASE_* settings."
+        }
+        val uploadStore = rootProject.file(uploadSettings.getValue("RELEASE_STORE_FILE")!!).canonicalFile
+        val uploadAlias = uploadSettings.getValue("RELEASE_KEY_ALIAS")!!
+        require(uploadStore.isFile && !uploadStore.name.equals("debug.keystore", ignoreCase = true) &&
+            !uploadAlias.trim().equals("androiddebugkey", ignoreCase = true)) {
+            "Provide an existing upload keystore and a non-debug key alias."
+        }
+        signingConfigs.create("release") {
+            storeFile = uploadStore
+            storePassword = uploadSettings.getValue("RELEASE_STORE_PASSWORD")
+            keyAlias = uploadAlias
+            keyPassword = uploadSettings.getValue("RELEASE_KEY_PASSWORD")
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -70,11 +75,6 @@ android {
         compose = true
         buildConfig = true
     }
-}
-
-secrets {
-    propertiesFileName = ".env"
-    defaultPropertiesFileName = ".env.example"
 }
 
 dependencies {
@@ -120,6 +120,8 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.androidx.ui.tooling)
 }

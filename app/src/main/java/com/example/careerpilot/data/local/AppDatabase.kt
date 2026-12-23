@@ -57,6 +57,63 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE skill_sprints ADD COLUMN userId TEXT NOT NULL DEFAULT 'legacy_user'")
+        db.execSQL("ALTER TABLE skill_sprints ADD COLUMN sourceGapId INTEGER")
+        db.execSQL("ALTER TABLE coding_challenges ADD COLUMN userId TEXT NOT NULL DEFAULT 'legacy_user'")
+        db.execSQL("ALTER TABLE learning_resources ADD COLUMN userId TEXT NOT NULL DEFAULT 'legacy_user'")
+        db.execSQL("ALTER TABLE career_opportunities ADD COLUMN userId TEXT NOT NULL DEFAULT 'legacy_user'")
+    }
+}
+
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Rules keep their stable IDs; scope uniqueness to the workspace as well.
+        db.execSQL("""
+            CREATE TABLE audit_issues_new (
+                id TEXT NOT NULL,
+                userId TEXT NOT NULL,
+                ruleId TEXT NOT NULL,
+                category TEXT NOT NULL,
+                title TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                scoreImpact INTEGER NOT NULL,
+                evidence TEXT NOT NULL,
+                explanation TEXT NOT NULL,
+                recommendedFix TEXT NOT NULL,
+                estimatedEffort TEXT NOT NULL,
+                verificationRequirement TEXT NOT NULL,
+                status TEXT NOT NULL,
+                evidenceStatus TEXT NOT NULL,
+                confidence TEXT NOT NULL,
+                targetRoute TEXT NOT NULL,
+                ctaText TEXT NOT NULL,
+                createdAt INTEGER NOT NULL,
+                updatedAt INTEGER NOT NULL,
+                PRIMARY KEY(userId, id)
+            )
+        """.trimIndent())
+        db.execSQL("""
+            INSERT INTO audit_issues_new (
+                id, userId, ruleId, category, title, severity, scoreImpact, evidence,
+                explanation, recommendedFix, estimatedEffort, verificationRequirement,
+                status, evidenceStatus, confidence, targetRoute, ctaText, createdAt, updatedAt
+            )
+            SELECT id, userId, ruleId, category, title, severity, scoreImpact, evidence,
+                explanation, recommendedFix, estimatedEffort, verificationRequirement,
+                status, evidenceStatus, confidence, targetRoute, ctaText, createdAt, updatedAt
+            FROM audit_issues
+        """.trimIndent())
+        db.execSQL("DROP TABLE audit_issues")
+        db.execSQL("ALTER TABLE audit_issues_new RENAME TO audit_issues")
+
+        // Existing answers remain intact; only new conversational saves populate the receipt.
+        db.execSQL("ALTER TABLE interview_answers ADD COLUMN conversationReply TEXT")
+        db.execSQL("ALTER TABLE interview_answers ADD COLUMN conversationReplyIsQuestion INTEGER")
+    }
+}
+
 @Database(
     entities = [
         UserProfile::class,
@@ -80,7 +137,7 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         SkillSprint::class,
         CareerOpportunity::class
     ],
-    version = 6,
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -91,16 +148,14 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
+        internal fun openDatabase(context: Context, name: String): AppDatabase =
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
+                .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .build()
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
-                val instance = Room.databaseBuilder(
-                    context.applicationContext,
-                    AppDatabase::class.java,
-                    "careerpilot_database"
-                )
-                    .addMigrations(MIGRATION_5_6)
-                    .fallbackToDestructiveMigration()
-                    .build()
+                val instance = openDatabase(context, "careerpilot_database")
                 INSTANCE = instance
                 instance
             }

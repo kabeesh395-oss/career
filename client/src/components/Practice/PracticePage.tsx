@@ -2,20 +2,21 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 
 const InterviewPage = lazy(() => import('../Interview/InterviewPage'));
 const LearningPage = lazy(() => import('../Learning/LearningPage'));
+const AssessmentPage = lazy(() => import('../Assessments/AssessmentPage'));
 
 interface PracticePageProps {
-  initialTab?: 'interview' | 'learning';
+  initialTab?: 'interview' | 'learning' | 'assessment';
   onNavigate?: (page: string) => void;
 }
 
 export default function PracticePage({ initialTab = 'interview', onNavigate }: PracticePageProps) {
-  const [activeTab, setActiveTab] = useState<'interview' | 'learning'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'interview' | 'learning' | 'assessment'>(initialTab);
 
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  const switchTab = (tab: 'interview' | 'learning') => {
+  const switchTab = (tab: 'interview' | 'learning' | 'assessment') => {
     setActiveTab(tab);
     onNavigate?.(`practice/${tab}`);
   };
@@ -43,6 +44,15 @@ export default function PracticePage({ initialTab = 'interview', onNavigate }: P
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'assessment'}
+            className={`segmented-tab-btn ${activeTab === 'assessment' ? 'active' : ''}`}
+            onClick={() => switchTab('assessment')}
+          >
+            Assessments
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'learning'}
             className={`segmented-tab-btn ${activeTab === 'learning' ? 'active' : ''}`}
             onClick={() => switchTab('learning')}
@@ -53,7 +63,7 @@ export default function PracticePage({ initialTab = 'interview', onNavigate }: P
       </div>
 
       <Suspense fallback={<div style={{ color: '#94a3b8', padding: 32 }}>Loading practice workspace…</div>}>
-        {activeTab === 'interview' ? <InterviewPage /> : <LearningPage />}
+        {activeTab === 'interview' ? <InterviewPage /> : activeTab === 'learning' ? <LearningPage /> : <AssessmentPage />}
       </Suspense>
     </div>
   );

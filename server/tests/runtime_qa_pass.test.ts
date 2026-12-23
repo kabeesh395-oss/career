@@ -1,6 +1,7 @@
 import { initDatabase, getDatabase } from '../src/db/database.js';
 import { AIService } from '../src/services/ai.service.js';
 import { AnalyticsService } from '../src/services/analytics.service.js';
+import { TrackEventSchema } from '../src/routes/analytics.routes.js';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -17,6 +18,36 @@ async function runRuntimeQaPass() {
   console.log('=====================================================\n');
 
   const results: Array<{ area: string; result: 'PASS' | 'FAIL'; evidence: string }> = [];
+
+  // Bound authenticated analytics writes so arbitrary event payloads cannot
+  // consume unbounded SQLite storage or abuse idempotency indexes.
+  const normalEvent = TrackEventSchema.safeParse({
+    eventName: 'user_signup',
+    eventData: { email: 'candidate@example.test', fullName: 'Candidate' },
+    idempotencyKey: 'signup-123'
+  });
+  const oversizedEvent = TrackEventSchema.safeParse({
+    eventName: 'user_signup',
+    eventData: { payload: 'x'.repeat(8193) }
+  });
+  const oversizedName = TrackEventSchema.safeParse({ eventName: 'x'.repeat(81) });
+  const oversizedIdempotencyKey = TrackEventSchema.safeParse({
+    eventName: 'user_signup',
+    idempotencyKey: 'x'.repeat(129)
+  });
+  if (normalEvent.success && !oversizedEvent.success && !oversizedName.success && !oversizedIdempotencyKey.success) {
+    results.push({
+      area: 'Analytics payload limits',
+      result: 'PASS',
+      evidence: 'Normal event metadata is accepted; event payloads above 8 KiB, event names above 80 characters, and idempotency keys above 128 characters are rejected.'
+    });
+  } else {
+    results.push({
+      area: 'Analytics payload limits',
+      result: 'FAIL',
+      evidence: 'Analytics event payload bounds did not accept/reject the expected inputs.'
+    });
+  }
 
   const db = initDatabase();
 
@@ -254,11 +285,14 @@ async function runRuntimeQaPass() {
     // Simulate AI Career Analysis
     const analysis = await AIService.analyzeCareerReadinessAndGaps([], testRole, 3);
     
-    if (hasNoFabricatedSkills && analysis.skillGaps.length > 0) {
+    const unsupportedRole = await AIService.analyzeCareerReadinessAndGaps([], 'Unmapped Specialist Role', 5);
+    if (hasNoFabricatedSkills && analysis.assessmentAvailable && analysis.readinessScore === 0 &&
+        analysis.skillGaps.length > 0 && !unsupportedRole.assessmentAvailable &&
+        unsupportedRole.skillGaps.length === 0) {
       results.push({
         area: 'Career',
         result: 'PASS',
-        evidence: `Initial state has 0 fabricated skills; on demand calibration calculates ${analysis.skillGaps.length} genuine skill gaps calibrated against "${testRole}".`
+        evidence: `Initial state has 0 fabricated skills; ${testRole} maps to ${analysis.skillGaps.length} configured gaps with a 0 score until skill evidence is saved. Unsupported roles return no score/gaps.`
       });
     } else {
       results.push({
@@ -324,13 +358,13 @@ async function runRuntimeQaPass() {
       results.push({
         area: 'Analytics',
         result: 'PASS',
-        evidence: `Audit stream captures ${events.length} verified telemetry events (${eventNames.join(', ')}). Focused on audit trail rather than duplicating dashboard summary.`
+        evidence: `Activity feed records ${events.length} application activity events (${eventNames.join(', ')}). This feed is informational and is not a security audit log.`
       });
     } else {
       results.push({
         area: 'Analytics',
         result: 'FAIL',
-        evidence: 'Analytics audit event stream failed to log authentic session activity.'
+        evidence: 'Analytics activity events failed to record the tested application actions.'
       });
     }
   } catch (err: any) {
@@ -472,6 +506,49 @@ async function runRuntimeQaPass() {
       area: 'Navigation',
       result: 'FAIL',
       evidence: `Navigation test threw: ${err.message}`
+    });
+  }
+
+  // -----------------------------------------------------------------
+  // 13. GEMINI CONNECTIVITY & API-KEY HANDLING
+  // -----------------------------------------------------------------
+  try {
+    const originalFetch = globalThis.fetch;
+    const originalKey = process.env.GEMINI_API_KEY;
+    const originalModel = process.env.GEMINI_MODEL;
+    const fakeKey = 'unit-test-gemini-key-not-a-secret';
+    let fetchCalls = 0;
+    try {
+      process.env.GEMINI_API_KEY = fakeKey;
+      process.env.GEMINI_MODEL = 'gemini-2.5-flash';
+      globalThis.fetch = (async () => {
+        fetchCalls += 1;
+        throw new Error('Cloud AI requests are disabled.');
+      }) as typeof fetch;
+      const probe = await AIService.verifyGeminiConnectivity();
+      const result = await AIService.analyzeCareerReadinessAndGaps([], 'Full Stack Engineer', 10);
+      if (probe.configured || probe.reachable || probe.latencyMs !== null || fetchCalls !== 0 ||
+          JSON.stringify(probe).includes(fakeKey) || result.modelUsed !== 'careerpilot-deterministic-engine-v1' ||
+          !result.assessmentAvailable || result.readinessScore !== 0 || result.skillGaps.length !== 7) {
+        throw new Error('Disabled provider or deterministic evidence contract violated.');
+      }
+      results.push({
+        area: 'Gemini disabled',
+        result: 'PASS',
+        evidence: 'Legacy configured key is ignored; no network request, no secret exposure, deterministic evidence retained.'
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = originalKey;
+      if (originalModel === undefined) delete process.env.GEMINI_MODEL;
+      else process.env.GEMINI_MODEL = originalModel;
+    }
+  } catch (err: any) {
+    results.push({
+      area: 'Gemini connectivity',
+      result: 'FAIL',
+      evidence: `Gemini connectivity contract test failed: ${err.message}`
     });
   }
 

@@ -28,11 +28,11 @@ npm run client
   - The 4 supported edge workloads (Private Resume Tokenization, Skill Gap Matrix, Job Description Matcher, Interview Evaluation).
   - Click **"Run Real Measurement"** to test live client-side tokenizer latency and backend roundtrip time.
 
-### Step 3: Real Resume Upload & ATS Parsing
+### Step 3: Resume Upload & Fit Estimate
 - In the sidebar, navigate to **Resume**.
 - Upload a real resume file (PDF or TXT).
 - **Observe the multi-state visual transition**:
-  - *Uploading* → *Parsing text & extracting skills* → *Evaluating ATS scoring* → *Final ATS Results*.
+  - *Uploading* → *Parsing text & extracting skills* → *Calculating a deterministic resume-fit estimate* → *Reviewing text-based suggestions*. The estimate is not an employer ATS result or a hiring prediction.
 - Review detected technical skills, quantifiable impact scores, brevity density, strengths, and recommendations.
 
 ### Step 4: Job Description Analyzer (Phase 6)

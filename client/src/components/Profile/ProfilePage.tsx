@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -15,6 +15,8 @@ interface ProfilePageProps {
 
 export default function ProfilePage({ initialTab = 'general', onNavigate }: ProfilePageProps) {
   const { user, profile, refreshProfile, logout } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
   const { theme, setTheme, isDark } = useTheme();
   const [activeTab, setActiveTab] = useState<ProfileSubTab>(initialTab);
 
@@ -33,6 +35,7 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
   const [error, setError] = useState('');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
@@ -41,19 +44,47 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
   }, [initialTab]);
 
   useEffect(() => {
-    if (profile) {
+    if (!profile) {
       setForm({
-        headline: profile.headline || '',
-        bio: profile.bio || '',
-        location: profile.location || '',
-        education: profile.education || '',
-        experience_years: profile.experience_years ?? 0,
-        target_role: profile.target_role || '',
-        target_industry: profile.target_industry || '',
-        target_salary: profile.target_salary || '',
+        headline: '', bio: '', location: '', education: '', experience_years: 0,
+        target_role: '', target_industry: '', target_salary: ''
       });
+      setMessage('');
+      setError('');
+      return;
     }
-  }, [profile]);
+    setForm({
+      headline: profile.headline || '',
+      bio: profile.bio || '',
+      location: profile.location || '',
+      education: profile.education || '',
+      experience_years: profile.experience_years ?? 0,
+      target_role: profile.target_role || '',
+      target_industry: profile.target_industry || '',
+      target_salary: profile.target_salary || '',
+    });
+  }, [
+    user?.id,
+    profile?.headline,
+    profile?.bio,
+    profile?.location,
+    profile?.education,
+    profile?.experience_years,
+    profile?.target_role,
+    profile?.target_industry,
+    profile?.target_salary
+  ]);
+
+  useEffect(() => {
+    setShowDeleteModal(false);
+    setDeleteConfirmText('');
+    setDeletePassword('');
+    setDeleteError('');
+    setDeleting(false);
+    setLoading(false);
+    setMessage('');
+    setError('');
+  }, [user?.id]);
 
   const switchTab = (tab: ProfileSubTab) => {
     setActiveTab(tab);
@@ -62,6 +93,9 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
     setLoading(true);
     setError('');
     setMessage('');
@@ -70,12 +104,14 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
         method: 'PUT',
         body: JSON.stringify(form),
       });
-      setMessage('Profile updated and saved to database.');
-      await refreshProfile();
+      if (isCurrentUser()) {
+        setMessage('Profile updated and saved to database.');
+        await refreshProfile();
+      }
     } catch (err: any) {
-      setError(err?.message || 'Failed to update profile.');
+      if (isCurrentUser()) setError(err?.message || 'Failed to update profile.');
     } finally {
-      setLoading(false);
+      if (isCurrentUser()) setLoading(false);
     }
   };
 
@@ -85,37 +121,33 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
       case 'Full Stack Engineer':
         setForm(prev => ({
           ...prev,
-          headline: 'Full Stack Engineer | React & Node.js',
+          headline: 'Aspiring Full Stack Developer | React & Node.js',
           target_role: 'Full Stack Engineer',
           target_industry: 'Fintech & Cloud Platforms',
-          target_salary: '$140,000 - $180,000',
         }));
         break;
       case 'Android Mobile Engineer':
         setForm(prev => ({
           ...prev,
-          headline: 'Android Engineer | Jetpack Compose & Kotlin',
+          headline: 'Aspiring Android Developer | Jetpack Compose & Kotlin',
           target_role: 'Android Mobile Engineer',
           target_industry: 'Consumer Apps & Mobile FinTech',
-          target_salary: '$145,000 - $185,000',
         }));
         break;
       case 'AI / Machine Learning Engineer':
         setForm(prev => ({
           ...prev,
-          headline: 'Applied AI & ML Systems Engineer',
+          headline: 'Aspiring AI / Machine Learning Engineer',
           target_role: 'AI / Machine Learning Engineer',
           target_industry: 'Enterprise AI & Autonomous Systems',
-          target_salary: '$160,000 - $210,000',
         }));
         break;
       case 'DevOps / Cloud Architect':
         setForm(prev => ({
           ...prev,
-          headline: 'Cloud Infrastructure & DevOps Architect',
+          headline: 'Aspiring Cloud & DevOps Engineer',
           target_role: 'DevOps / Cloud Architect',
           target_industry: 'Cloud Infrastructure & Security',
-          target_salary: '$150,000 - $195,000',
         }));
         break;
     }
@@ -244,7 +276,7 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
                 ⚡ Career Target Presets
               </h2>
               <p style={{ fontSize: 12.5, color: '#94a3b8', margin: 0 }}>
-                Updates only Headline, Target Role, Target Industry, and Target Salary in the form below without erasing your bio, location, education, or experience.
+                Updates only your headline, target role, and target industry. Your salary expectation and existing profile details are left unchanged.
               </p>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10 }}>
@@ -421,7 +453,7 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
                   Account & Data Permanent Erasure
                 </h3>
                 <p style={{ color: '#94a3b8', fontSize: 13, maxWidth: 600, margin: 0 }}>
-                  Permanently delete your account, profile, resumes, ATS reports, roadmap, projects, and activity logs.
+                  Permanently delete your account, profile, resumes, analysis reports, roadmap, projects, and activity logs.
                 </p>
               </div>
               <button
@@ -458,10 +490,21 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
                   Confirm Complete Account Deletion
                 </h4>
                 <p style={{ fontSize: 12.5, color: '#cbd5e1', margin: '0 0 12px' }}>
-                  Type <strong>DELETE</strong> below to confirm irreversible deletion:
+                  Enter your current password and type <strong>DELETE</strong> to confirm irreversible deletion:
                 </p>
                 {deleteError && <div style={{ color: '#f87171', fontSize: 12, marginBottom: 8 }}>{deleteError}</div>}
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <input
+                    className="input-field"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="Current account password"
+                    value={deletePassword}
+                    onChange={e => setDeletePassword(e.target.value)}
+                    style={{ maxWidth: 320 }}
+                    id="delete-account-password-input"
+                  />
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   <input
                     className="input-field"
                     type="text"
@@ -473,16 +516,20 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
                   />
                   <button
                     type="button"
-                    disabled={deleteConfirmText !== 'DELETE' || deleting}
+                    disabled={deleteConfirmText !== 'DELETE' || !deletePassword || deleting}
                     onClick={async () => {
+                      if (!user?.id) return;
+                      const requestedUserId = user.id;
+                      const isCurrentUser = () => activeUserId.current === requestedUserId;
                       setDeleting(true);
                       setDeleteError('');
                       try {
-                        await api('/user/delete', { method: 'DELETE' });
-                        logout();
+                        await api('/user/delete', { method: 'DELETE', body: JSON.stringify({ password: deletePassword }) });
+                        if (isCurrentUser()) await logout();
                       } catch (err: any) {
-                        setDeleteError(err?.message || 'Failed to delete account.');
-                        setDeleting(false);
+                        if (isCurrentUser()) setDeleteError(err?.message || 'Failed to delete account.');
+                      } finally {
+                        if (isCurrentUser()) setDeleting(false);
                       }
                     }}
                     style={{
@@ -505,12 +552,14 @@ export default function ProfilePage({ initialTab = 'general', onNavigate }: Prof
                     onClick={() => {
                       setShowDeleteModal(false);
                       setDeleteConfirmText('');
+                      setDeletePassword('');
                     }}
                     className="btn-secondary"
                     style={{ fontSize: 12.5, padding: '8px 14px', minHeight: 40 }}
                   >
                     Cancel
                   </button>
+                  </div>
                 </div>
               </div>
             )}

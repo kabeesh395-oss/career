@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.careerpilot.data.model.UserProfile
+import com.example.careerpilot.data.repository.buildAtsResumeText
 import com.example.careerpilot.data.repository.CheatSheetProvider
 import com.example.careerpilot.ui.components.GlassCard
 import com.example.careerpilot.ui.components.SectionHeader
@@ -39,6 +40,7 @@ fun ExportCenterScreen(
     val clipboardManager = LocalClipboardManager.current
     val profileState by viewModel.userProfile.collectAsState()
     val skills by viewModel.userSkills.collectAsState()
+    val projects by viewModel.projects.collectAsState()
     val roadmap by viewModel.activeRoadmap.collectAsState()
     val roadmapItems by viewModel.roadmapItems.collectAsState()
 
@@ -46,50 +48,37 @@ fun ExportCenterScreen(
         fullName = "",
         email = "",
         location = "",
-        targetRole = "Software Engineer",
+        targetRole = "",
         bio = "",
         education = ""
     )
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: System Design Cheat Sheets, 1: ATS Resume Export, 2: Career Roadmap Export
-    val tabTitles = listOf("System Design Cheats", "ATS Plain Resume", "Roadmap Export")
+    var draftFullName by remember(profile.id, profile.fullName) { mutableStateOf(profile.fullName) }
+    var draftHeadline by remember(profile.id, profile.headline) { mutableStateOf(profile.headline) }
+    var draftBio by remember(profile.id, profile.bio) { mutableStateOf(profile.bio) }
+    var draftLocation by remember(profile.id, profile.location) { mutableStateOf(profile.location) }
+    var draftEducation by remember(profile.id, profile.education) { mutableStateOf(profile.education) }
+    var draftTargetRole by remember(profile.id, profile.targetRole) { mutableStateOf(profile.targetRole) }
+    val draftProfile = remember(profile, draftFullName, draftHeadline, draftBio, draftLocation, draftEducation, draftTargetRole) {
+        profile.copy(
+            fullName = draftFullName,
+            headline = draftHeadline,
+            bio = draftBio,
+            location = draftLocation,
+            education = draftEducation,
+            targetRole = draftTargetRole
+        )
+    }
+
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: System Design, 1: Resume Builder, 2: Plain Text Export, 3: Roadmap Export
+    val tabTitles = listOf("System Design Cheats", "Resume Builder", "Plain Text Export", "Roadmap Export")
     var copiedMessage by remember { mutableStateOf<String?>(null) }
 
     val cheatSheets = CheatSheetProvider.CHEAT_SHEETS
 
-    // Clean plain ATS text generator
-    val atsPlainText = remember(profile, skills) {
-        buildString {
-            val displayName = profile.fullName.ifEmpty { "CANDIDATE NAME" }.uppercase()
-            val displayRole = profile.targetRole.ifEmpty { "SOFTWARE ENGINEER" }
-            appendLine("$displayName | $displayRole")
-            val contactItems = listOfNotNull(
-                profile.email.takeIf { it.isNotBlank() },
-                profile.location.takeIf { it.isNotBlank() }
-            )
-            if (contactItems.isNotEmpty()) {
-                appendLine(contactItems.joinToString(" | "))
-            }
-            appendLine()
-            if (profile.bio.isNotBlank()) {
-                appendLine("PROFESSIONAL SUMMARY")
-                appendLine(profile.bio)
-                appendLine()
-            }
-            appendLine("TECHNICAL SKILLS")
-            appendLine("Core: " + (if (skills.isNotEmpty()) skills.joinToString(", ") { it.skillName } else "Add your verified skills in Career Hub"))
-            appendLine("Architectures: Microservices, Distributed Systems, REST, gRPC, CI/CD, Event-Driven Kafka")
-            appendLine()
-            appendLine("EXPERIENCE")
-            appendLine("Senior Software Engineer | CloudScale Systems (2022 - Present)")
-            appendLine("• Architected high-throughput microservices handling 40M+ daily transactions with 99.99% availability.")
-            appendLine("• Reduced p99 database query latency by 45% by restructuring PostgreSQL indexes and Redis cache clustering.")
-            appendLine("• Built reactive Android mobile client interfaces in Jetpack Compose with offline-first Room persistence.")
-            appendLine("• Automated multi-region CI/CD deployment pipelines with Docker and Kubernetes, reducing release time by 60%.")
-            appendLine()
-            appendLine("EDUCATION")
-            appendLine("${profile.education} | University of California (GPA: 3.8/4.0)")
-        }
+    // Resume output is built only from user-entered profile, skills and portfolio data.
+    val atsPlainText = remember(draftProfile, skills, projects) {
+        buildAtsResumeText(draftProfile, skills, projects)
     }
 
     // Roadmap Export text
@@ -129,6 +118,12 @@ fun ExportCenterScreen(
                 Text(
                     text = "1-click ATS resumes, architecture blueprints & milestone cheat sheets",
                     style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Resume exports use only saved profile, skill and project data. Career Hub does not invent employers, grades, experience or achievements.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
             }
@@ -263,7 +258,62 @@ fun ExportCenterScreen(
             }
 
             1 -> {
-                // ATS Plain Resume Exporter
+                item {
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Text("Resume Profile Builder", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Spacer(modifier = Modifier.height(Dimens.SpaceSm))
+                        Text(
+                            "Edit the profile details used in your resume. Skills and projects are pulled from your saved Career Hub records.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        Spacer(modifier = Modifier.height(Dimens.SpaceMd))
+                        OutlinedTextField(value = draftFullName, onValueChange = { draftFullName = it }, label = { Text("Full name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        Spacer(modifier = Modifier.height(Dimens.SpaceSm))
+                        OutlinedTextField(value = draftTargetRole, onValueChange = { draftTargetRole = it }, label = { Text("Target role") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        Spacer(modifier = Modifier.height(Dimens.SpaceSm))
+                        OutlinedTextField(value = draftHeadline, onValueChange = { draftHeadline = it }, label = { Text("Professional headline") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        Spacer(modifier = Modifier.height(Dimens.SpaceSm))
+                        OutlinedTextField(value = draftBio, onValueChange = { draftBio = it }, label = { Text("Professional summary") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                        Spacer(modifier = Modifier.height(Dimens.SpaceSm))
+                        OutlinedTextField(value = draftLocation, onValueChange = { draftLocation = it }, label = { Text("Location") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        Spacer(modifier = Modifier.height(Dimens.SpaceSm))
+                        OutlinedTextField(value = draftEducation, onValueChange = { draftEducation = it }, label = { Text("Education") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                        Spacer(modifier = Modifier.height(Dimens.SpaceMd))
+                        Text(
+                            "Work-history entries are not stored in this builder yet. The export will show only profile-reported experience and will not invent employers or achievements.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        Spacer(modifier = Modifier.height(Dimens.SpaceMd))
+                        Button(
+                            onClick = {
+                                viewModel.updateProfile(
+                                    draftFullName,
+                                    draftHeadline,
+                                    draftBio,
+                                    draftLocation,
+                                    draftEducation,
+                                    profile.experienceYears,
+                                    draftTargetRole,
+                                    profile.targetIndustry,
+                                    profile.targetSalary,
+                                    profile.targetCompanyTier
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
+                        ) {
+                            Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Save Resume Profile")
+                        }
+                    }
+                }
+            }
+
+            2 -> {
+                // Plain Text Resume Exporter
                 item {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
@@ -272,7 +322,7 @@ fun ExportCenterScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Clean ATS Text Preview",
+                                text = "Plain Text Resume Preview",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
@@ -281,7 +331,7 @@ fun ExportCenterScreen(
                             Button(
                                 onClick = {
                                     clipboardManager.setText(AnnotatedString(atsPlainText))
-                                    copiedMessage = "Copied clean ATS resume to clipboard."
+                                    copiedMessage = "Copied plain-text resume draft to clipboard."
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
                                 shape = RoundedCornerShape(8.dp),
@@ -289,7 +339,7 @@ fun ExportCenterScreen(
                             ) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Copy ATS Text")
+                                Text("Copy Resume Text")
                             }
                         }
 
@@ -310,7 +360,7 @@ fun ExportCenterScreen(
                 }
             }
 
-            2 -> {
+            3 -> {
                 // Roadmap Export
                 item {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {

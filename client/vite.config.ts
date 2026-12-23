@@ -18,6 +18,10 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    // A single fork avoids the intermittent Vitest worker SIGABRT observed in CI.
+    pool: 'forks',
+    maxWorkers: 1,
+    minWorkers: 1,
   }
 });
 

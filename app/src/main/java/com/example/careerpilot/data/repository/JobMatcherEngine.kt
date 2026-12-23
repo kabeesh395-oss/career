@@ -138,7 +138,7 @@ object JobMatcherEngine {
         val missingRequired = mutableListOf<String>()
         for (kw in jobPosting.requiredKeywords) {
             val kwLower = kw.lowercase()
-            if (candidateCorpus.contains(kwLower) || isFuzzySkillMatch(kwLower, candidateCorpus)) {
+            if (containsKeyword(candidateCorpus, kwLower) || isFuzzySkillMatch(kwLower, candidateCorpus)) {
                 matchedRequired.add(kw)
             } else {
                 missingRequired.add(kw)
@@ -164,7 +164,7 @@ object JobMatcherEngine {
         val prefRatio = matchedPreferred.size.toFloat() / totalPref
 
         // 4. Experience delta
-        val userExp = userProfile?.experienceYears ?: 1.0f
+        val userExp = userProfile?.experienceYears ?: 0.0f
         val expRatio = (userExp / jobPosting.minYearsExperience.coerceAtLeast(1.0f)).coerceAtMost(1.2f)
 
         // 5. Verified skills boost
@@ -172,11 +172,11 @@ object JobMatcherEngine {
         val verifiedBonus = (verifiedCount * 2).coerceAtMost(10)
 
         // 6. Resume presence boost
-        val resumeScore = latestResume?.overallScore ?: 60
+        val resumeScore = latestResume?.overallScore ?: 0
 
-        // Composite match score: 45% Required Keywords, 20% Preferred, 15% Experience, 10% Verified Bonus, 10% ATS Resume Quality
+        // Composite match score: 45% Required Keywords, 20% Preferred, 15% Experience, 10% Verified Bonus, 10% resume text quality
         val rawScore = (reqRatio * 45f) + (prefRatio * 20f) + (expRatio * 15f) + verifiedBonus + ((resumeScore / 100f) * 10f)
-        val finalScore = rawScore.toInt().coerceIn(15, 98)
+        val finalScore = rawScore.toInt().coerceIn(0, 100)
 
         // Key Gaps
         val keyGaps = mutableListOf<String>()
@@ -193,7 +193,7 @@ object JobMatcherEngine {
             keyGaps.add("Zero verified skills on record. Link GitHub repositories to prove hard skill proficiency")
         }
 
-        // ATS Recommendations
+        // Resume Improvement Suggestions
         val atsRecommendations = mutableListOf<String>()
         if (missingRequired.isNotEmpty()) {
             atsRecommendations.add("Inject explicit bullet points incorporating '${missingRequired.take(2).joinToString("', '")}' into your experience section")
@@ -205,10 +205,10 @@ object JobMatcherEngine {
         atsRecommendations.add("Ensure bullet points follow the Google X-Y-Z formula: 'Accomplished [X] as measured by [Y] by doing [Z]'")
 
         val fitSummary = when {
-            finalScore >= 85 -> "Outstanding Match! Your technical stack and project history strongly align with ${jobPosting.company}'s requirements."
-            finalScore >= 70 -> "Strong Contender. You satisfy core requirements, but addressing ${missingRequired.size} missing keywords will significantly boost ATS ranking."
-            finalScore >= 50 -> "Moderate Fit. Focus on incorporating required keywords and demonstrating live deployment proof to pass initial screening."
-            else -> "High Keyword Gap. Tailor your resume experience and portfolio projects specifically to ${jobPosting.title} requirements before applying."
+            finalScore >= 85 -> "Strong recorded evidence alignment. Your saved skills, projects and resume text contain many of this role's listed terms; this is not a hiring prediction."
+            finalScore >= 70 -> "Strong keyword alignment. You satisfy many listed requirements; addressing ${missingRequired.size} missing terms may improve how clearly your resume reflects this role."
+            finalScore >= 50 -> "Moderate keyword alignment. Review the missing requirements and add truthful evidence where you have it; this score does not predict screening outcomes."
+            else -> "Limited keyword overlap. Review the listed requirements and add truthful evidence where you have it; this indicator does not predict hiring or screening outcomes."
         }
 
         return JobMatchResult(
@@ -227,18 +227,29 @@ object JobMatcherEngine {
         )
     }
 
+    private fun containsKeyword(corpus: String, keyword: String): Boolean {
+        val tokens = keyword.lowercase().trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return false
+        val phrasePattern = tokens.joinToString("\\\\s+") { Regex.escape(it) }
+        return Regex("(?<![a-z0-9])$phrasePattern(?![a-z0-9])").containsMatchIn(corpus)
+    }
+
     private fun isFuzzySkillMatch(kw: String, corpus: String): Boolean {
+        // Accept explicit aliases only. Generic concepts such as "cloud", "distributed",
+        // "cache", "container", "JavaScript", or the substring "ts" are not proof of
+        // a specific platform or language and must not inflate keyword alignment.
         return when (kw) {
-            "gcp", "google cloud" -> corpus.contains("gcp") || corpus.contains("google cloud") || corpus.contains("cloud")
-            "aws" -> corpus.contains("aws") || corpus.contains("amazon web services")
-            "ci/cd" -> corpus.contains("ci/cd") || corpus.contains("pipeline") || corpus.contains("github actions")
-            "microservices" -> corpus.contains("microservices") || corpus.contains("distributed") || corpus.contains("api gateway")
-            "grpc" -> corpus.contains("grpc") || corpus.contains("protobuf")
-            "kafka" -> corpus.contains("kafka") || corpus.contains("message queue") || corpus.contains("event-driven")
-            "redis" -> corpus.contains("redis") || corpus.contains("cache") || corpus.contains("caching")
-            "typescript" -> corpus.contains("typescript") || corpus.contains("ts") || corpus.contains("javascript")
-            "docker" -> corpus.contains("docker") || corpus.contains("container")
-            "kubernetes" -> corpus.contains("kubernetes") || corpus.contains("k8s")
+            "gcp", "google cloud" -> containsKeyword(corpus, "gcp") || containsKeyword(corpus, "google cloud")
+            "aws" -> containsKeyword(corpus, "aws") || containsKeyword(corpus, "amazon web services")
+            "ci/cd" -> containsKeyword(corpus, "ci/cd") || containsKeyword(corpus, "continuous integration") ||
+                containsKeyword(corpus, "continuous delivery") || containsKeyword(corpus, "github actions")
+            "microservices" -> containsKeyword(corpus, "microservices") || containsKeyword(corpus, "microservice")
+            "grpc" -> containsKeyword(corpus, "grpc") || containsKeyword(corpus, "protobuf")
+            "kafka" -> containsKeyword(corpus, "kafka")
+            "redis" -> containsKeyword(corpus, "redis")
+            "typescript" -> containsKeyword(corpus, "typescript") || containsKeyword(corpus, "ts")
+            "docker" -> containsKeyword(corpus, "docker")
+            "kubernetes" -> containsKeyword(corpus, "kubernetes") || containsKeyword(corpus, "k8s")
             else -> false
         }
     }

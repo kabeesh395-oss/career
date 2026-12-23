@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 
@@ -22,47 +22,70 @@ export function normalizeSkillGap(raw: any): NormalizedGap {
   };
 }
 
-export default function CareerPage() {
-  const { profile, refreshProfile } = useAuth();
+export default function CareerPage({ onNavigate }: { onNavigate?: (page: string) => void }) {
+  const { user, profile, refreshProfile } = useAuth();
+  const activeUserId = useRef<string | undefined>(user?.id);
+  activeUserId.current = user?.id;
   const [gaps, setGaps] = useState<NormalizedGap[]>([]);
   const [analysisResult, setAnalysisResult] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState('');
 
-  const loadGaps = async () => {
+  const loadGaps = async (isCurrent: () => boolean = () => true) => {
     setLoading(true);
     setError('');
     try {
       const data = await api('/career/skill-gaps');
-      setGaps((data.gaps || []).map(normalizeSkillGap));
+      if (isCurrent()) setGaps((data.gaps || []).map(normalizeSkillGap));
     } catch (err: any) {
-      setError(err?.message || 'Failed to load skill gaps.');
+      if (isCurrent()) setError(err?.message || 'Failed to load skill gaps.');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadGaps();
-  }, []);
+    let active = true;
+    setGaps([]);
+    setAnalysisResult(null);
+    setError('');
+    setLoading(Boolean(user?.id));
+    setAnalyzing(false);
+    if (!user?.id) {
+      setLoading(false);
+      return () => { active = false; };
+    }
+    void loadGaps(() => active && activeUserId.current === user.id);
+    return () => { active = false; };
+  }, [user?.id]);
 
   const runAnalysis = async () => {
+    if (!user?.id) return;
+    const requestedUserId = user.id;
+    const isCurrentUser = () => activeUserId.current === requestedUserId;
+    const targetRole = profile?.target_role?.trim();
+    if (!targetRole) {
+      setError('Choose a supported target role in Profile before running career gap analysis.');
+      onNavigate?.('profile/general');
+      return;
+    }
     setAnalyzing(true);
     setError('');
     try {
-      const targetRole = profile?.target_role?.trim() || 'Full Stack Engineer';
       const result = await api('/career/analyze', {
         method: 'POST',
         body: JSON.stringify({ targetRole }),
       });
-      setAnalysisResult(result);
-      setGaps((result.skillGaps || []).map(normalizeSkillGap));
-      await refreshProfile();
+      if (isCurrentUser()) {
+        setAnalysisResult(result);
+        setGaps((result.skillGaps || []).map(normalizeSkillGap));
+        await refreshProfile();
+      }
     } catch (err: any) {
-      setError(err?.message || 'Career analysis failed.');
+      if (isCurrentUser()) setError(err?.message || 'Career analysis failed.');
     } finally {
-      setAnalyzing(false);
+      if (isCurrentUser()) setAnalyzing(false);
     }
   };
 
@@ -78,12 +101,19 @@ export default function CareerPage() {
           <p style={{ color: '#94a3b8', fontSize: 13, margin: 0 }}>
             {activeRole
               ? `Benchmarking your recorded skills against ${activeRole}.`
-              : 'Target role not configured in Profile yet (defaults to Full Stack Engineer when run).'}
+              : 'Target role not configured. Choose a supported role in Profile before analysis.'}
           </p>
         </div>
-        <button type="button" className="btn-primary" onClick={runAnalysis} disabled={analyzing} id="run-analysis">
-          {analyzing ? 'Analyzing…' : 'Run Gap Analysis'}
-        </button>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {!activeRole && onNavigate && (
+            <button type="button" className="btn-secondary" onClick={() => onNavigate('profile/general')}>
+              Set target role in Profile
+            </button>
+          )}
+          <button type="button" className="btn-primary" onClick={runAnalysis} disabled={analyzing || !activeRole} id="run-analysis">
+            {analyzing ? 'Analyzing…' : 'Run Gap Analysis'}
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -135,7 +165,7 @@ export default function CareerPage() {
           <div style={{ flex: '1 1 200px', minWidth: 0 }}>
             <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Career Readiness Score</div>
             <p style={{ color: '#94a3b8', fontSize: 13, lineHeight: 1.5, margin: '0 0 8px' }}>
-              {analysisResult?.roleRequirementsSummary || `Calibrated for ${activeRole || 'Full Stack Engineer'}.`}
+              {analysisResult?.roleRequirementsSummary || `Calibrated for ${activeRole || 'your selected target role'}.`}
             </p>
             {analysisResult?.modelUsed && (
               <span className="badge badge-neutral">Engine: {analysisResult.modelUsed}</span>
