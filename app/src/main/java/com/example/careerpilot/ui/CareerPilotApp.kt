@@ -134,7 +134,18 @@ fun CareerPilotApp(
     val scope = rememberCoroutineScope()
     var showToolSearch by rememberSaveable { mutableStateOf(false) }
     fun selectPrimary(route: String) {
-        if (currentRoute != route) navController.navigate(route) {
+        // Gesture/long-lived callbacks must consult the live controller, not the route
+        // captured during the composition that created the callback.
+        if (navController.currentDestination?.route == route) return
+        if (route == Screen.Dashboard.route) {
+            // Home is already the graph's root. Pop to it instead of restoring the
+            // most recently saved non-home stack onto the root destination.
+            if (!navController.popBackStack(Screen.Dashboard.route, inclusive = false, saveState = true)) {
+                navController.navigate(route) { launchSingleTop = true }
+            }
+            return
+        }
+        navController.navigate(route) {
             popUpTo(Screen.Dashboard.route) { saveState = true }
             launchSingleTop = true
             restoreState = true
@@ -142,7 +153,7 @@ fun CareerPilotApp(
     }
     fun openTool(route: String) {
         if (primaryRoutes.contains(route)) selectPrimary(route)
-        else if (currentRoute != route) navController.navigate(route) { launchSingleTop = true }
+        else if (navController.currentDestination?.route != route) navController.navigate(route) { launchSingleTop = true }
     }
     // Only respond to genuine vertical movement consumed by the child scrollable.
     // A route change resets the chrome; search/drawer have separate scroll state.

@@ -26,8 +26,17 @@ class CareerNavigationJourneyTest {
         home()
         compose.onNodeWithTag("editorial_tab_strip").performTouchInput { swipeLeft() }
         compose.onNodeWithTag("nav_resume").assertIsSelected()
-        compose.onNodeWithTag("editorial_tab_strip").performTouchInput { swipeRight() }
+        compose.onNodeWithTag("editorial_tab_strip").performTouchInput {
+            swipe(Offset(width * .20f, center.y), Offset(width * .80f, center.y))
+        }
         compose.onNodeWithTag("nav_dashboard").assertIsSelected()
+        // A second right swipe must also work when neither endpoint is Home.
+        compose.onNodeWithTag("nav_interview").performClick()
+        compose.onNodeWithTag("editorial_tab_strip").performTouchInput {
+            swipe(Offset(width * .20f, center.y), Offset(width * .80f, center.y))
+        }
+        compose.onNodeWithTag("nav_resume").assertIsSelected()
+        compose.onNodeWithTag("nav_dashboard").performClick().assertIsSelected()
         compose.onNodeWithTag("nav_dashboard").performTouchInput { longClick() }
         compose.onNodeWithTag("shortcut_roadmap").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Back").assertIsDisplayed()
@@ -55,9 +64,11 @@ class CareerNavigationJourneyTest {
         compose.onNodeWithTag("career_drawer_button").performClick()
         compose.onNodeWithTag("career_close_drawer").assertIsDisplayed()
         Espresso.pressBack()
+        compose.onNodeWithTag("career_close_drawer").assertIsNotDisplayed()
         compose.onNodeWithTag("nav_dashboard").assertIsSelected()
         compose.onNodeWithTag("career_drawer_button").performClick()
         compose.onNodeWithTag("career_close_drawer").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("career_close_drawer").assertIsNotDisplayed()
         compose.onNodeWithTag("nav_dashboard").assertIsSelected()
         compose.onNodeWithTag("career_drawer_button").performClick()
         compose.onNodeWithTag("drawer_resume").assertIsDisplayed().performClick()
