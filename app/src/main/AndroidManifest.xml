@@ -15,6 +15,7 @@
         android:theme="@style/Theme.CareerHub">
         <activity
             android:name="com.example.careerpilot.MainActivity"
+            android:enableOnBackInvokedCallback="true"
             android:exported="true"
             android:theme="@style/Theme.CareerHub"
             android:windowSoftInputMode="adjustResize">

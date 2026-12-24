@@ -1,6 +1,8 @@
 package com.example.careerpilot.ui.screens
 
 import androidx.compose.ui.test.*
+import android.provider.Settings
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -29,7 +31,17 @@ class CareerNavigationJourneyTest {
         compose.onNodeWithTag("nav_dashboard").performTouchInput { longClick() }
         compose.onNodeWithTag("shortcut_roadmap").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Back").assertIsDisplayed()
-        Espresso.pressBack()
+        // If this emulator uses Android gesture navigation, actually inject an edge-back swipe.
+        // No edge gesture is intercepted by the dock or side drawer.
+        val navigationMode = Settings.Secure.getInt(compose.activity.contentResolver, "navigation_mode", -1)
+        android.util.Log.i("CareerNavQA", "System navigation mode: $navigationMode")
+        if (navigationMode == 2) {
+            compose.onRoot().performTouchInput {
+                swipe(Offset(1f, center.y), Offset(width * .55f, center.y), durationMillis = 350)
+            }
+        } else {
+            Espresso.pressBack()
+        }
         compose.onNodeWithTag("nav_dashboard").assertIsSelected()
     }
 
@@ -41,11 +53,19 @@ class CareerNavigationJourneyTest {
         compose.onNodeWithTag("shortcut_roadmap").assertDoesNotExist()
 
         compose.onNodeWithTag("career_drawer_button").performClick()
+        compose.onNodeWithTag("career_close_drawer").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithTag("nav_dashboard").assertIsSelected()
+        compose.onNodeWithTag("career_drawer_button").performClick()
         compose.onNodeWithTag("career_close_drawer").assertIsDisplayed().performClick()
         compose.onNodeWithTag("nav_dashboard").assertIsSelected()
         compose.onNodeWithTag("career_drawer_button").performClick()
         compose.onNodeWithTag("drawer_resume").assertIsDisplayed().performClick()
         compose.onNodeWithTag("nav_resume").assertIsSelected()
+        compose.onNodeWithTag("nav_search").performClick()
+        compose.onNodeWithTag("career_tool_query").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithTag("career_tool_query").assertDoesNotExist()
         compose.onNodeWithTag("nav_search").performClick()
         compose.onNodeWithTag("career_tool_query").performTextInput("job tracker")
         compose.onNodeWithTag("search_applications").assertIsDisplayed().performClick()

@@ -152,6 +152,8 @@ internal fun EditorialNavigationBar(
 
     Column(
         modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
+            // Preserve the Android edge-back hit region; dock swipes start beyond it.
+            .windowInsetsPadding(WindowInsets.systemGestures.only(WindowInsetsSides.Horizontal))
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
         Surface(

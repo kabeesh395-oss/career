@@ -1,6 +1,10 @@
 package com.example.careerpilot.ui.screens
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +49,23 @@ class EditorialNavigationPolishTest {
         compose.onNodeWithTag("nav_dashboard").assertIsNotSelected().performClick()
         compose.onNodeWithTag("nav_dashboard").assertIsSelected()
         compose.runOnIdle { assertEquals(listOf("resume", "interview", "hub", "dashboard"), routes) }
+    }
+
+    @Test
+    fun narrowCompactDockKeepsSixTargetsAtLeast48Dp() {
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.width(320.dp)) {
+                    EditorialNavigationBar("dashboard", {}, compact = true)
+                }
+            }
+        }
+        val minimum = with(compose.density) { 48.dp.toPx() } - 1f
+        listOf("nav_dashboard", "nav_resume", "nav_interview", "nav_hub", "nav_search", "nav_shortcuts").forEach { tag ->
+            val node = compose.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode()
+            assertTrue("$tag width: ${node.boundsInRoot.width}", node.boundsInRoot.width >= minimum)
+            assertTrue("$tag height: ${node.boundsInRoot.height}", node.boundsInRoot.height >= minimum)
+        }
     }
 
     @Test
