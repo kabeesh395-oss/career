@@ -1,5 +1,13 @@
 package com.example.careerpilot.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -122,6 +130,35 @@ fun CareerPilotApp(
         }
     }
 
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    var showToolSearch by rememberSaveable { mutableStateOf(false) }
+    fun selectPrimary(route: String) {
+        if (currentRoute != route) navController.navigate(route) {
+            popUpTo(Screen.Dashboard.route) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    fun openTool(route: String) {
+        if (primaryRoutes.contains(route)) selectPrimary(route)
+        else if (currentRoute != route) navController.navigate(route) { launchSingleTop = true }
+    }
+    // Only respond to genuine vertical movement consumed by the child scrollable.
+    // A route change resets the chrome; search/drawer have separate scroll state.
+    val compact = remember(currentRoute) { mutableStateOf(false) }
+    val threshold = with(LocalDensity.current) { 24.dp.toPx() }
+    val chromeConnection = remember(currentRoute, threshold) {
+        val accumulator = CareerChromeScroll(threshold)
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                compact.value = accumulator.update(consumed.y)
+                return Offset.Zero
+            }
+        }
+    }
+    val compactTitleSize by animateFloatAsState(if (compact.value) 18f else 22f, tween(160), label = "screenTitleSize")
+
     val isDashboard = currentRoute == Screen.Dashboard.route
     val isSubScreen = !primaryRoutes.contains(currentRoute)
     val authUser by viewModel.authUserState.collectAsState()
@@ -153,6 +190,16 @@ fun CareerPilotApp(
         )
     } else {
         MotionGlassAuroraBackdrop {
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                // Open explicitly from the menu button: reserve edges for system Back.
+                gesturesEnabled = false,
+                drawerContent = {
+                    CareerDrawerContent(currentRoute, onClose = { scope.launch { drawerState.close() } }) { route ->
+                        scope.launch { drawerState.close(); openTool(route) }
+                    }
+                }
+            ) {
             Scaffold(
                 containerColor = Color.Transparent,
                 contentWindowInsets = if (isLoginPage) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
@@ -162,11 +209,14 @@ fun CareerPilotApp(
                         TopAppBar(
                             title = {
                                 if (isDashboard) {
-                                    EditorialBrandTitle()
+                                    EditorialBrandTitle(compact.value)
                                 } else {
                                     Text(
                                         text = screenTitleFor(currentRoute),
                                         style = MaterialTheme.typography.titleLarge,
+                                        fontSize = compactTitleSize.sp,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                         fontWeight = FontWeight.Bold,
                                         color = TextPrimary
                                     )
@@ -182,6 +232,11 @@ fun CareerPilotApp(
                                             contentDescription = "Back",
                                             tint = TextPrimary
                                         )
+                                    }
+                                } else {
+                                    IconButton(onClick = { scope.launch { drawerState.open() } },
+                                        modifier = Modifier.testTag("career_drawer_button")) {
+                                        Icon(Icons.Default.Menu, contentDescription = "Open navigation drawer", tint = TextPrimary)
                                     }
                                 }
                             },
@@ -234,15 +289,10 @@ fun CareerPilotApp(
                 bottomBar = {
                     if (!isLoginPage) EditorialNavigationBar(
                         selectedRoute = if (hubChildRoutes.contains(currentRoute)) Screen.Hub.route else currentRoute,
-                        onSelect = { route ->
-                            if (currentRoute != route) {
-                                navController.navigate(route) {
-                                    popUpTo(Screen.Dashboard.route) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
-                        }
+                        onSelect = ::selectPrimary,
+                        compact = compact.value,
+                        onSearch = { showToolSearch = true },
+                        onShortcut = ::openTool
                     )
                 },
             snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -250,7 +300,7 @@ fun CareerPilotApp(
             NavHost(
                 navController = navController,
                 startDestination = Screen.Dashboard.route,
-                modifier = Modifier.padding(innerPadding),
+                modifier = Modifier.padding(innerPadding).nestedScroll(chromeConnection),
                 enterTransition = {
                     androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(250)) +
                     androidx.compose.animation.slideInHorizontally(
@@ -361,6 +411,11 @@ fun CareerPilotApp(
                 }
             }
         }
+            BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+            if (showToolSearch && !isLoginPage) {
+                CareerToolSearchSheet(onDismiss = { showToolSearch = false }, onNavigate = ::openTool)
+            }
+            }
     }
 }
 }

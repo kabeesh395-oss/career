@@ -72,6 +72,7 @@ fun DashboardScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .testTag("career_home_scroll")
             .background(editorialPaper())
             .padding(horizontal = 22.dp),
         contentPadding = PaddingValues(
