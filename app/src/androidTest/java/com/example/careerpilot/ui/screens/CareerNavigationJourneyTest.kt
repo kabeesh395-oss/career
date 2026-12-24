@@ -2,6 +2,14 @@ package com.example.careerpilot.ui.screens
 
 import androidx.compose.ui.test.*
 import android.provider.Settings
+import android.graphics.Point
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.WindowInsets
+import androidx.lifecycle.Lifecycle
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.Espresso
@@ -22,8 +30,7 @@ class CareerNavigationJourneyTest {
         }
     }
 
-    @Test fun swipeTabsAndLongPressShortcutNavigateThroughActualApp() {
-        home()
+    private fun exerciseDockAndOpenRoadmap() {
         compose.onNodeWithTag("editorial_tab_strip").performTouchInput { swipeLeft() }
         compose.onNodeWithTag("nav_resume").assertIsSelected()
         compose.onNodeWithTag("editorial_tab_strip").performTouchInput {
@@ -40,18 +47,94 @@ class CareerNavigationJourneyTest {
         compose.onNodeWithTag("nav_dashboard").performTouchInput { longClick() }
         compose.onNodeWithTag("shortcut_roadmap").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Back").assertIsDisplayed()
-        // If this emulator uses Android gesture navigation, actually inject an edge-back swipe.
-        // No edge gesture is intercepted by the dock or side drawer.
-        val navigationMode = Settings.Secure.getInt(compose.activity.contentResolver, "navigation_mode", -1)
-        android.util.Log.i("CareerNavQA", "System navigation mode: $navigationMode")
-        if (navigationMode == 2) {
-            compose.onRoot().performTouchInput {
-                swipe(Offset(1f, center.y), Offset(width * .55f, center.y), durationMillis = 350)
-            }
-        } else {
-            Espresso.pressBack()
-        }
+    }
+
+    @Test fun swipeTabsAndLongPressShortcutNavigateThroughActualApp() {
+        home()
+        exerciseDockAndOpenRoadmap()
+        // Verify actual navigation-controller stack via the platform key Back path.
+        // A distinct test below uses a true OS gesture rather than Compose view injection.
+        Espresso.pressBack()
         compose.onNodeWithTag("nav_dashboard").assertIsSelected()
+    }
+
+    @Test fun actualAndroidEdgeBackGestureReturnsFromRoadmapWithoutLeavingApp() {
+        home()
+        val activity = compose.activity
+        val expectedPackage = activity.packageName
+        val navigationMode = Settings.Secure.getInt(activity.contentResolver, "navigation_mode", -1)
+        assertEquals("This gesture QA requires Android gesture navigation (mode 2); no key fallback.", 2, navigationMode)
+        check(Build.VERSION.SDK_INT >= 30) { "Physical edge QA requires API 30+ to inspect gesture insets" }
+
+        // Reproduce the identical saved-tab restoration and shortcut route sequence.
+        exerciseDockAndOpenRoadmap()
+        compose.onNodeWithTag("nav_dashboard").assertIsNotSelected()
+
+        // Compose performTouchInput dispatches MotionEvents directly to the app view;
+        // it cannot test OS edge interception. UiAutomation's shell input goes through
+        // Android InputManager to the actual display, including SystemUI.
+        val geometry = compose.runOnIdle {
+            val display = Point()
+            @Suppress("DEPRECATION")
+            activity.windowManager.defaultDisplay.getRealSize(display)
+            val decor = activity.window.decorView
+            val location = IntArray(2).also { decor.getLocationOnScreen(it) }
+            val leftInset = decor.rootWindowInsets
+                ?.getInsets(WindowInsets.Type.systemGestures())?.left ?: 0
+            intArrayOf(display.x, display.y, location[0], location[1],
+                decor.width, decor.height, leftInset)
+        }
+        val screenWidth = geometry[0]
+        val screenHeight = geometry[1]
+        val originX = geometry[2]
+        val originY = geometry[3]
+        val decorWidth = geometry[4]
+        val decorHeight = geometry[5]
+        val leftInset = geometry[6]
+        assertTrue("Device must report a real left system-gesture inset: $leftInset", leftInset > 4)
+        val startX = 3
+        val y = (originY + decorHeight / 2).coerceIn(1, screenHeight - 2)
+        val endX = screenWidth / 2
+        assertTrue("The swipe starts inside the system edge and ends in the app interior",
+            startX < leftInset && endX > leftInset && endX < screenWidth)
+
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun foregroundPackage(): String? = automation.rootInActiveWindow?.packageName?.toString()
+        val scenario = compose.activityRule.scenario
+        compose.waitUntil(timeoutMillis = 5_000) { foregroundPackage() == expectedPackage }
+        assertEquals(Lifecycle.State.RESUMED, scenario.state)
+        android.util.Log.i("CareerNavQA", "Before physical edge: mode=$navigationMode package=${foregroundPackage()} " +
+            "lifecycle=${scenario.state} display=${screenWidth}x${screenHeight} origin=$originX,$originY " +
+            "decor=${decorWidth}x${decorHeight} leftInset=$leftInset swipe=$startX,$y->$endX,$y")
+
+        try {
+            val started = SystemClock.elapsedRealtime()
+            val command = "input touchscreen swipe $startX $y $endX $y 450"
+            val output = ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand(command)
+            ).bufferedReader().use { it.readText() }.trim()
+            val elapsed = SystemClock.elapsedRealtime() - started
+            android.util.Log.i("CareerNavQA", "Physical input completed in ${elapsed}ms; output=$output")
+            assertTrue("Physical input shell command errored: $output", output.isEmpty())
+            assertTrue("Swipe must take real device time, not Compose test-clock time: ${elapsed}ms", elapsed >= 400)
+
+            // SystemUI gesture delivery and predictive animations are asynchronous to Compose.
+            // Wait for the actual requested destination AND foreground package/lifecycle.
+            compose.waitUntil(timeoutMillis = 8_000) {
+                scenario.state == Lifecycle.State.RESUMED &&
+                    foregroundPackage() == expectedPackage &&
+                    compose.onAllNodes(hasTestTag("nav_dashboard") and isSelected())
+                        .fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("nav_dashboard").assertIsSelected()
+            compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+            assertEquals(expectedPackage, foregroundPackage())
+            assertEquals(Lifecycle.State.RESUMED, scenario.state)
+        } finally {
+            // Log before ActivityScenario teardown, so teardown cannot masquerade as an OS exit.
+            android.util.Log.i("CareerNavQA", "After physical edge: package=${foregroundPackage()} " +
+                "lifecycle=${scenario.state}")
+        }
     }
 
     @Test fun explicitMenuDrawerAndBottomSearchOpenRealDestinationsAndBackClosesOverlays() {
