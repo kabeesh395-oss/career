@@ -422,7 +422,19 @@ fun CareerPilotApp(
                 }
             }
         }
-            BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+            // Keep the system Back callback registered while a workspace destination
+            // is visible. NavHost had returned to the launcher on the actual edge gesture
+            // after a saved-tab restore; use the same live route pop as the toolbar.
+            // Login has its own mode-specific BackHandler and remains untouched.
+            BackHandler(enabled = drawerState.isOpen || (!isLoginPage && !isDashboard)) {
+                when {
+                    drawerState.isOpen -> scope.launch { drawerState.close() }
+                    primaryRoutes.contains(navController.currentDestination?.route.orEmpty()) ->
+                        selectPrimary(Screen.Dashboard.route)
+                    !navController.popBackStack() -> selectPrimary(Screen.Dashboard.route)
+                    else -> Unit
+                }
+            }
             if (showToolSearch && !isLoginPage) {
                 CareerToolSearchSheet(onDismiss = { showToolSearch = false }, onNavigate = ::openTool)
             }
