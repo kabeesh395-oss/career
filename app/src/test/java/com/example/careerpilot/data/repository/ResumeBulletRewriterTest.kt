@@ -7,6 +7,32 @@ import org.junit.Test
 
 class ResumeBulletRewriterTest {
     @Test
+    fun wordsDatesAndVersionsDoNotCountAsMeasurements() {
+        for (text in listOf("Skilled in helping users", "Handled latency issues", "Optimized queries",
+            "Kotlin 2.1.10", "2026", "P99 latency", "15/06/2026", "+91 9876543210", "%", "$", "12\nusers")) {
+            assertFalse(text, ResumeEvidence.hasMeasurement(text))
+            assertTrue(text, ResumeBulletRewriter.analyzeAndRewriteBullet(text).missingMetrics)
+        }
+        assertFalse(ResumeEvidence.startsWithAction("Skilled in helping users"))
+        assertFalse(ResumeEvidence.startsWithAction("Handled latency issues"))
+        assertFalse(ResumeEvidence.startsWithAction("Leadership"))
+        assertTrue(ResumeEvidence.startsWithAction("Experience\r\n  • Led a team"))
+        assertTrue(ResumeEvidence.startsWithAction("2. Implemented a feature"))
+    }
+
+    @Test
+    fun measuredBulletsGetConsistentAdviceWithoutClaimingVerification() {
+        for (text in listOf("Reduced latency by 250 ms", "Served 1,500 customers", "Saved ₹5,000",
+            "Reached 1.25 million users", "12.5%", "2x", "300 QPS", "15 hours", "80 tests")) {
+            assertTrue(text, ResumeEvidence.hasMeasurement(text))
+            val result = ResumeBulletRewriter.analyzeAndRewriteBullet(text)
+            assertFalse(text, result.missingMetrics)
+            assertFalse(text, result.weaknessFlags.any { it.startsWith("Describe what changed") })
+            assertTrue(text, result.options.single().measuredByY.contains("Check the value"))
+        }
+    }
+
+    @Test
     fun editPreservesLineEndingsPrefixAndUnrelatedContent() {
         val source = "Worked on login"
         val resume = "Experience\r\n\t•  $source   \r\nWorked on login forms"

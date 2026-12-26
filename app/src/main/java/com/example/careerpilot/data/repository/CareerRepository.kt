@@ -739,13 +739,8 @@ class CareerRepository(
             }
         }
 
-        val hasMetrics = lower.contains("%") || lower.contains("$") || lower.contains("increased") ||
-                lower.contains("reduced") || lower.contains("scaled") || lower.contains("optimized") ||
-                lower.contains("users") || lower.contains("latency")
-
-        val hasActionVerbs = lower.contains("architected") || lower.contains("developed") ||
-                lower.contains("implemented") || lower.contains("led") || lower.contains("orchestrated") ||
-                lower.contains("engineered")
+        val hasMetrics = ResumeEvidence.hasMeasurement(rawText)
+        val hasActionVerbs = ResumeEvidence.startsWithAction(rawText)
 
         val wordCount = rawText.split(Regex("\\s+")).count { it.isNotBlank() }
 
@@ -761,14 +756,14 @@ class CareerRepository(
         val overallScore = ((impactScore * 0.35f) + (brevityScore * 0.25f) + (styleScore * 0.15f) + (keywordMatchScore * 0.25f)).roundToInt()
 
         val strengths = buildList {
-            if (hasMetrics) add("Strong quantification of outcomes (metrics, percentages, and scaling figures)")
-            if (hasActionVerbs) add("Action-oriented verbs at the beginning of experience bullet points")
+            if (hasMetrics) add("Found a number with a unit or currency. Check what it measures.")
+            if (hasActionVerbs) add("An action verb starts a line.")
             if (detectedSkills.size >= 5) add("High technical keyword density matching $targetRole profiles")
             if (wordCount in 250..700) add("Concise page length and digestible narrative structure")
         }.joinToString("\n")
 
         val weaknesses = buildList {
-            if (!hasMetrics) add("Lacks measurable business or performance metrics (e.g. latency reduced by X%)")
+            if (!hasMetrics) add("No measurement detected. Add a count, time or percentage only if you measured it.")
             if (detectedSkills.size < 5) add("Missing key modern industry buzzwords for $targetRole")
             if (wordCount < 200) add("Resume text appears overly brief or sparse in architectural detail")
             if (!lower.contains("system design") && !lower.contains("architecture")) add("Needs explicit callouts to system design, scalability, or code ownership")

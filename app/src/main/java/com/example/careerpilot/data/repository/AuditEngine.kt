@@ -124,25 +124,19 @@ object AuditEngine {
                 )
             )
         } else {
-            val resumeLower = latestResume.rawText.lowercase()
-            val hasMetrics = resumeLower.contains("%") || resumeLower.contains("$") ||
-                    resumeLower.contains("increased") || resumeLower.contains("reduced") ||
-                    resumeLower.contains("scaled") || resumeLower.contains("optimized") ||
-                    resumeLower.contains("million") || resumeLower.contains("latency")
-
-            if (!hasMetrics || latestResume.impactScore < 70) {
+            if (!ResumeEvidence.hasMeasurement(latestResume.rawText)) {
                 val status = existingStatusMap["audit_res_metrics"] ?: "OPEN"
                 generatedIssues.add(
                     AuditIssue(
                         id = "audit_res_metrics",
                         ruleId = "RULE_RES_METRICS_XYZ",
                         category = "Resume Quality",
-                        title = "Missing Measurable Impact & Metrics",
+                        title = "No resume measurement detected",
                         severity = "HIGH",
                         scoreImpact = if (status == "RESOLVED") 0 else config.missingResumeMetrics,
-                        evidence = "Resume experience bullets lack quantifiable business metrics, throughput numbers, or latency figures.",
-                        explanation = "Top-tier recruiters screen for outcomes rather than task lists. Phrases like 'Built an AI app' lack proof of engineering scope.",
-                        recommendedFix = "Apply Google's X-Y-Z formula: 'Accomplished [X] as measured by [Y], by doing [Z]' (e.g. 'Reduced p99 query latency by 45% using Redis caching').",
+                        evidence = "No supported count, duration, percentage or amount was detected.",
+                        explanation = "A word like latency tells the reader what changed. A measurement shows how much.",
+                        recommendedFix = "If you have a recorded result, include the value and unit. Otherwise describe the work without adding a number.",
                         estimatedEffort = "45 minutes",
                         verificationRequirement = "Re-analyze resume containing explicit percentages, time savings, or scale figures.",
                         status = status,

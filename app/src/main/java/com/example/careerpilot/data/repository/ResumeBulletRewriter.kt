@@ -53,8 +53,8 @@ object ResumeBulletRewriter {
                             id = "opt_ai_${UUID.randomUUID().toString().take(6)}",
                             style = opt.optString("style", "FACT_PRESERVING"),
                             rewrittenText = rewritten,
-                            accomplishedX = "Outcome not supplied in the source bullet.",
-                            measuredByY = "No verified metric supplied; do not invent one.",
+                            accomplishedX = "Check that the suggestion describes your actual work.",
+                            measuredByY = measurementHint(!baseAnalysis.missingMetrics),
                             actionZ = "Action details are limited to the original bullet.",
                             powerVerb = "Not independently assigned",
                             impactScore = 0
@@ -94,23 +94,20 @@ object ResumeBulletRewriter {
             passiveVoiceDetected = true
         }
 
-        // Check for quantitative metrics (percentages, numbers, dollar values, latency/throughput units)
-        val containsMetric = lower.contains("%") || lower.contains("$") ||
-                Regex("""\b\d+""").containsMatchIn(lower) ||
-                Regex("""\d+\s*(ms|s|qps|k|m|x|rps|gb|tb)""", RegexOption.IGNORE_CASE).containsMatchIn(lower)
+        val containsMetric = ResumeEvidence.hasMeasurement(trimmed)
 
         if (!containsMetric) {
-            weaknessFlags.add("No quantified result supplied; add one only if it was actually measured")
+            weaknessFlags.add("No measurement detected. Include one only if you measured it.")
             missingMetrics = true
         }
 
         // Check for missing business impact / outcome
-        if (!lower.contains("resulting in") && !lower.contains("improving") && !lower.contains("reducing") && !lower.contains("enabling") && !lower.contains("achieving")) {
-            weaknessFlags.add("Lacks clear outcome mechanism explaining how technical work moved business or system metrics")
+        if (!containsMetric && !lower.contains("resulting in") && !lower.contains("improving") && !lower.contains("reducing") && !lower.contains("enabling") && !lower.contains("achieving")) {
+            weaknessFlags.add("Describe what changed and how your work contributed.")
         }
 
         // Generate a fact-preserving suggestion; missing outcomes are never fabricated.
-        val options = generateXYZVariants(trimmed, targetRole)
+        val options = generateXYZVariants(trimmed, targetRole, containsMetric)
 
         return BulletAnalysis(
             originalBullet = trimmed,
@@ -142,7 +139,11 @@ object ResumeBulletRewriter {
         return technicalTerms.none { output.contains(it) && !source.contains(it) }
     }
 
-    private fun generateXYZVariants(original: String, targetRole: String): List<BulletRewriteOption> {
+    private fun measurementHint(detected: Boolean) =
+        if (detected) "Check the value and unit against your records."
+        else "No verified metric supplied. Only add a number you measured."
+
+    private fun generateXYZVariants(original: String, targetRole: String, containsMetric: Boolean): List<BulletRewriteOption> {
         val source = original.trim()
         if (source.isBlank()) return emptyList()
         val normalized = source
@@ -157,8 +158,8 @@ object ResumeBulletRewriter {
                 id = "opt_fact_${UUID.randomUUID().toString().take(6)}",
                 style = "FACT_PRESERVING",
                 rewrittenText = safeRewrite,
-                accomplishedX = "Outcome not supplied in the source bullet.",
-                measuredByY = "No verified metric supplied; add one only if you have evidence.",
+                accomplishedX = "Check that the suggestion describes your actual work.",
+                measuredByY = measurementHint(containsMetric),
                 actionZ = "Tailor to $targetRole only when the original work supports it.",
                 powerVerb = "Not independently assigned",
                 impactScore = 0

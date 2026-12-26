@@ -17,6 +17,33 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CareerProfileReadinessTest {
     @Test
+    fun savedResumeAndReadinessUseTheSameMeasurementEvidence() = runBlocking<Unit> {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java).build()
+        try {
+            val user = MutableStateFlow<String?>(null)
+            val dao = db.careerDao()
+            val repo = CareerRepository(dao, user, { user.value }, offlineCareerOwner = "local-test")
+            suspend fun missingMeasurement() = dao.getAuditIssues("local-test").any { it.ruleId == "RULE_RES_METRICS_XYZ" }
+
+            val plain = repo.analyzeResumeText("Skilled in helping users", "resume.txt")
+            assertEquals(58, plain.impactScore)
+            assertTrue(plain.strengths.isBlank())
+            assertTrue(plain.weaknesses.contains("No measurement detected"))
+            assertTrue(missingMeasurement())
+
+            val action = repo.analyzeResumeText("Reduced latency", "resume.txt")
+            assertEquals(74, action.impactScore)
+            assertTrue(missingMeasurement())
+
+            val measured = repo.analyzeResumeText("Reduced latency by 250 ms", "resume.txt")
+            assertEquals(88, measured.impactScore)
+            assertFalse(measured.weaknesses.contains("No measurement detected"))
+            assertFalse(missingMeasurement())
+            assertEquals(measured.rawText, dao.getLatestResumeAudit("local-test")?.rawText)
+        } finally { db.close() }
+    }
+
+    @Test
     fun rewriteRequiresTheOriginalWorkspaceAndUnchangedResume() = runBlocking<Unit> {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java).build()
         try {
