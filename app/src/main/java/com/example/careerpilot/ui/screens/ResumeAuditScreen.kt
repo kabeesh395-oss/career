@@ -4,6 +4,9 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.careerpilot.data.repository.JobMatcherEngine
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +55,13 @@ fun ResumeAuditScreen(
     viewModel: CareerViewModel,
     modifier: Modifier = Modifier
 ) {
+    val owner by viewModel.applicationDraftOwner.collectAsState()
+    key(owner) { WorkspaceResumeScreen(viewModel, modifier) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier) {
     val context = LocalContext.current
     val profile by viewModel.userProfile.collectAsState()
     val skills by viewModel.userSkills.collectAsState()
@@ -121,7 +131,8 @@ fun ResumeAuditScreen(
     var customCompany by remember { mutableStateOf("") }
     var customRoleTitle by remember { mutableStateOf("") }
     var customJdText by remember { mutableStateOf("") }
-    var customMinExp by remember { mutableFloatStateOf(3.0f) }
+    val matchingJob by viewModel.matchingJob.collectAsState()
+    var experience by remember { mutableStateOf("") }
 
     // Bullet Input State
     var bulletToAnalyzeInput by remember { mutableStateOf(ResumeBulletRewriter.SAMPLE_WEAK_BULLETS.first()) }
@@ -490,49 +501,19 @@ fun ResumeAuditScreen(
 
         // ================= TAB 1: TARGET JOB DESCRIPTION MATCHER =================
         else if (selectedTab == 1) {
-            // Target Job Selector & Custom Button
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Sample JD Templates & Custom Match",
-                        style = DesignSystem.TypographyTokens.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = DesignSystem.Colors.TextPrimary
-                    )
-                    OutlinedButton(
-                        onClick = { showCustomJdDialog = true },
-                        shape = DesignSystem.Shapes.shapeSm,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = DesignSystem.Colors.PrimaryLight)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(DesignSystem.Components.iconSm))
-                        Spacer(modifier = Modifier.width(DesignSystem.Spacing.xs))
-                        Text("Paste Custom JD", fontSize = DesignSystem.TypographyTokens.fontSm)
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Match a job description", style = DesignSystem.TypographyTokens.titleMedium,
+                        color = DesignSystem.Colors.TextPrimary, fontWeight = FontWeight.Bold)
+                    Text("Paste a listing or try a sample. This estimate compares keywords and saved experience. It cannot predict hiring.",
+                        style = DesignSystem.TypographyTokens.bodySmall, color = DesignSystem.Colors.TextMuted)
+                    Button(onClick = { showCustomJdDialog = true }, enabled = !matchingJob,
+                        modifier = Modifier.fillMaxWidth().testTag("paste_jd")) {
+                        Text("Paste Custom JD")
                     }
+                    if (matchingJob) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
-
-            item {
-                Text(
-                    text = "Preset company examples are sample job descriptions, not live vacancies or verified openings. For a real match, paste the current job description. Scores are heuristic keyword/profile alignment, not an employer ATS result.",
-                    style = DesignSystem.TypographyTokens.bodySmall,
-                    color = DesignSystem.Colors.TextMuted,
-                    lineHeight = 16.sp
-                )
-            }
-
-            item {
-                Text(
-                    text = "Preset company examples are sample job descriptions, not live vacancies or verified openings. For a real match, paste the current job description. Scores are heuristic keyword/profile alignment, not an employer ATS result.",
-                    style = DesignSystem.TypographyTokens.bodySmall,
-                    color = DesignSystem.Colors.TextMuted,
-                    lineHeight = 16.sp
-                )
-            }
-
             // Presets Horizontal Row
             item {
                 LazyRow(
@@ -540,7 +521,7 @@ fun ResumeAuditScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(jobPostings) { posting ->
-                        val isSelected = selectedPosting?.id == posting.id
+                        val isSelected = (activeJobMatch?.jobPostingId ?: selectedPosting?.id) == posting.id
                         Box(
                             modifier = Modifier
                                 .clip(DesignSystem.Shapes.shapeMd)
@@ -1172,12 +1153,14 @@ fun ResumeAuditScreen(
 
     // Custom Job Description Dialog
     if (showCustomJdDialog) {
+        val terms = remember(customJdText) { JobMatcherEngine.extractSkills(customJdText) }
+        val years = if (experience.isBlank()) 0f else experience.toFloatOrNull()?.takeIf { it in 0f..100f }
         AlertDialog(
             onDismissRequest = { showCustomJdDialog = false },
             title = { Text("Paste Target Job Description", color = DesignSystem.Colors.TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm)
                 ) {
                     OutlinedTextField(
@@ -1200,19 +1183,32 @@ fun ResumeAuditScreen(
                         label = { Text("Job Description Text") },
                         minLines = 4,
                         maxLines = 8,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = customJdText.isNotBlank() && terms.isEmpty()
                     )
+                    Text(when {
+                        customJdText.isBlank() -> "Include technical skills in the description."
+                        terms.isEmpty() -> "No supported skills found. Include specific tools or technologies."
+                        else -> "Detected skills · " + terms.joinToString()
+                    }, color = DesignSystem.Colors.TextPrimary)
+                    OutlinedTextField(
+                        value = experience, onValueChange = { experience = it },
+                        label = { Text("Minimum years (optional)") }, singleLine = true,
+                        isError = years == null, modifier = Modifier.fillMaxWidth()
+                    )
+                    if (years == null) Text("Enter 0 to 100 years.", color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
                 Button(
+                    enabled = terms.isNotEmpty() && years != null && !matchingJob,
                     onClick = {
-                        if (customJdText.isNotBlank()) {
+                        if (terms.isNotEmpty() && years != null) {
                             viewModel.matchCustomJobDescription(
                                 company = customCompany,
                                 title = customRoleTitle,
-                                level = "Mid-Senior",
-                                minExp = customMinExp,
+                                level = "Custom",
+                                minExp = years,
                                 jdText = customJdText
                             )
                             showCustomJdDialog = false

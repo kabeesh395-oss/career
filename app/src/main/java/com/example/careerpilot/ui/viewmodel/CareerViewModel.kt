@@ -137,6 +137,9 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     private val _selectedOpportunity = MutableStateFlow<CareerOpportunity?>(null)
     val selectedOpportunity: StateFlow<CareerOpportunity?> = _selectedOpportunity.asStateFlow()
 
+    private var matchRequest = 0L
+    private val _matchingJob = MutableStateFlow(false)
+    val matchingJob = _matchingJob.asStateFlow()
     private val _selectedJobPosting = MutableStateFlow<TargetJobPosting?>(null)
     val selectedJobPosting: StateFlow<TargetJobPosting?> = _selectedJobPosting.asStateFlow()
 
@@ -202,6 +205,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         bonusPercent: Double,
         scenarioIndex: Int
     ) {
+        val owner = repository.currentProfileOwner() ?: return
         _salaryNegotiation.value = SalaryNegotiationState(
             baseSalary = baseSalary,
             equityGrant = equityGrant,
@@ -211,7 +215,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         )
         viewModelScope.launch {
             try {
-                val current = userProfile.value ?: return@launch
+                val current = userProfile.value?.takeIf { it.id == owner } ?: return@launch
                 val encoded = "${baseSalary.toLong()};${equityGrant.toLong()};${signOn.toLong()};${bonusPercent.toLong()};$scenarioIndex"
                 repository.updateProfile(current.copy(targetSalary = encoded))
             } catch (e: Exception) {
@@ -239,6 +243,13 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch {
             currentUserIdFlow.distinctUntilChanged().collect {
+                _matchingJob.value = false
+                ++matchRequest
+                _selectedJobPosting.value = null
+                _activeJobMatch.value = null
+                _selectedOpportunity.value = null
+                _bulletAnalysis.value = null
+                _nextBestAction.value = null
                 clearUploadedPdf()
                 val active = _activeInterviewSession.value
                 if (active != null && active.userId != repository.currentCareerStorageOwner()) {
@@ -292,7 +303,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
         )
         jobPostings = repository.jobPostingsFlow.stateIn(
-            viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
+            viewModelScope, SharingStarted.Eagerly, emptyList()
         )
         jobMatches = repository.jobMatchesFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
@@ -314,21 +325,15 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         )
 
         viewModelScope.launch {
-            userProfile.collectLatest { prof ->
-                if (prof != null && prof.targetSalary.isNotBlank()) {
-                    try {
-                        val parts = prof.targetSalary.split(";")
-                        if (parts.size >= 5) {
-                            _salaryNegotiation.value = SalaryNegotiationState(
-                                baseSalary = parts[0].toDoubleOrNull() ?: 0.0,
-                                equityGrant = parts[1].toDoubleOrNull() ?: 0.0,
-                                signOn = parts[2].toDoubleOrNull() ?: 0.0,
-                                bonusPercent = parts[3].toDoubleOrNull() ?: 0.0,
-                                selectedScenarioIndex = parts[4].toIntOrNull() ?: 0
-                            )
-                        }
-                    } catch (_: Exception) {}
-                }
+            combine(applicationDraftOwner, userProfile) { owner, profile ->
+                profile?.takeIf { owner != null && it.id == owner }?.targetSalary
+            }.distinctUntilChanged().collect { saved ->
+                val parts = saved.orEmpty().split(";")
+                fun amount(i: Int) = parts[i].toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+                _salaryNegotiation.value = if (parts.size == 5) SalaryNegotiationState(
+                    baseSalary = amount(0), equityGrant = amount(1), signOn = amount(2), bonusPercent = amount(3),
+                    selectedScenarioIndex = parts[4].toIntOrNull()?.takeIf { it in SalaryNegotiationEngine.SCENARIOS.indices } ?: 0
+                ) else SalaryNegotiationState()
             }
         }
 
@@ -339,11 +344,9 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 if (uid != null) {
                     val summary = repository.recalibrateAudit(uid)
                     publishAuditSummary(uid, summary)
-                    val postings = repository.jobPostingsFlow.first()
-                    if (postings.isNotEmpty()) {
-                        _selectedJobPosting.value = postings.first()
-                        val match = repository.recalculateJobMatch(postings.first().id)
-                        _activeJobMatch.value = match
+                    val preset = repository.jobPostingsFlow.first().firstOrNull { it.isPreset }
+                    if (preset != null && _selectedJobPosting.value == null && _activeJobMatch.value == null && !_matchingJob.value) {
+                        selectJobPosting(preset)
                     }
                     refreshNextBestAction()
                 } else {
@@ -830,43 +833,40 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     // === FEATURE 1: JOB DESCRIPTION MATCHER ===
     fun selectJobPosting(posting: TargetJobPosting) {
-        _selectedJobPosting.value = posting
-        viewModelScope.launch {
-            _isAnalyzing.value = true
-            try {
-                val match = repository.recalculateJobMatch(posting.id)
-                _activeJobMatch.value = match
-            } catch (e: Exception) {
-                _userMessage.value = "Error matching job: ${e.message}"
-            } finally {
-                _isAnalyzing.value = false
-            }
-        }
+        runMatch(posting) { owner -> repository.recalculateJobMatch(posting.id, owner) }
     }
 
     fun matchCustomJobDescription(
-        company: String,
-        title: String,
-        level: String,
-        minExp: Float,
-        jdText: String
+        company: String, title: String, level: String, minExp: Float, jdText: String
     ) {
+        runMatch(null) { owner ->
+            repository.analyzeCustomJobDescription(company, title, level, minExp, jdText, owner)
+        }
+    }
+
+    private fun runMatch(posting: TargetJobPosting?, calculate: suspend (String) -> JobMatchResult) {
+        val owner = repository.currentProfileOwner()
+        if (owner == null) {
+            _userMessage.value = "Sign in to match a job."
+            return
+        }
+        val request = ++matchRequest
+        _selectedJobPosting.value = posting
+        _activeJobMatch.value = null
         viewModelScope.launch {
-            _isAnalyzing.value = true
+            _matchingJob.value = true
             try {
-                val match = repository.analyzeCustomJobDescription(
-                    company = company,
-                    title = title,
-                    level = level,
-                    minExp = minExp,
-                    jdText = jdText
-                )
+                val match = calculate(owner)
+                if (request != matchRequest || owner != repository.currentProfileOwner() || match.userId != owner) return@launch
                 _activeJobMatch.value = match
-                _userMessage.value = "Calculated ${match.matchScore}% match against $company."
-            } catch (e: Exception) {
-                _userMessage.value = "Error analyzing JD: ${e.message}"
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (request == matchRequest && owner == repository.currentProfileOwner()) {
+                    _userMessage.value = "Couldn’t match this job. Check the requirements and try again."
+                }
             } finally {
-                _isAnalyzing.value = false
+                if (request == matchRequest) _matchingJob.value = false
             }
         }
     }

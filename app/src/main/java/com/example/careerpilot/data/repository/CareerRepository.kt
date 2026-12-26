@@ -10,6 +10,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -211,10 +212,13 @@ class CareerRepository(
         if (owner == null) flowOf(emptyList()) else dao.getAuditIssuesFlow(owner)
     }
 
-    val jobPostingsFlow: Flow<List<TargetJobPosting>> = dao.getJobPostingsFlow()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val jobPostingsFlow: Flow<List<TargetJobPosting>> = auditOwnerFlow.flatMapLatest { owner ->
+        dao.visibleJobPostings(owner)
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val jobMatchesFlow: Flow<List<JobMatchResult>> = userIdFlow.flatMapLatest { uid ->
+    val jobMatchesFlow: Flow<List<JobMatchResult>> = auditOwnerFlow.flatMapLatest { uid ->
         if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getJobMatchesFlow(uid)
     }
 
@@ -729,7 +733,7 @@ class CareerRepository(
         )
 
         for (skill in allPossibleSkills) {
-            if (lower.contains(skill.lowercase())) {
+            if (JobMatcherEngine.containsKeyword(lower, skill)) {
                 detectedSkills.add(skill)
             }
         }
@@ -1318,9 +1322,15 @@ class CareerRepository(
     }
 
     // === FEATURE 1: JOB DESCRIPTION MATCHER ===
-    suspend fun recalculateJobMatch(jobPostingId: String): JobMatchResult = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        val job = dao.getJobPosting(jobPostingId) ?: JobMatcherEngine.PRESET_JOB_POSTINGS.first()
+    suspend fun recalculateJobMatch(
+        jobPostingId: String,
+        expectedOwner: String? = currentProfileOwner()
+    ): JobMatchResult = withContext(Dispatchers.IO) {
+        val uid = requireNotNull(expectedOwner) { "Sign in to match a job." }
+        require(uid == currentProfileOwner()) { "The workspace changed." }
+        val job = requireNotNull(dao.visibleJobPostings(uid).first().find { it.id == jobPostingId }) {
+            "This job is unavailable in the active workspace."
+        }
         val profile = dao.getUserProfile(uid)
         val skills = dao.getUserSkills(uid)
         val projects = dao.getProjects(uid)
@@ -1342,26 +1352,17 @@ class CareerRepository(
         title: String,
         level: String,
         minExp: Float,
-        jdText: String
+        jdText: String,
+        expectedOwner: String? = currentProfileOwner()
     ): JobMatchResult = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        val extractedKeywords = mutableListOf<String>()
-        val candidates = listOf(
-            "Kotlin", "Java", "TypeScript", "React", "Node.js", "Python", "Go", "Distributed Systems",
-            "Docker", "Kubernetes", "gRPC", "GraphQL", "PostgreSQL", "Redis", "Kafka", "CI/CD",
-            "Microservices", "AWS", "GCP", "System Architecture", "High Availability", "Testing"
-        )
-        candidates.forEach { kw ->
-            if (jdText.contains(kw, ignoreCase = true)) {
-                extractedKeywords.add(kw)
-            }
+        val uid = requireNotNull(expectedOwner) { "Sign in to match a job." }
+        require(uid == currentProfileOwner()) { "The workspace changed." }
+        val extractedKeywords = JobMatcherEngine.extractSkills(jdText)
+        require(extractedKeywords.isNotEmpty()) {
+            "No supported skills found. Paste the role’s technical requirements."
         }
-        if (extractedKeywords.isEmpty()) {
-            extractedKeywords.addAll(listOf("TypeScript", "React", "REST APIs", "Unit Testing", "Git"))
-        }
-
         val customPosting = TargetJobPosting(
-            id = "custom_${UUID.randomUUID().toString().take(6)}",
+            id = "custom_${UUID.randomUUID()}",
             company = company.ifBlank { "Custom Target Company" },
             title = title.ifBlank { "Software Engineer" },
             level = level.ifBlank { "Mid-Senior" },
@@ -1372,7 +1373,6 @@ class CareerRepository(
             fullJobDescription = jdText,
             isPreset = false
         )
-        dao.insertJobPosting(customPosting)
 
         val profile = dao.getUserProfile(uid)
         val skills = dao.getUserSkills(uid)
@@ -1386,7 +1386,8 @@ class CareerRepository(
             projects = projects,
             latestResume = latestResume
         ).copy(userId = uid)
-        dao.insertJobMatchResult(match)
+        require(uid == currentProfileOwner()) { "The workspace changed." }
+        dao.saveCustomMatch(customPosting, match)
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
                 userId = uid,

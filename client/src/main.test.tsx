@@ -162,6 +162,32 @@ describe('main.tsx 5-Section Navigation & Authentication Transitions', () => {
     expect(screen.queryByTestId('bottom-nav')).toBeNull();
   });
 
+  it.each([
+    ['#/home/analytics', 'dashboard-page'],
+    ['#/resume/job_description', 'resume-page'],
+    ['#/practice/assessment', 'practice-page'],
+    ['#/skills/roadmap', 'skills-page'],
+    ['#/profile/integrations', 'profile-page'],
+  ])('moves focus to main without navigating away from %s', (hash, page) => {
+    vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
+      user: mockAuthenticatedUser,
+      profile: null,
+      loading: false,
+      login: vi.fn(),
+      signup: vi.fn(),
+      logout: vi.fn(),
+      refreshProfile: vi.fn(),
+    });
+    window.location.hash = hash;
+    render(<AppContent />);
+    const link = screen.getByRole('link', { name: 'Skip to main content' });
+    link.focus();
+    expect(fireEvent.click(link)).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+    expect(window.location.hash).toBe(hash);
+    expect(screen.getByTestId(page)).toBeDefined();
+  });
+
   it('renders default Home view with Sidebar, AppHeader, and BottomNav when authenticated and hash is empty', () => {
     vi.spyOn(AuthContextModule, 'useAuth').mockReturnValue({
       user: mockAuthenticatedUser,

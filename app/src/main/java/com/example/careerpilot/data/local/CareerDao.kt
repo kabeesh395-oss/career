@@ -317,6 +317,25 @@ interface CareerDao {
     @Query("DELETE FROM analytics_events WHERE userId = :userId")
     suspend fun clearAnalyticsEvents(userId: String)
 
+    // A pasted job has no owner column in older databases. Only a unique,
+    // non-legacy owner in its match history can access it. Never guess on ambiguity.
+    @Query("""
+        SELECT p.* FROM job_postings p
+        WHERE p.isPreset = 1 OR (
+            :owner IS NOT NULL AND :owner != 'legacy_user'
+            AND EXISTS (SELECT 1 FROM job_matches m WHERE m.jobPostingId = p.id AND m.userId = :owner)
+            AND NOT EXISTS (SELECT 1 FROM job_matches m WHERE m.jobPostingId = p.id AND (m.userId IS NULL OR m.userId != :owner))
+        ) ORDER BY p.isPreset DESC, p.company ASC
+    """)
+    fun visibleJobPostings(owner: String?): Flow<List<TargetJobPosting>>
+
+    @Transaction
+    suspend fun saveCustomMatch(posting: TargetJobPosting, match: JobMatchResult) {
+        require(!posting.isPreset && posting.id == match.jobPostingId)
+        insertJobPosting(posting)
+        insertJobMatchResult(match)
+    }
+
     // Target Job Postings & Match Results
     @Query("SELECT * FROM job_postings ORDER BY isPreset DESC, company ASC")
     fun getJobPostingsFlow(): Flow<List<TargetJobPosting>>

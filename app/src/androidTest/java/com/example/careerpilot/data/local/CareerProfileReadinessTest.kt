@@ -17,6 +17,39 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CareerProfileReadinessTest {
     @Test
+    fun customMatchesUseOnlyTheirOwnWorkspaceAndActualSkills() = runBlocking<Unit> {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val user = MutableStateFlow<String?>(null)
+            val repo = CareerRepository(db.careerDao(), user, { user.value }, offlineCareerOwner = "local-test")
+            val local = repo.analyzeCustomJobDescription("Local", "Developer", "Junior", 0f,
+                "Google team: JavaScript, Distributed   Systems and Kotlin")
+            assertEquals("local-test", local.userId)
+            val posting = repo.jobPostingsFlow.first().single()
+            assertEquals(setOf("JavaScript", "Distributed Systems", "Kotlin"), posting.requiredKeywords.toSet())
+            assertEquals(local.jobPostingId, posting.id)
+            assertEquals(local.id, repo.jobMatchesFlow.first().single().id)
+            user.value = "account-b"
+            assertTrue(repo.jobPostingsFlow.first().isEmpty())
+            assertTrue(repo.jobMatchesFlow.first().isEmpty())
+            try {
+                repo.recalculateJobMatch(posting.id)
+                fail("Cross-account job access must fail")
+            } catch (_: IllegalArgumentException) {}
+            try {
+                repo.analyzeCustomJobDescription("Company", "Artist", "Junior", 0f, "Paint landscapes")
+                fail("Unsupported listings should not get invented keywords")
+            } catch (_: IllegalArgumentException) {}
+            assertTrue(repo.jobPostingsFlow.first().isEmpty())
+            repo.analyzeCustomJobDescription("B", "Engineer", "Junior", 1f, "Python and SQL")
+            assertEquals("B", repo.jobPostingsFlow.first().single().company)
+            user.value = null
+            assertEquals(posting.id, repo.jobPostingsFlow.first().single().id)
+        } finally { db.close() }
+    }
+
+    @Test
     fun deviceLocalProfileSavesAndReadsUnderTheSameOwnerWithoutRewritingLegacy() = runBlocking<Unit> {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
