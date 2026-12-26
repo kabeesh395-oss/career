@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.careerpilot.data.model.BulletRewriteOption
 import com.example.careerpilot.data.model.TargetJobPosting
+import com.example.careerpilot.data.repository.ResumeBulletEdit
 import com.example.careerpilot.data.repository.ResumeBulletRewriter
 import com.example.careerpilot.data.repository.ResumeDocumentExporter
 import com.example.careerpilot.data.repository.buildAtsResumeText
@@ -67,21 +68,24 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
     val skills by viewModel.userSkills.collectAsState()
     val projects by viewModel.projects.collectAsState()
     val profileResumeText = remember(profile, skills, projects) { profile?.let { buildAtsResumeText(it, skills, projects) }.orEmpty() }
-    val latestAudit by viewModel.latestResumeAudit.collectAsState()
+    val auditOwner by viewModel.auditOwner.collectAsState()
+    val savedAudit by viewModel.latestResumeAudit.collectAsState()
+    val latestAudit = savedAudit?.takeIf { it.userId == auditOwner }
+    val bulletBusy by viewModel.bulletBusy.collectAsState()
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
     val jobPostings by viewModel.jobPostings.collectAsState()
     val selectedPosting by viewModel.selectedJobPosting.collectAsState()
     val activeJobMatch by viewModel.activeJobMatch.collectAsState()
-    val bulletAnalysis by viewModel.bulletAnalysis.collectAsState()
+    val preview by viewModel.bulletAnalysis.collectAsState()
     val uploadedPdf by viewModel.uploadedPdfInfo.collectAsState()
     val uploadState by viewModel.resumeUploadState.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Resume Fit, 1: Job Matcher, 2: X-Y-Z Bullet Rewriter, 3: Import Resume
     val tabTitles = listOf("Resume Fit", "Job Matcher", "X-Y-Z Rewriter", "PDF Upload", "Resume Builder")
 
-    var importResumeText by remember { mutableStateOf("") }
+    var importResumeText by remember(auditOwner) { mutableStateOf("") }
 
-    var resumeTextInput by remember {
+    var resumeTextInput by remember(auditOwner) {
         mutableStateOf("")
     }
 
@@ -135,7 +139,10 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
     var experience by remember { mutableStateOf("") }
 
     // Bullet Input State
-    var bulletToAnalyzeInput by remember { mutableStateOf(ResumeBulletRewriter.SAMPLE_WEAK_BULLETS.first()) }
+    var bulletToAnalyzeInput by remember(auditOwner) { mutableStateOf("") }
+    val bulletAnalysis = preview?.takeIf {
+        it.originalBullet == ResumeBulletEdit.body(bulletToAnalyzeInput)
+    }
 
     LazyColumn(
         modifier = modifier
@@ -235,15 +242,15 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                             horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.xl)
                         ) {
                             CircularScoreGauge(
-                                score = latestAudit!!.overallScore,
+                                score = latestAudit.overallScore,
                                 size = 104.dp,
                                 strokeWidth = 8.dp,
                                 label = "FIT ESTIMATE",
-                                primaryColor = if (latestAudit!!.overallScore >= 80) DesignSystem.Colors.Success else DesignSystem.Colors.Primary
+                                primaryColor = if (latestAudit.overallScore >= 80) DesignSystem.Colors.Success else DesignSystem.Colors.Primary
                             )
 
                             Column(modifier = Modifier.weight(1f)) {
-                                StatusBadge(text = "TARGET: ${latestAudit!!.targetRole}", statusType = "primary")
+                                StatusBadge(text = "TARGET: ${latestAudit.targetRole}", statusType = "primary")
                                 Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
                                 Text(
                                     text = "Resume Fit Estimate",
@@ -269,17 +276,17 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                         ) {
                             ScoreSubCard(
                                 label = "Impact & Metrics",
-                                score = latestAudit!!.impactScore,
+                                score = latestAudit.impactScore,
                                 modifier = Modifier.weight(1f)
                             )
                             ScoreSubCard(
                                 label = "Brevity & Layout",
-                                score = latestAudit!!.brevityScore,
+                                score = latestAudit.brevityScore,
                                 modifier = Modifier.weight(1f)
                             )
                             ScoreSubCard(
                                 label = "Formatting & Style",
-                                score = latestAudit!!.styleScore,
+                                score = latestAudit.styleScore,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -287,7 +294,7 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                 }
 
                 // Extracted Keywords
-                if (latestAudit!!.skillsDetected.isNotBlank()) {
+                if (latestAudit.skillsDetected.isNotBlank()) {
                     item {
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
                             Text(
@@ -298,7 +305,7 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                             )
                             Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
 
-                            val skillsList = latestAudit!!.skillsDetected.split(",").map { it.trim() }
+                            val skillsList = latestAudit.skillsDetected.split(",").map { it.trim() }
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm),
                                 verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm),
@@ -341,7 +348,7 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                                 )
                             }
                             Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
-                            latestAudit!!.strengths.split("\n").filter { it.isNotBlank() }.forEach { str ->
+                            latestAudit.strengths.split("\n").filter { it.isNotBlank() }.forEach { str ->
                                 Text(
                                     "• $str",
                                     style = DesignSystem.TypographyTokens.bodySmall,
@@ -375,7 +382,7 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                                 )
                             }
                             Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
-                            latestAudit!!.weaknesses.split("\n").filter { it.isNotBlank() }.forEach { weak ->
+                            latestAudit.weaknesses.split("\n").filter { it.isNotBlank() }.forEach { weak ->
                                 Text(
                                     "• $weak",
                                     style = DesignSystem.TypographyTokens.bodySmall,
@@ -401,7 +408,7 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                             color = DesignSystem.Colors.TextPrimary
                         )
                         Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
-                        latestAudit!!.recommendations.split("\n").filter { it.isNotBlank() }.forEach { rec ->
+                        latestAudit.recommendations.split("\n").filter { it.isNotBlank() }.forEach { rec ->
                             Text(
                                 "• $rec",
                                 style = DesignSystem.TypographyTokens.bodyMedium,
@@ -431,6 +438,20 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                     onViewAuditReport = { /* already in Tab 0 */ },
                     onSwitchToRawText = { selectedTab = 0 }
                 )
+            }
+
+            if (latestAudit != null) {
+                item {
+                    var expanded by remember(latestAudit.id) { mutableStateOf(false) }
+                    TextButton(onClick = { expanded = !expanded }) {
+                        Text(if (expanded) "Hide analyzed text" else "View latest analyzed text")
+                    }
+                    if (expanded) {
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(latestAudit.rawText, style = DesignSystem.TypographyTokens.bodySmall, color = DesignSystem.Colors.TextPrimary)
+                        }
+                    }
+                }
             }
 
             // Resume Text Input / Upload Field
@@ -766,7 +787,7 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                     }
                     Spacer(modifier = Modifier.height(DesignSystem.Spacing.xs))
                     Text(
-                        text = "Formula: 'Accomplished [X] as measured by [Y], by doing [Z]'. Turn passive task descriptions into metric-driven achievements.",
+                        text = "Paste one complete line from your latest resume analysis. Try a sample to preview the suggestions.",
                         style = DesignSystem.TypographyTokens.bodySmall,
                         color = DesignSystem.Colors.TextSecondary,
                         lineHeight = 16.sp
@@ -790,7 +811,7 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                                 color = DesignSystem.Colors.Surface,
                                 shape = DesignSystem.Shapes.shapeSm,
                                 border = androidx.compose.foundation.BorderStroke(DesignSystem.Components.borderThin, DesignSystem.Colors.BorderSubtle),
-                                modifier = Modifier.clickable {
+                                modifier = Modifier.clickable(enabled = !bulletBusy) {
                                     bulletToAnalyzeInput = sample
                                     viewModel.analyzeResumeBullet(sample)
                                 }
@@ -812,7 +833,11 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
 
                     OutlinedTextField(
                         value = bulletToAnalyzeInput,
-                        onValueChange = { bulletToAnalyzeInput = it },
+                        enabled = !(bulletBusy && bulletAnalysis != null),
+                    onValueChange = {
+                        viewModel.clearBulletAnalysis()
+                        bulletToAnalyzeInput = it
+                    },
                         label = { Text("Resume Bullet Point") },
                         minLines = 3,
                         maxLines = 5,
@@ -831,6 +856,7 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
 
                     Button(
                         onClick = { viewModel.analyzeResumeBullet(bulletToAnalyzeInput) },
+                    enabled = !bulletBusy && bulletToAnalyzeInput.isNotBlank() && '\n' !in bulletToAnalyzeInput && '\r' !in bulletToAnalyzeInput,
                         colors = ButtonDefaults.buttonColors(containerColor = DesignSystem.Colors.Primary),
                         shape = DesignSystem.Shapes.shapeSm,
                         modifier = Modifier
@@ -839,7 +865,7 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                     ) {
                         Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(DesignSystem.Components.iconMd))
                         Spacer(modifier = Modifier.width(DesignSystem.Spacing.xs))
-                        Text("Analyze & Create Safe Rewrite")
+                        Text(if (bulletBusy && bulletAnalysis == null) "Checking line…" else "Suggest a rewrite")
                     }
                 }
             }
@@ -850,7 +876,7 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                 item {
                     GlassCard(
                         modifier = Modifier.fillMaxWidth(),
-                        borderColor = if (bulletAnalysis!!.weaknessFlags.isNotEmpty()) DesignSystem.Colors.Warning.copy(alpha = 0.5f) else DesignSystem.Colors.Success.copy(alpha = 0.5f)
+                        borderColor = if (bulletAnalysis.weaknessFlags.isNotEmpty()) DesignSystem.Colors.Warning.copy(alpha = 0.5f) else DesignSystem.Colors.Success.copy(alpha = 0.5f)
                     ) {
                         Text(
                             text = "Audit Diagnostics for this Bullet",
@@ -859,14 +885,14 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                             color = DesignSystem.Colors.TextPrimary
                         )
                         Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
-                        if (bulletAnalysis!!.weaknessFlags.isEmpty()) {
+                        if (bulletAnalysis.weaknessFlags.isEmpty()) {
                             Text(
                                 text = "No major weakness flags detected. Strong technical phrasing.",
                                 style = DesignSystem.TypographyTokens.bodySmall,
                                 color = DesignSystem.Colors.Success
                             )
                         } else {
-                            bulletAnalysis!!.weaknessFlags.forEach { flag ->
+                            bulletAnalysis.weaknessFlags.forEach { flag ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm)
@@ -902,21 +928,25 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
 
                 item {
                     Text(
-                        text = "Rewrites preserve only the facts in your source bullet. No achievements or metrics are invented; verify every statement before using it.",
+                        text = "Check every fact before applying. Changes are saved to a new analysis. Your original file stays unchanged.",
                         style = DesignSystem.TypographyTokens.bodySmall,
                         color = DesignSystem.Colors.TextMuted
                     )
                 }
 
-                item {
-                    Text(
-                        text = "Rewrites preserve only the facts in your source bullet. No achievements or metrics are invented; verify every statement before using it.",
-                        style = DesignSystem.TypographyTokens.bodySmall,
-                        color = DesignSystem.Colors.TextMuted
-                    )
-                }
-
-                items(bulletAnalysis!!.options) { option ->
+                items(bulletAnalysis.options) { option ->
+                    val issue = remember(latestAudit, bulletAnalysis, option) {
+                        when {
+                            latestAudit == null -> "Preview only. Analyze a resume in Resume Fit first."
+                            viewModel.bulletSourceId != latestAudit.id -> "The resume changed. Request a new suggestion."
+                            else -> try {
+                                ResumeBulletEdit.replace(latestAudit.rawText, bulletAnalysis.originalBullet, option.rewrittenText)
+                                null
+                            } catch (e: IllegalArgumentException) {
+                                e.message ?: "Choose another line."
+                            }
+                        }
+                    }
                     GlassCard(
                         modifier = Modifier.fillMaxWidth(),
                         borderColor = DesignSystem.Colors.PrimaryLight.copy(alpha = 0.4f)
@@ -1001,10 +1031,14 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
 
                         Spacer(modifier = Modifier.height(DesignSystem.Spacing.md))
 
+                        if (issue != null) {
+                            Text(issue, style = DesignSystem.TypographyTokens.bodySmall, color = DesignSystem.Colors.TextSecondary)
+                        }
                         Button(
+                            enabled = issue == null && !bulletBusy && !isAnalyzing,
                             onClick = {
                                 viewModel.applyBulletRewrite(
-                                    originalBullet = bulletAnalysis!!.originalBullet,
+                                    originalBullet = bulletAnalysis.originalBullet,
                                     newBulletText = option.rewrittenText
                                 )
                             },
@@ -1016,7 +1050,7 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                         ) {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(DesignSystem.Components.iconSm))
                             Spacer(modifier = Modifier.width(DesignSystem.Spacing.xs))
-                            Text("1-Tap Apply to Active Resume Draft")
+                            Text(if (bulletBusy) "Saving…" else "Apply to saved analysis")
                         }
                     }
                 }

@@ -7,6 +7,36 @@ import org.junit.Test
 
 class ResumeBulletRewriterTest {
     @Test
+    fun editPreservesLineEndingsPrefixAndUnrelatedContent() {
+        val source = "Worked on login"
+        val resume = "Experience\r\n\t•  $source   \r\nWorked on login forms"
+        val after = ResumeBulletRewriter.analyzeAndRewriteBullet(source).options.single().rewrittenText
+        assertEquals("Experience\r\n\t•  Contributed to login.   \r\nWorked on login forms",
+            ResumeBulletEdit.replace(resume, source, after))
+    }
+
+    @Test
+    fun sampleSubstringDuplicateEmptyAndMultilineDoNotWrite() {
+        val old = "Worked on auth"
+        for (text in listOf("Unrelated line", "$old screens", "$old\n• $old")) {
+            assertTrue(runCatching { ResumeBulletEdit.replace(text, old, "Contributed to auth.") }.isFailure)
+        }
+        for (candidate in listOf("", old, "Auth\nInjected", "More\rLines")) {
+            assertTrue(runCatching { ResumeBulletEdit.replace(old, old, candidate) }.isFailure)
+        }
+    }
+
+    @Test
+    fun editsCannotDropChangeOrDuplicateNumericClaims() {
+        for (pair in listOf("12%" to "12", "12" to "12%", "₹5,000" to "5000",
+            "8" to "9", "12% 12%" to "12%", "30" to "none")) {
+            assertFalse(ResumeBulletEdit.preservesNumbers(pair.first, pair.second))
+        }
+        assertEquals("-12% latency", ResumeBulletEdit.body("-12% latency"))
+        assertTrue(ResumeBulletEdit.preservesNumbers("Up 1.5% for 7 users", "Raised by 1.5% for 7 users"))
+    }
+
+    @Test
     fun offlineRewritePreservesSourceFactsAndDoesNotInventMetricsOrTools() {
         val source = "Worked on backend APIs using Kotlin and Spring Boot for user login."
         val result = ResumeBulletRewriter.analyzeAndRewriteBullet(source)

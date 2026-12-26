@@ -17,6 +17,50 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CareerProfileReadinessTest {
     @Test
+    fun rewriteRequiresTheOriginalWorkspaceAndUnchangedResume() = runBlocking<Unit> {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java).build()
+        try {
+            val user = MutableStateFlow<String?>(null)
+            val dao = db.careerDao()
+            val repo = CareerRepository(dao, user, { user.value }, offlineCareerOwner = "local-test")
+            val source = "Worked on Kotlin documentation"
+            val suggestion = "Contributed to Kotlin documentation."
+            suspend fun rejected(id: Long, line: String = source) {
+                try {
+                    repo.applyBulletReplacement(line, suggestion, "local-test", id)
+                    fail("An unavailable, ambiguous or stale line cannot create a revision")
+                } catch (_: IllegalArgumentException) {}
+            }
+            rejected(1L)
+            assertTrue(dao.getResumeAudits("local-test").isEmpty())
+            repo.analyzeResumeText("Experience\r\n• $source\r\nSkills", "resume.txt")
+            val first = requireNotNull(dao.getLatestResumeAudit("local-test"))
+            rejected(first.id, "Worked on Kotlin")
+            rejected(first.id, "Sample")
+            user.value = "other-account"
+            rejected(first.id)
+            assertTrue(dao.getResumeAudits("other-account").isEmpty())
+            user.value = null
+            assertEquals(listOf(first), dao.getResumeAudits("local-test"))
+            repo.applyBulletReplacement(source, suggestion, "local-test", first.id)
+            val revised = requireNotNull(dao.getLatestResumeAudit("local-test"))
+            assertEquals("Experience\r\n• $suggestion\r\nSkills", revised.rawText)
+            assertEquals(first.filename, revised.filename)
+            assertNotEquals(first.id, revised.id)
+            rejected(first.id)
+            try {
+                dao.insertResumeRevision(first.id, first.copy(id = 0))
+                fail("A competing write must invalidate the original preview")
+            } catch (_: IllegalArgumentException) {}
+            assertEquals(listOf(revised, first), dao.getResumeAudits("local-test"))
+            repo.analyzeResumeText("$source\n- $source", "duplicate.txt")
+            val duplicate = requireNotNull(dao.getLatestResumeAudit("local-test"))
+            rejected(duplicate.id)
+            assertEquals(3, dao.getResumeAudits("local-test").size)
+        } finally { db.close() }
+    }
+
+    @Test
     fun customMatchesUseOnlyTheirOwnWorkspaceAndActualSkills() = runBlocking<Unit> {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()

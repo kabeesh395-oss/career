@@ -716,7 +716,8 @@ class CareerRepository(
     suspend fun analyzeResumeText(
         rawText: String,
         filename: String,
-        expectedOwner: String? = currentAuditOwner()
+        expectedOwner: String? = currentAuditOwner(),
+        sourceAuditId: Long? = null
     ): ResumeAudit = withContext(Dispatchers.IO) {
         val uid = requireNotNull(expectedOwner) { "Sign in before saving resume analysis." }
         require(uid == currentAuditOwner()) { "The resume workspace changed before saving." }
@@ -795,7 +796,9 @@ class CareerRepository(
             rawText = rawText
         )
 
-        dao.insertResumeAudit(audit)
+        require(uid == currentAuditOwner()) { "The resume workspace changed before saving." }
+        if (sourceAuditId == null) dao.insertResumeAudit(audit)
+        else dao.insertResumeRevision(sourceAuditId, audit)
         recalibrateAudit(uid)
         dao.insertAnalyticsEvent(
             AnalyticsEvent(
@@ -1407,17 +1410,17 @@ class CareerRepository(
         return ResumeBulletRewriter.analyzeAndRewriteWithAi(bulletText, targetRole)
     }
 
-    suspend fun applyBulletReplacement(originalBullet: String, newBulletText: String) = withContext(Dispatchers.IO) {
-        val uid = currentAuditOwner() ?: return@withContext
-        val latest = dao.getLatestResumeAudit(uid)
-        if (latest != null) {
-            val updatedResumeText = if (latest.rawText.contains(originalBullet)) {
-                latest.rawText.replace(originalBullet, newBulletText)
-            } else {
-                "${latest.rawText}\n• $newBulletText"
-            }
-            analyzeResumeText(updatedResumeText, latest.filename, expectedOwner = uid)
-        }
+    suspend fun applyBulletReplacement(
+        originalBullet: String,
+        newBulletText: String,
+        expectedOwner: String,
+        sourceAuditId: Long
+    ): ResumeAudit = withContext(Dispatchers.IO) {
+        require(expectedOwner == currentAuditOwner()) { "The resume workspace changed." }
+        val latest = requireNotNull(dao.getLatestResumeAudit(expectedOwner)) { "Analyze a resume first." }
+        require(latest.id == sourceAuditId) { "The resume changed. Analyze this line again." }
+        val updated = ResumeBulletEdit.replace(latest.rawText, originalBullet, newBulletText)
+        analyzeResumeText(updated, latest.filename, expectedOwner, sourceAuditId)
     }
 
     // === FEATURE 3: CONVERSATIONAL MOCK AI PROBING ===

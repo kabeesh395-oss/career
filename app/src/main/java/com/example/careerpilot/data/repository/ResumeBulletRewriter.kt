@@ -3,6 +3,7 @@ package com.example.careerpilot.data.repository
 import com.example.careerpilot.data.model.BulletAnalysis
 import com.example.careerpilot.data.model.BulletRewriteOption
 import com.example.careerpilot.data.remote.freeai.OpenRouterFreeClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -69,13 +70,15 @@ object ResumeBulletRewriter {
             } else {
                 baseAnalysis
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             baseAnalysis
         }
     }
 
     fun analyzeAndRewriteBullet(bulletText: String, targetRole: String = "Full Stack Engineer"): BulletAnalysis {
-        val trimmed = bulletText.trim().removePrefix("-").removePrefix("•").trim()
+        val trimmed = ResumeBulletEdit.body(bulletText)
         if (trimmed.isBlank()) {
             return BulletAnalysis("", listOf("Enter a real resume bullet before requesting a rewrite."), true, false, emptyList())
         }
@@ -121,10 +124,8 @@ object ResumeBulletRewriter {
     private fun isGroundedRewrite(original: String, rewritten: String): Boolean {
         val source = original.lowercase()
         val output = rewritten.lowercase()
-        val numberPattern = Regex("""\b\d+(?:\.\d+)?%?\b""")
-        val sourceNumbers = numberPattern.findAll(source).map { it.value }.toSet()
-        val outputNumbers = numberPattern.findAll(output).map { it.value }.toSet()
-        if (!sourceNumbers.containsAll(outputNumbers)) return false
+        if ('\n' in rewritten || '\r' in rewritten) return false
+        if (!ResumeBulletEdit.preservesNumbers(ResumeBulletEdit.body(original), ResumeBulletEdit.body(rewritten))) return false
 
         val ungroundedAchievementVerbs = listOf(
             "architected", "optimized", "spearheaded", "scaled", "reduced", "increased",
@@ -144,7 +145,7 @@ object ResumeBulletRewriter {
     private fun generateXYZVariants(original: String, targetRole: String): List<BulletRewriteOption> {
         val source = original.trim()
         if (source.isBlank()) return emptyList()
-        val normalized = source.removePrefix("-").removePrefix("•").trim()
+        val normalized = source
         val safeRewrite = when {
             normalized.startsWith("worked on ", ignoreCase = true) -> "Contributed to " + normalized.substringAfter(" ", "").substringAfter(" ", "")
             normalized.startsWith("helped with ", ignoreCase = true) -> "Supported " + normalized.substringAfter(" ", "").substringAfter(" ", "")

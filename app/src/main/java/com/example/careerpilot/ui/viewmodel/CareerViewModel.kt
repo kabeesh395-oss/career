@@ -146,6 +146,13 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     private val _activeJobMatch = MutableStateFlow<JobMatchResult?>(null)
     val activeJobMatch: StateFlow<JobMatchResult?> = _activeJobMatch.asStateFlow()
 
+    private var bulletRequest = 0L
+    private var bulletOwner: String? = null
+    internal var bulletSourceId: Long? = null
+        private set
+    private var bulletJob: kotlinx.coroutines.Job? = null
+    private val _bulletBusy = MutableStateFlow(false)
+    val bulletBusy = _bulletBusy.asStateFlow()
     private val _bulletAnalysis = MutableStateFlow<BulletAnalysis?>(null)
     val bulletAnalysis: StateFlow<BulletAnalysis?> = _bulletAnalysis.asStateFlow()
 
@@ -248,7 +255,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 _selectedJobPosting.value = null
                 _activeJobMatch.value = null
                 _selectedOpportunity.value = null
-                _bulletAnalysis.value = null
+                clearBulletAnalysis()
                 _nextBestAction.value = null
                 clearUploadedPdf()
                 val active = _activeInterviewSession.value
@@ -873,37 +880,71 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     // === FEATURE 2: AI RESUME BULLET REWRITER ===
     fun analyzeResumeBullet(bulletText: String) {
-        viewModelScope.launch {
-            _isAnalyzing.value = true
+        if (_bulletBusy.value && _bulletAnalysis.value != null) return
+        clearBulletAnalysis()
+        val owner = repository.currentAuditOwner()
+        val source = latestResumeAudit.value?.takeIf { it.userId == owner }
+        val role = userProfile.value?.takeIf { it.id == owner }?.targetRole ?: "Full Stack Engineer"
+        val request = bulletRequest
+        _bulletBusy.value = true
+        bulletJob = viewModelScope.launch {
             try {
-                val role = userProfile.value?.targetRole ?: "Full Stack Engineer"
-                val analysis = repository.analyzeBulletWithAi(bulletText, role)
-                _bulletAnalysis.value = analysis
-            } catch (e: Exception) {
-                val role = userProfile.value?.targetRole ?: "Full Stack Engineer"
-                _bulletAnalysis.value = repository.analyzeBullet(bulletText, role)
+                val result = repository.analyzeBulletWithAi(bulletText, role)
+                if (request != bulletRequest || owner != repository.currentAuditOwner()) return@launch
+                bulletOwner = owner
+                bulletSourceId = source?.id
+                _bulletAnalysis.value = result
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (request == bulletRequest && owner == repository.currentAuditOwner()) {
+                    _userMessage.value = "Could not analyze the line. Please try again."
+                }
             } finally {
-                _isAnalyzing.value = false
+                if (request == bulletRequest) _bulletBusy.value = false
             }
         }
     }
 
     fun clearBulletAnalysis() {
+        ++bulletRequest
+        bulletJob?.cancel()
+        bulletJob = null
+        bulletOwner = null
+        bulletSourceId = null
         _bulletAnalysis.value = null
+        _bulletBusy.value = false
     }
 
     fun applyBulletRewrite(originalBullet: String, newBulletText: String) {
-        viewModelScope.launch {
-            _isAnalyzing.value = true
+        val owner = bulletOwner
+        val sourceId = bulletSourceId
+        val preview = _bulletAnalysis.value ?: return
+        if (_bulletBusy.value) return
+        if (owner == null || owner != repository.currentAuditOwner() || sourceId == null ||
+            latestResumeAudit.value?.id != sourceId || preview.originalBullet != originalBullet ||
+            preview.options.none { it.rewrittenText == newBulletText }) {
+            _userMessage.value = "Analyze a complete line from the latest resume first."
+            return
+        }
+        val request = bulletRequest
+        _bulletBusy.value = true
+        bulletJob = viewModelScope.launch {
             try {
-                repository.applyBulletReplacement(originalBullet, newBulletText)
+                repository.applyBulletReplacement(originalBullet, newBulletText, owner, sourceId)
+                if (request != bulletRequest || owner != repository.currentAuditOwner()) return@launch
                 _bulletAnalysis.value = null
-                _userMessage.value = "Applied high-impact X-Y-Z bullet rewrite to resume!"
+                _userMessage.value = "Updated one line in the saved resume analysis."
                 refreshNextBestAction()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
-                _userMessage.value = "Error updating resume: ${e.message}"
+                if (request == bulletRequest && owner == repository.currentAuditOwner()) {
+                    _userMessage.value = if (e is IllegalArgumentException) e.message
+                        else "Couldn't confirm the update. Check the latest resume before retrying."
+                }
             } finally {
-                _isAnalyzing.value = false
+                if (request == bulletRequest) _bulletBusy.value = false
             }
         }
     }

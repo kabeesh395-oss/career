@@ -137,20 +137,30 @@ interface CareerDao {
     suspend fun clearProjects(userId: String)
 
     // Resume Audits
-    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC")
+    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC, id DESC")
     fun getResumeAuditsFlow(userId: String): Flow<List<ResumeAudit>>
 
-    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC")
+    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC, id DESC")
     suspend fun getResumeAudits(userId: String): List<ResumeAudit>
 
-    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC LIMIT 1")
+    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC, id DESC LIMIT 1")
     fun getLatestResumeAuditFlow(userId: String): Flow<ResumeAudit?>
 
-    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC LIMIT 1")
+    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC, id DESC LIMIT 1")
     suspend fun getLatestResumeAudit(userId: String): ResumeAudit?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertResumeAudit(audit: ResumeAudit)
+
+    @Transaction
+    suspend fun insertResumeRevision(sourceId: Long, revision: ResumeAudit) {
+        val current = getLatestResumeAudit(revision.userId)
+        require(current != null && current.id == sourceId) {
+            "The resume changed. Analyze the line again before applying."
+        }
+        // Resolve identical timestamps by the auto-incrementing id.
+        insertResumeAudit(revision.copy(createdAt = maxOf(current.createdAt, revision.createdAt)))
+    }
 
     @Query("DELETE FROM resume_audits WHERE userId = :userId")
     suspend fun clearResumeAudits(userId: String)
