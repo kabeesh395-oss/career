@@ -84,7 +84,7 @@ class FirestoreSyncManager(
             "bio" to profile.bio,
             "education" to profile.education,
             "experienceYears" to profile.experienceYears,
-            "readinessScore" to (profile.readinessScore ?: 70),
+            "readinessScore" to profile.readinessScore,
             "updatedAt" to System.currentTimeMillis()
         )
         owner.requireCurrentUid()
@@ -220,7 +220,9 @@ class FirestoreSyncManager(
                         bio = (data["bio"] as? String) ?: localProfile.bio,
                         education = (data["education"] as? String) ?: localProfile.education,
                         experienceYears = (data["experienceYears"] as? Number)?.toFloat() ?: localProfile.experienceYears,
-                        readinessScore = (data["readinessScore"] as? Number)?.toInt() ?: localProfile.readinessScore
+                        readinessScore = if (data.containsKey("readinessScore"))
+                            cloudReadinessScore(data["readinessScore"], localProfile.readinessScore)
+                        else localProfile.readinessScore
                     )
                     owner.requireCurrentUid()
                     targetDao.insertOrUpdateProfile(mergedProfile)
@@ -236,20 +238,11 @@ class FirestoreSyncManager(
                 .await()
 
             for (doc in appsSnapshot.documents) {
-                val d = doc.data ?: continue
-                val app = JobApplication(
-                    id = (d["id"] as? String) ?: doc.id,
-                    userId = userId,
-                    company = (d["company"] as? String) ?: "Company",
-                    roleTitle = (d["roleTitle"] as? String) ?: "Engineer",
-                    location = (d["location"] as? String) ?: "Remote",
-                    salaryOffered = (d["salaryOffered"] as? String) ?: "$180k",
-                    stage = (d["stage"] as? String) ?: "APPLIED",
-                    appliedDate = (d["appliedDate"] as? Number)?.toLong() ?: System.currentTimeMillis(),
-                    matchScore = (d["matchScore"] as? Number)?.toInt() ?: 85,
-                    notes = (d["notes"] as? String) ?: "",
-                    interviewDate = (d["interviewDate"] as? String) ?: ""
-                )
+                val app = doc.data?.let { cloudJobApplication(doc.id, userId, it) }
+                if (app == null) {
+                    outcome.fail("Invalid application restore")
+                    continue
+                }
                 owner.requireCurrentUid()
                 if (targetDao.mergeOwnedCloudJobApplication(app)) {
                     outcome.downloaded++
@@ -281,8 +274,8 @@ class FirestoreSyncManager(
             }
             if (cloudSkills.isNotEmpty()) {
                 owner.requireCurrentUid()
-                targetDao.insertUserSkills(cloudSkills)
-                outcome.downloaded += cloudSkills.size
+                // Preserve the account's local edited skills and merge only missing names.
+                outcome.downloaded += targetDao.mergeOwnedCloudSkills(userId, cloudSkills)
             }
         }
     }
@@ -393,4 +386,48 @@ class FirestoreSyncManager(
             )
         }
     }
+}
+
+/** A documented null means unassessed; never supply a made-up fallback score. */
+internal fun cloudReadinessScore(value: Any?, existingScore: Int?): Int? {
+    if (value == null) return null
+    val number = value as? Number ?: return existingScore
+    val numeric = number.toDouble()
+    return if (numeric.isFinite() && numeric in 0.0..100.0 && numeric == number.toInt().toDouble())
+        number.toInt() else existingScore
+}
+
+/** Restore actual cloud fields; never manufacture application evidence or trust a different document ID. */
+internal fun cloudJobApplication(docId: String, ownerUid: String, data: Map<String, Any?>): JobApplication? {
+    if (docId.isBlank() || ownerUid.isBlank()) return null
+    if (data.containsKey("id") && data["id"] != docId) return null
+    val company = (data["company"] as? String)?.takeIf { it.isNotBlank() } ?: return null
+    val roleTitle = (data["roleTitle"] as? String)?.takeIf { it.isNotBlank() } ?: return null
+    val stage = (data["stage"] as? String)?.takeIf {
+        it in setOf("WISHLIST", "APPLIED", "SCREENING", "TECHNICAL", "OFFER", "REJECTED")
+    } ?: return null
+
+    val numericDate = (data["appliedDate"] as? Number)?.toDouble() ?: return null
+    val appliedDate = numericDate.toLong()
+    // Epoch milliseconds must be finite, integral, and representable as a calendar date.
+    if (!numericDate.isFinite() || numericDate != appliedDate.toDouble() ||
+        appliedDate !in 0L..253402300799999L) return null
+
+    val scoreValue = data["matchScore"]
+    val matchScore = if (scoreValue == null) 0 else cloudReadinessScore(scoreValue, null) ?: return null
+
+    fun optionalText(key: String): String? = if (data[key] == null) "" else data[key] as? String
+    return JobApplication(
+        id = docId,
+        userId = ownerUid,
+        company = company,
+        roleTitle = roleTitle,
+        stage = stage,
+        appliedDate = appliedDate,
+        matchScore = matchScore,
+        location = optionalText("location") ?: return null,
+        salaryOffered = optionalText("salaryOffered") ?: return null,
+        notes = optionalText("notes") ?: return null,
+        interviewDate = optionalText("interviewDate") ?: return null
+    )
 }

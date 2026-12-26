@@ -12,6 +12,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +46,7 @@ class FirebaseAuthManager(private val context: Context) {
         CredentialManager.create(context)
     }
 
+    private val attemptGate = AuthOperationGate()
     private val _userState = MutableStateFlow(AuthUserState())
     val userState: StateFlow<AuthUserState> = _userState.asStateFlow()
 
@@ -52,8 +54,13 @@ class FirebaseAuthManager(private val context: Context) {
         checkCurrentAuth()
         try {
             getAuthSafe()?.addAuthStateListener { firebaseAuth ->
-                val user = firebaseAuth.currentUser
-                updateUserState(user)
+                if (attemptGate.isRevoked() && firebaseAuth.currentUser != null) {
+                    // A revoked provider request is not allowed to reopen a signed-out workspace.
+                    runCatching { firebaseAuth.signOut() }
+                    updateUserState(null)
+                } else {
+                    updateUserState(firebaseAuth.currentUser)
+                }
             }
         } catch (e: Throwable) {
             Log.w("FirebaseAuthManager", "Firebase Auth init note: ${e.message}")
@@ -85,6 +92,7 @@ class FirebaseAuthManager(private val context: Context) {
                 displayName = user.displayName ?: user.email?.substringBefore("@") ?: "Career Hub User",
                 photoUrl = user.photoUrl?.toString(),
                 isAuthenticated = true,
+                isSyncing = attemptGate.isBusy(),
                 statusMessage = "Authenticated"
             )
         } else {
@@ -94,81 +102,91 @@ class FirebaseAuthManager(private val context: Context) {
                 displayName = null,
                 photoUrl = null,
                 isAuthenticated = false,
+                isSyncing = attemptGate.isBusy(),
                 statusMessage = "Signed out."
             )
         }
     }
 
-    /**
-     * Email / Password Sign-In (Strict real authentication)
-     */
+    private suspend fun authenticate(
+        status: String,
+        action: suspend (FirebaseAuth) -> FirebaseUser?
+    ): Result<AuthUserState> {
+        val ticket = attemptGate.begin() ?: return Result.failure(IllegalStateException("Authentication is already in progress."))
+        _userState.value = _userState.value.copy(isSyncing = true, statusMessage = status)
+        var auth: FirebaseAuth? = null
+        try {
+            val provider = getAuthSafe()
+                ?: return Result.failure(IllegalStateException("Firebase Auth is not configured on this device."))
+            auth = provider
+            val result = action(provider)
+            if (!attemptGate.accepts(ticket)) {
+                provider.signOut()
+                return Result.failure(IllegalStateException("Authentication attempt was cancelled."))
+            }
+            val current = provider.currentUser
+            if (result == null || current == null || current.uid != result.uid) {
+                return Result.failure(IllegalStateException("Authentication did not return the active account."))
+            }
+            updateUserState(current)
+            return Result.success(_userState.value.copy(isSyncing = false))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("FirebaseAuthManager", "Authentication did not complete")
+            return Result.failure(e)
+        } finally {
+            if (!attemptGate.accepts(ticket)) {
+                // No newer request can start until this ticket is finished.
+                runCatching { auth?.signOut() }
+            }
+            attemptGate.finish(ticket)
+            updateUserState(auth?.currentUser)
+        }
+    }
+
+    /** Called only after the user explicitly requests a link. Never authenticates the user. */
+    suspend fun requestPasswordReset(address: String): String? {
+        val email = address.trim()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) return "Enter a valid email address."
+        val provider = getAuthSafe() ?: return "Email recovery isn’t configured for this build."
+        return try {
+            provider.sendPasswordResetEmail(email).await()
+            null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            "The recovery request couldn’t be completed. Please try again later."
+        }
+    }
+
+    /** Sign-in succeeds only with a matching, active Firebase account. */
     suspend fun signInWithEmailAndPassword(email: String, pass: String): Result<AuthUserState> {
         val trimmedEmail = email.trim()
         if (trimmedEmail.isEmpty() || pass.isEmpty()) {
             return Result.failure(IllegalArgumentException("Email and password cannot be empty."))
         }
-        _userState.value = _userState.value.copy(isSyncing = true, statusMessage = "Authenticating account...")
-
-        val auth = getAuthSafe()
-            ?: return Result.failure(IllegalStateException("Firebase Auth is not configured on this device."))
-
-        return try {
-            val authResult = auth.signInWithEmailAndPassword(trimmedEmail, pass).await()
-            val user = authResult.user
-            if (user != null) {
-                updateUserState(user)
-                Result.success(_userState.value)
-            } else {
-                updateUserState(null)
-                Result.failure(Exception("Authentication failed: No user record returned."))
-            }
-        } catch (e: Exception) {
-            Log.e("FirebaseAuthManager", "Sign-in rejected: ${e.message}")
-            updateUserState(null)
-            Result.failure(e)
+        return authenticate("Authenticating account...") { auth ->
+            auth.signInWithEmailAndPassword(trimmedEmail, pass).await().user
         }
     }
 
-    /**
-     * Email / Password Registration (Strict real registration)
-     */
+    /** Registration uses the real provider and never creates a synthetic signed-in state. */
     suspend fun signUpWithEmailAndPassword(name: String, email: String, pass: String): Result<AuthUserState> {
         val trimmedEmail = email.trim()
-        val cleanName = name.trim().ifEmpty { trimmedEmail.substringBefore("@") }
-        if (trimmedEmail.isEmpty() || pass.isEmpty()) {
-            return Result.failure(IllegalArgumentException("Email and password cannot be empty."))
+        if (name.isBlank() || trimmedEmail.isEmpty() || pass.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Name, email and password cannot be empty."))
         }
-        _userState.value = _userState.value.copy(isSyncing = true, statusMessage = "Creating Career Hub account...")
-
-        val auth = getAuthSafe()
-            ?: return Result.failure(IllegalStateException("Firebase Auth is not configured on this device."))
-
-        return try {
-            val authResult = auth.createUserWithEmailAndPassword(trimmedEmail, pass).await()
-            val user = authResult.user
-            if (user != null) {
-                updateUserState(user)
-                Result.success(_userState.value)
-            } else {
-                updateUserState(null)
-                Result.failure(Exception("Registration failed: User could not be created."))
-            }
-        } catch (e: Exception) {
-            Log.e("FirebaseAuthManager", "Registration rejected: ${e.message}")
-            updateUserState(null)
-            Result.failure(e)
+        return authenticate("Creating Career Hub account...") { auth ->
+            auth.createUserWithEmailAndPassword(trimmedEmail, pass).await().user
         }
     }
 
     /**
      * Google Sign-In using Android Jetpack CredentialManager
      */
-    suspend fun signInWithGoogle(webClientId: String? = null): Result<AuthUserState> {
-        _userState.value = _userState.value.copy(isSyncing = true, statusMessage = "Initiating Google Sign-In...")
-
-        val auth = getAuthSafe()
-            ?: return Result.failure(IllegalStateException("Firebase Auth is not configured on this device."))
-        return try {
+    suspend fun signInWithGoogle(webClientId: String? = null, presentationContext: Context = context): Result<AuthUserState> =
+        authenticate("Initiating Google Sign-In...") { auth ->
             val serverClientId = webClientId?.takeIf { it.isNotBlank() } ?: run {
                 try {
                     val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
@@ -176,7 +194,7 @@ class FirebaseAuthManager(private val context: Context) {
                 } catch (_: Exception) {
                     null
                 }
-            } ?: "187464193457-m8e41vbfmbihv9fm5e89frlhcqkras4v.apps.googleusercontent.com"
+            } ?: throw IllegalStateException("Google sign-in is not configured for this build.")
             val googleIdOption = GetGoogleIdOption.Builder()
                 .setFilterByAuthorizedAccounts(false)
                 .setServerClientId(serverClientId)
@@ -188,7 +206,7 @@ class FirebaseAuthManager(private val context: Context) {
                 .build()
 
             val result: GetCredentialResponse = credentialManager.getCredential(
-                context = context,
+                context = presentationContext,
                 request = request
             )
 
@@ -199,42 +217,39 @@ class FirebaseAuthManager(private val context: Context) {
 
                 // Sign in to Firebase Auth with ID token
                 val authCredential = GoogleAuthProvider.getCredential(idToken, null)
-                val authResult = auth.signInWithCredential(authCredential).await()
-                val user = authResult.user
-
-                updateUserState(user)
-                Result.success(_userState.value)
+                auth.signInWithCredential(authCredential).await().user
             } else {
-                Result.failure(Exception("Google Sign-In Credential not available."))
+                throw IllegalStateException("Google Sign-In Credential not available.")
             }
+        }
+
+    /** Sign out only reports success when no provider account remains. */
+    fun signOut(): Result<Unit> {
+        attemptGate.revoke()
+        val wasAuthenticated = _userState.value.isAuthenticated
+        val auth = getAuthSafe()
+        return try {
+            if (auth == null && wasAuthenticated) {
+                updateUserState(null)
+                return Result.failure(IllegalStateException("Could not verify account sign-out."))
+            }
+            auth?.signOut()
+            val current = auth?.currentUser
+            updateUserState(current)
+            if (current == null) Result.success(Unit)
+            else Result.failure(IllegalStateException("Account is still signed in."))
         } catch (e: Exception) {
-            Log.w("FirebaseAuthManager", "CredentialManager flow error: ${e.message}")
+            updateUserState(auth?.currentUser)
             Result.failure(e)
         }
     }
 
-    /**
-     * Sign out from Auth
-     */
-    fun signOut() {
-        try {
-            getAuthSafe()?.signOut()
-        } catch (e: Throwable) {
-            Log.w("FirebaseAuthManager", "Sign out note: ${e.message}")
-        }
-        updateUserState(null)
-    }
+    /** Authorization never falls back to a cached account after provider state is lost. */
+    internal fun getAuthenticatedUserId(): String? =
+        if (attemptGate.isRevoked()) null
+        else runCatching { getAuthSafe()?.currentUser?.uid?.takeIf { it.isNotBlank() } }.getOrNull()
 
-    /** Cloud operations must never fall back to the last observed, possibly stale account. */
-    internal fun getAuthenticatedUserId(): String? = getAuthSafe()?.currentUser?.uid
-
-    fun getCurrentUserId(): String? {
-        return try {
-            getAuthSafe()?.currentUser?.uid ?: _userState.value.uid
-        } catch (e: Throwable) {
-            _userState.value.uid
-        }
-    }
+    fun getCurrentUserId(): String? = getAuthenticatedUserId()
 
     fun isFirebaseConfigured(): Boolean {
         return getAuthSafe() != null

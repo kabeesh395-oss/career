@@ -56,3 +56,63 @@ mkdir -p "$demo_dir"
 if ! timeout --kill-after=10s 180s python3 "$(dirname "$0")/capture-forgehacks-demo.py" "$demo_dir" >"$demo_dir/forge-demo-capture.log" 2>&1; then
   echo "::warning::ForgeHacks demo recording did not complete; check the capture log."
 fi
+
+# Capture the actual unauthenticated account entry on the same clean CI emulator.
+# This exercise opens the email form but does not enter credentials or trigger a provider.
+adb shell am force-stop "$package"
+adb shell am start -W -n "$package/$activity"
+wait_for_dashboard
+
+tap_visible_node() {
+  local attr="$1" value="$2" coords x y
+  coords="$(python3 - "$out/window.xml" "$attr" "$value" <<'PY'
+import sys, re
+from xml.etree import ElementTree as ET
+xml, attr, value = sys.argv[1:]
+for node in ET.parse(xml).iter('node'):
+    if node.get(attr) == value:
+        bounds = [int(n) for n in re.findall(r'\d+', node.get('bounds', ''))]
+        if len(bounds) == 4 and bounds[2] > bounds[0] and bounds[3] > bounds[1]:
+            print((bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2)
+            break
+else:
+    raise SystemExit(f"Expected visible UI node not found: {attr}={value}")
+PY
+)"
+  read -r x y <<< "$coords"
+  adb shell input tap "$x" "$y"
+}
+
+wait_for_login_node() {
+  local marker="$1"
+  for attempt in $(seq 1 15); do
+    if timeout 15s adb shell uiautomator dump /sdcard/dashboard-preview.xml >/dev/null 2>&1 &&
+      adb shell cat /sdcard/dashboard-preview.xml > "$out/window.xml" &&
+      grep -Fq 'resource-id="'"$marker"'"' "$out/window.xml" && grep -Fq "$package" "$out/window.xml"; then
+      return 0
+    fi
+    sleep 2
+  done
+  echo "Login screen node never became visible: $marker" >&2
+  return 1
+}
+
+capture_login() {
+  local name="$1"
+  adb exec-out screencap -p > "$out/$name.png"
+  python3 - "$out/$name.png" <<'PY'
+import pathlib, struct, sys
+image = pathlib.Path(sys.argv[1]).read_bytes()
+assert image[:8] == b'\x89PNG\r\n\x1a\n' and len(image) > 1024
+width, height = struct.unpack(">II", image[16:24])
+assert width >= 320 and height >= 480
+print(f"Verified login emulator capture: {width}x{height}")
+PY
+}
+tap_visible_node "resource-id" "topbar_profile_btn"
+wait_for_login_node "career_login_heading"
+capture_login "career-hub-login"
+tap_visible_node "resource-id" "auth_email_method"
+wait_for_login_node "auth_email_field"
+capture_login "career-hub-login-email"
+rm -f "$out/window.xml"

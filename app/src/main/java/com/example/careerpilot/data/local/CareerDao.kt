@@ -4,6 +4,7 @@ import androidx.room.*
 import com.example.careerpilot.data.model.*
 import kotlinx.coroutines.flow.Flow
 import kotlin.math.roundToInt
+import java.util.Locale
 
 @Dao
 interface CareerDao {
@@ -41,8 +42,35 @@ interface CareerDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertUserSkills(skills: List<UserSkill>)
 
+    @Transaction
+    suspend fun mergeOwnedCloudSkills(userId: String, candidates: List<UserSkill>): Int {
+        val seen = getUserSkills(userId)
+            .map { it.skillName.trim().lowercase(Locale.ROOT) }.toMutableSet()
+        val newRows = candidates.filter { candidate ->
+            candidate.userId == userId && candidate.skillName.isNotBlank() &&
+                seen.add(candidate.skillName.trim().lowercase(Locale.ROOT))
+        }.map { it.copy(id = 0, skillName = it.skillName.trim()) }
+        if (newRows.isNotEmpty()) insertUserSkills(newRows)
+        return newRows.size
+    }
+
+    @Transaction
+    suspend fun upsertOwnedUserSkill(userId: String, skill: UserSkill) {
+        require(skill.userId == userId && skill.skillName.isNotBlank())
+        val rows = getUserSkills(userId)
+        val matching = if (skill.id != 0L) {
+            requireNotNull(rows.firstOrNull { it.id == skill.id }) { "The skill is not in this workspace." }
+        } else rows.firstOrNull {
+            it.skillName.trim().equals(skill.skillName.trim(), ignoreCase = true)
+        }
+        insertUserSkill(skill.copy(id = matching?.id ?: 0, skillName = skill.skillName.trim()))
+    }
+
     @Delete
     suspend fun deleteUserSkill(skill: UserSkill)
+
+    @Query("DELETE FROM user_skills WHERE id = :id AND userId = :userId")
+    suspend fun deleteOwnedUserSkill(id: Long, userId: String): Int
 
     @Query("DELETE FROM user_skills WHERE userId = :userId")
     suspend fun clearUserSkills(userId: String)
@@ -109,20 +137,30 @@ interface CareerDao {
     suspend fun clearProjects(userId: String)
 
     // Resume Audits
-    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC")
+    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC, id DESC")
     fun getResumeAuditsFlow(userId: String): Flow<List<ResumeAudit>>
 
-    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC")
+    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC, id DESC")
     suspend fun getResumeAudits(userId: String): List<ResumeAudit>
 
-    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC LIMIT 1")
+    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC, id DESC LIMIT 1")
     fun getLatestResumeAuditFlow(userId: String): Flow<ResumeAudit?>
 
-    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC LIMIT 1")
+    @Query("SELECT * FROM resume_audits WHERE userId = :userId ORDER BY createdAt DESC, id DESC LIMIT 1")
     suspend fun getLatestResumeAudit(userId: String): ResumeAudit?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertResumeAudit(audit: ResumeAudit)
+
+    @Transaction
+    suspend fun insertResumeRevision(sourceId: Long, revision: ResumeAudit) {
+        val current = getLatestResumeAudit(revision.userId)
+        require(current != null && current.id == sourceId) {
+            "The resume changed. Analyze the line again before applying."
+        }
+        // Resolve identical timestamps by the auto-incrementing id.
+        insertResumeAudit(revision.copy(createdAt = maxOf(current.createdAt, revision.createdAt)))
+    }
 
     @Query("DELETE FROM resume_audits WHERE userId = :userId")
     suspend fun clearResumeAudits(userId: String)
@@ -288,6 +326,25 @@ interface CareerDao {
 
     @Query("DELETE FROM analytics_events WHERE userId = :userId")
     suspend fun clearAnalyticsEvents(userId: String)
+
+    // A pasted job has no owner column in older databases. Only a unique,
+    // non-legacy owner in its match history can access it. Never guess on ambiguity.
+    @Query("""
+        SELECT p.* FROM job_postings p
+        WHERE p.isPreset = 1 OR (
+            :owner IS NOT NULL AND :owner != 'legacy_user'
+            AND EXISTS (SELECT 1 FROM job_matches m WHERE m.jobPostingId = p.id AND m.userId = :owner)
+            AND NOT EXISTS (SELECT 1 FROM job_matches m WHERE m.jobPostingId = p.id AND (m.userId IS NULL OR m.userId != :owner))
+        ) ORDER BY p.isPreset DESC, p.company ASC
+    """)
+    fun visibleJobPostings(owner: String?): Flow<List<TargetJobPosting>>
+
+    @Transaction
+    suspend fun saveCustomMatch(posting: TargetJobPosting, match: JobMatchResult) {
+        require(!posting.isPreset && posting.id == match.jobPostingId)
+        insertJobPosting(posting)
+        insertJobMatchResult(match)
+    }
 
     // Target Job Postings & Match Results
     @Query("SELECT * FROM job_postings ORDER BY isPreset DESC, company ASC")

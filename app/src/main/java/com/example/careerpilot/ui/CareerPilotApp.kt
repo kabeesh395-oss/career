@@ -1,23 +1,37 @@
 package com.example.careerpilot.ui
 
-import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.ui.draw.scale
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import android.app.Activity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,7 +109,7 @@ private fun screenTitleFor(route: String?): String = when (route) {
     else -> "CareerPilot"
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun CareerPilotApp(
     viewModel: CareerViewModel = viewModel()
@@ -116,8 +130,70 @@ fun CareerPilotApp(
         }
     }
 
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    var showToolSearch by rememberSaveable { mutableStateOf(false) }
+    fun selectPrimary(route: String) {
+        // Gesture/long-lived callbacks must consult the live controller, not the route
+        // captured during the composition that created the callback.
+        if (navController.currentDestination?.route == route) return
+        if (route == Screen.Dashboard.route) {
+            // Home is already the graph's root. Pop to it instead of restoring the
+            // most recently saved non-home stack onto the root destination.
+            if (!navController.popBackStack(Screen.Dashboard.route, inclusive = false, saveState = true)) {
+                navController.navigate(route) { launchSingleTop = true }
+            }
+            return
+        }
+        navController.navigate(route) {
+            popUpTo(Screen.Dashboard.route) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    fun openTool(route: String) {
+        if (primaryRoutes.contains(route)) selectPrimary(route)
+        else if (navController.currentDestination?.route != route) navController.navigate(route) { launchSingleTop = true }
+    }
+    // Only respond to genuine vertical movement consumed by the child scrollable.
+    // A route change resets the chrome; search/drawer have separate scroll state.
+    val compact = remember(currentRoute) { mutableStateOf(false) }
+    val threshold = with(LocalDensity.current) { 24.dp.toPx() }
+    val chromeConnection = remember(currentRoute, threshold) {
+        val accumulator = CareerChromeScroll(threshold)
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                compact.value = accumulator.update(consumed.y)
+                return Offset.Zero
+            }
+        }
+    }
+    val compactTitleSize by animateFloatAsState(if (compact.value) 18f else 22f, tween(160), label = "screenTitleSize")
+
     val isDashboard = currentRoute == Screen.Dashboard.route
     val isSubScreen = !primaryRoutes.contains(currentRoute)
+    val authUser by viewModel.authUserState.collectAsState()
+    val authLoading by viewModel.isAnalyzing.collectAsState()
+    var localProfileOpen by rememberSaveable { mutableStateOf(false) }
+    val isLoginPage = currentRoute == Screen.Profile.route && !authUser.isAuthenticated && !localProfileOpen
+    LaunchedEffect(currentRoute, authUser.isAuthenticated) {
+        if (currentRoute != Screen.Profile.route || authUser.isAuthenticated) localProfileOpen = false
+    }
+    // The sign-in image is always dark; keep system glyphs readable and restore the app theme on exit.
+    val darkTheme = isSystemInDarkTheme()
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            (view.context as? Activity)?.window?.let { window ->
+                val barColor = if (isLoginPage) Color.Transparent else if (darkTheme) DarkBgBase else LightBgBase
+                window.statusBarColor = barColor.toArgb()
+                window.navigationBarColor = barColor.toArgb()
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !darkTheme && !isLoginPage
+                controller.isAppearanceLightNavigationBars = !darkTheme && !isLoginPage
+            }
+        }
+    }
 
     if (showSplashScreen) {
         CareerHubSplashScreen(
@@ -125,146 +201,117 @@ fun CareerPilotApp(
         )
     } else {
         MotionGlassAuroraBackdrop {
-            Scaffold(
-                containerColor = Color.Transparent,
-                topBar = {
-                    val topDividerColor = BorderSubtle
-                    TopAppBar(
-                        title = {
-                            if (isDashboard) {
-                                CareerHubLogo(size = 28.dp)
-                            } else {
-                                Text(
-                                    text = screenTitleFor(currentRoute),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
-                                )
-                            }
-                        },
-                        navigationIcon = {
-                            if (isSubScreen) {
-                                IconButton(
-                                    onClick = { navController.popBackStack() }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back",
-                                        tint = TextPrimary
-                                    )
-                                }
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = BgSurface,
-                            titleContentColor = TextPrimary
-                        ),
-                        modifier = Modifier.drawBehind {
-                            drawLine(
-                                color = topDividerColor,
-                                start = Offset(0f, size.height),
-                                end = Offset(size.width, size.height),
-                                strokeWidth = 1.dp.toPx()
-                            )
-                        },
-                        actions = {
-                            if (isDashboard) {
-                                IconButton(
-                                    onClick = { viewModel.triggerCloudSync() },
-                                    modifier = Modifier.testTag("topbar_sync_btn")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CloudSync,
-                                        contentDescription = "Cloud Sync",
-                                        tint = SuccessGreen,
-                                        modifier = Modifier.size(Dimens.IconLg)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        navController.navigate(Screen.Profile.route) {
-                                            launchSingleTop = true
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.AccountCircle,
-                                        contentDescription = "Profile",
-                                        tint = TextSecondary,
-                                        modifier = Modifier.size(Dimens.IconLg)
-                                    )
-                                }
-                            }
-                        }
-                    )
-                },
-                bottomBar = {
-                    val navDividerColor = BorderSubtle
-                    NavigationBar(
-                        containerColor = BgSurface,
-                        tonalElevation = 0.dp,
-                        modifier = Modifier.drawBehind {
-                            drawLine(
-                                color = navDividerColor,
-                                start = Offset(0f, 0f),
-                                end = Offset(size.width, 0f),
-                                strokeWidth = 1.dp.toPx()
-                            )
-                        }
-                    ) {
-                    primaryNavItems.forEach { screen ->
-                        val selected = currentRoute == screen.route ||
-                            (screen == Screen.Hub && hubChildRoutes.contains(currentRoute))
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (selected) 1.12f else 1f,
-                            animationSpec = spring(stiffness = 700f, dampingRatio = 0.85f),
-                            label = "navigationIconScale"
-                        )
-                        val selectedAccent = if (androidx.compose.foundation.isSystemInDarkTheme())
-                            Color(0xFF93C5FD) else PrimaryBlue
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (currentRoute != screen.route) {
-                                    navController.navigate(screen.route) {
-                                        popUpTo(Screen.Dashboard.route) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = screen.icon,
-                                    contentDescription = screen.title,
-                                    modifier = Modifier.scale(iconScale)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = screen.title,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = selectedAccent,
-                                selectedTextColor = selectedAccent,
-                                indicatorColor = PrimaryBlue.copy(alpha = 0.15f),
-                                unselectedIconColor = TextSecondary,
-                                unselectedTextColor = TextSecondary
-                            ),
-                            modifier = Modifier.testTag("nav_${screen.route}")
-                        )
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                // Open explicitly from the menu button: reserve edges for system Back.
+                gesturesEnabled = false,
+                drawerContent = {
+                    CareerDrawerContent(currentRoute, onClose = { scope.launch { drawerState.close() } }) { route ->
+                        scope.launch { drawerState.close(); openTool(route) }
                     }
                 }
-            },
+            ) {
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentWindowInsets = if (isLoginPage) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+                topBar = {
+                    if (!isLoginPage) {
+                        val topDividerColor = BorderSubtle
+                        TopAppBar(
+                            title = {
+                                if (isDashboard) {
+                                    EditorialBrandTitle(compact.value)
+                                } else {
+                                    Text(
+                                        text = screenTitleFor(currentRoute),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontSize = compactTitleSize.sp,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
+                                    )
+                                }
+                            },
+                            navigationIcon = {
+                                if (isSubScreen) {
+                                    IconButton(
+                                        onClick = { navController.popBackStack() }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = "Back",
+                                            tint = TextPrimary
+                                        )
+                                    }
+                                } else {
+                                    IconButton(onClick = { scope.launch { drawerState.open() } },
+                                        modifier = Modifier.testTag("career_drawer_button")) {
+                                        Icon(Icons.Default.Menu, contentDescription = "Open navigation drawer", tint = TextPrimary)
+                                    }
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = if (isDashboard) editorialPaper() else BgSurface,
+                                titleContentColor = if (isDashboard) editorialInk() else TextPrimary
+                            ),
+                            modifier = Modifier.drawBehind {
+                                drawLine(
+                                    color = topDividerColor,
+                                    start = Offset(0f, size.height),
+                                    end = Offset(size.width, size.height),
+                                    strokeWidth = 1.dp.toPx()
+                                )
+                            },
+                            actions = {
+                                if (isDashboard) {
+                                    IconButton(
+                                        onClick = { viewModel.triggerCloudSync() },
+                                        modifier = Modifier.testTag("topbar_sync_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CloudSync,
+                                            contentDescription = "Cloud Sync",
+                                            tint = SuccessGreen,
+                                            modifier = Modifier.size(Dimens.IconLg)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            navController.navigate(Screen.Profile.route) {
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        modifier = Modifier.semantics { testTagsAsResourceId = true }
+                                            .testTag("topbar_profile_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AccountCircle,
+                                            contentDescription = "Profile",
+                                            tint = TextSecondary,
+                                            modifier = Modifier.size(Dimens.IconLg)
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                    }
+                },
+                bottomBar = {
+                    if (!isLoginPage) EditorialNavigationBar(
+                        selectedRoute = if (hubChildRoutes.contains(currentRoute)) Screen.Hub.route else currentRoute,
+                        onSelect = ::selectPrimary,
+                        compact = compact.value,
+                        onSearch = { showToolSearch = true },
+                        onShortcut = ::openTool
+                    )
+                },
             snackbarHost = { SnackbarHost(snackbarHostState) }
         ) { innerPadding ->
             NavHost(
                 navController = navController,
                 startDestination = Screen.Dashboard.route,
-                modifier = Modifier.padding(innerPadding),
+                modifier = Modifier.padding(innerPadding).nestedScroll(chromeConnection),
                 enterTransition = {
                     androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(250)) +
                     androidx.compose.animation.slideInHorizontally(
@@ -339,7 +386,19 @@ fun CareerPilotApp(
                     IntegrationsScreen(viewModel = viewModel)
                 }
                 composable(Screen.Profile.route) {
-                    ProfileScreen(viewModel = viewModel)
+                    if (!authUser.isAuthenticated && !localProfileOpen) {
+                        CareerLoginScreen(
+                            loading = authLoading,
+                            onEmailSignIn = viewModel::signInWithEmail,
+                            onEmailSignUp = viewModel::signUpWithEmail,
+                            onGoogleSignIn = { viewModel.signInWithGoogle(presentationContext = view.context) },
+                            onRequestReset = viewModel.authManager::requestPasswordReset,
+                            onContinueLocal = { localProfileOpen = true },
+                            onBack = { navController.popBackStack() }
+                        )
+                    } else {
+                        ProfileScreen(viewModel = viewModel, onOpenAuth = { localProfileOpen = false })
+                    }
                 }
                 composable(Screen.Applications.route) {
                     ApplicationTrackerScreen(viewModel = viewModel)
@@ -364,6 +423,23 @@ fun CareerPilotApp(
                 }
             }
         }
+            // Keep the system Back callback registered while a workspace destination
+            // is visible. NavHost had returned to the launcher on the actual edge gesture
+            // after a saved-tab restore; use the same live route pop as the toolbar.
+            // Login has its own mode-specific BackHandler and remains untouched.
+            BackHandler(enabled = drawerState.isOpen || (!isLoginPage && !isDashboard)) {
+                when {
+                    drawerState.isOpen -> scope.launch { drawerState.close() }
+                    primaryRoutes.contains(navController.currentDestination?.route.orEmpty()) ->
+                        selectPrimary(Screen.Dashboard.route)
+                    !navController.popBackStack() -> selectPrimary(Screen.Dashboard.route)
+                    else -> Unit
+                }
+            }
+            if (showToolSearch && !isLoginPage) {
+                CareerToolSearchSheet(onDismiss = { showToolSearch = false }, onNavigate = ::openTool)
+            }
+            }
     }
 }
 }

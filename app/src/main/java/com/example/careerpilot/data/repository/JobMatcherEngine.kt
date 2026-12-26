@@ -5,6 +5,24 @@ import java.util.UUID
 
 object JobMatcherEngine {
 
+    private val supportedSkills = listOf(
+        "Kotlin", "Java", "JavaScript", "TypeScript", "React", "Node.js", "Python", "Go",
+        "Distributed Systems", "Docker", "Kubernetes", "gRPC", "GraphQL", "PostgreSQL",
+        "Redis", "Kafka", "CI/CD", "Microservices", "AWS", "GCP", "System Architecture",
+        "High Availability", "Testing", "Git", "Android", "Jetpack Compose", "SQL",
+        "Machine Learning", "TensorFlow", "PyTorch", "C++", "C#", "Flutter", "Swift",
+        "Firebase", "MongoDB", "REST APIs", "Azure", "HTML", "CSS", "Figma", "Excel",
+        "Power BI", "Tableau", "Pandas", "NumPy", "Rust", "Spring Boot"
+    )
+
+    internal fun extractSkills(text: String): List<String> {
+        val corpus = text.lowercase()
+        return supportedSkills.filter { skill ->
+            val term = skill.lowercase()
+            containsKeyword(corpus, term) || isFuzzySkillMatch(term, corpus)
+        }
+    }
+
     val PRESET_JOB_POSTINGS = listOf(
         TargetJobPosting(
             id = "preset_google_l4",
@@ -118,10 +136,7 @@ object JobMatcherEngine {
         // Collect candidate signal corpus
         val candidateCorpus = buildString {
             append(" ")
-            append(userProfile?.fullName ?: "")
-            append(" ")
-            append(userProfile?.targetRole ?: "")
-            append(" ")
+            // Names, target roles and generated gap advice aren't experience.
             skills.forEach { s ->
                 append("${s.skillName} (${s.category}, level ${s.proficiencyLevel}, verified: ${s.verified}) ")
             }
@@ -129,7 +144,7 @@ object JobMatcherEngine {
                 append("${p.title} ${p.description} ${p.technologies} ${p.skillsTargeted} ")
             }
             if (latestResume != null) {
-                append("${latestResume.rawText} ${latestResume.strengths} ${latestResume.weaknesses}")
+                append("${latestResume.rawText}")
             }
         }.lowercase()
 
@@ -150,7 +165,7 @@ object JobMatcherEngine {
         val missingPreferred = mutableListOf<String>()
         for (kw in jobPosting.preferredKeywords) {
             val kwLower = kw.lowercase()
-            if (candidateCorpus.contains(kwLower) || isFuzzySkillMatch(kwLower, candidateCorpus)) {
+            if (containsKeyword(candidateCorpus, kwLower) || isFuzzySkillMatch(kwLower, candidateCorpus)) {
                 matchedPreferred.add(kw)
             } else {
                 missingPreferred.add(kw)
@@ -161,11 +176,11 @@ object JobMatcherEngine {
         val totalReq = jobPosting.requiredKeywords.size.coerceAtLeast(1)
         val totalPref = jobPosting.preferredKeywords.size.coerceAtLeast(1)
         val reqRatio = matchedRequired.size.toFloat() / totalReq
-        val prefRatio = matchedPreferred.size.toFloat() / totalPref
+        val prefRatio = if (jobPosting.preferredKeywords.isEmpty()) reqRatio else matchedPreferred.size.toFloat() / totalPref
 
         // 4. Experience delta
         val userExp = userProfile?.experienceYears ?: 0.0f
-        val expRatio = (userExp / jobPosting.minYearsExperience.coerceAtLeast(1.0f)).coerceAtMost(1.2f)
+        val expRatio = if (jobPosting.minYearsExperience > 0f) (userExp / jobPosting.minYearsExperience).coerceIn(0f, 1f) else reqRatio
 
         // 5. Verified skills boost
         val verifiedCount = skills.count { it.verified }
@@ -196,7 +211,7 @@ object JobMatcherEngine {
         // Resume Improvement Suggestions
         val atsRecommendations = mutableListOf<String>()
         if (missingRequired.isNotEmpty()) {
-            atsRecommendations.add("Inject explicit bullet points incorporating '${missingRequired.take(2).joinToString("', '")}' into your experience section")
+            atsRecommendations.add("If you have used these skills, give an example of '${missingRequired.take(2).joinToString("', '")}' in your experience section")
         }
         atsRecommendations.add("Highlight measurable scale metrics (e.g. latency reduction %, QPS handled, uptime SLA)")
         if (missingPreferred.isNotEmpty()) {
@@ -212,7 +227,7 @@ object JobMatcherEngine {
         }
 
         return JobMatchResult(
-            id = "match_${jobPosting.id}_${System.currentTimeMillis()}",
+            id = "match_${UUID.randomUUID()}",
             jobPostingId = jobPosting.id,
             company = jobPosting.company,
             jobTitle = jobPosting.title,
@@ -227,10 +242,10 @@ object JobMatcherEngine {
         )
     }
 
-    private fun containsKeyword(corpus: String, keyword: String): Boolean {
+    internal fun containsKeyword(corpus: String, keyword: String): Boolean {
         val tokens = keyword.lowercase().trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (tokens.isEmpty()) return false
-        val phrasePattern = tokens.joinToString("\\\\s+") { Regex.escape(it) }
+        val phrasePattern = tokens.joinToString("\\s+") { Regex.escape(it) }
         return Regex("(?<![a-z0-9])$phrasePattern(?![a-z0-9])").containsMatchIn(corpus)
     }
 

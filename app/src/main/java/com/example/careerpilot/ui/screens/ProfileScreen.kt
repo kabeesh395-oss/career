@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -18,13 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.careerpilot.data.repository.BenchmarkCatalog
@@ -36,26 +31,31 @@ import com.example.careerpilot.ui.viewmodel.CareerViewModel
 @Composable
 fun ProfileScreen(
     viewModel: CareerViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenAuth: () -> Unit = {}
 ) {
-    val profile by viewModel.userProfile.collectAsState()
+    val storedProfile by viewModel.userProfile.collectAsState()
     val authUser by viewModel.authUserState.collectAsState()
+    val profileOwner = viewModel.profileOwnerFor(authUser)
+    val profile = storedProfile?.takeIf { it.id == profileOwner }
     val syncStatus by viewModel.cloudSyncStatus.collectAsState()
+    val savingProfile by viewModel.isSavingProfile.collectAsState()
 
-    var fullName by remember(profile) { mutableStateOf(profile?.fullName ?: "") }
-    var headline by remember(profile) { mutableStateOf(profile?.headline ?: "") }
-    var bio by remember(profile) { mutableStateOf(profile?.bio ?: "") }
-    var location by remember(profile) { mutableStateOf(profile?.location ?: "") }
-    var education by remember(profile) { mutableStateOf(profile?.education ?: "") }
-    var expYears by remember(profile) { mutableStateOf(profile?.experienceYears?.toString() ?: "") }
-    var targetRole by remember(profile) { mutableStateOf(profile?.targetRole ?: "") }
-    var targetIndustry by remember(profile) { mutableStateOf(profile?.targetIndustry ?: "") }
-    var targetSalary by remember(profile) { mutableStateOf(profile?.targetSalary ?: "") }
-    var targetCompanyTier by remember(profile) { mutableStateOf(profile?.targetCompanyTier ?: "") }
+    var fullName by remember(profileOwner, profile) { mutableStateOf(profile?.fullName ?: "") }
+    var headline by remember(profileOwner, profile) { mutableStateOf(profile?.headline ?: "") }
+    var bio by remember(profileOwner, profile) { mutableStateOf(profile?.bio ?: "") }
+    var location by remember(profileOwner, profile) { mutableStateOf(profile?.location ?: "") }
+    var education by remember(profileOwner, profile) { mutableStateOf(profile?.education ?: "") }
+    var expYears by remember(profileOwner, profile) { mutableStateOf(profile?.experienceYears?.toString() ?: "") }
+    var targetRole by remember(profileOwner, profile) { mutableStateOf(profile?.targetRole ?: "") }
+    var targetIndustry by remember(profileOwner, profile) { mutableStateOf(profile?.targetIndustry ?: "") }
+    var targetSalary by remember(profileOwner, profile) { mutableStateOf(profile?.targetSalary ?: "") }
+    var targetCompanyTier by remember(profileOwner, profile) { mutableStateOf(profile?.targetCompanyTier ?: "") }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .testTag("profile_screen_list")
             .padding(horizontal = 16.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -70,7 +70,8 @@ fun ProfileScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Set your background and career target objectives",
+                    text = if (profileOwner == null) "Sign in to save profile details on this cloud-configured installation."
+                        else "Set your background and career target objectives",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -79,17 +80,6 @@ fun ProfileScreen(
 
         // Firebase Auth & Cloud Firestore Persistence Hero
         item {
-            var authMode by remember { mutableIntStateOf(0) } // 0: Sign In, 1: Sign Up
-            var authEmail by remember { mutableStateOf("") }
-            var authPassword by remember { mutableStateOf("") }
-            var authName by remember { mutableStateOf("") }
-            var passwordVisible by remember { mutableStateOf(false) }
-
-            var authEmailError by remember { mutableStateOf<String?>(null) }
-            var authPasswordError by remember { mutableStateOf<String?>(null) }
-            var authNameError by remember { mutableStateOf<String?>(null) }
-            val focusManager = LocalFocusManager.current
-
             AnimatedGlowingGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -158,234 +148,18 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 if (!authUser.isAuthenticated) {
-                    // Auth Mode Selector
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(BgCard)
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                authMode = 0
-                                authEmailError = null
-                                authPasswordError = null
-                                authNameError = null
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (authMode == 0) PrimaryBlue else Color.Transparent,
-                                contentColor = if (authMode == 0) Color.White else TextSecondary
-                            ),
-                            shape = RoundedCornerShape(6.dp),
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 6.dp)
-                        ) {
-                            Text("Sign In", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Button(
-                            onClick = {
-                                authMode = 1
-                                authEmailError = null
-                                authPasswordError = null
-                                authNameError = null
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (authMode == 1) PrimaryBlue else Color.Transparent,
-                                contentColor = if (authMode == 1) Color.White else TextSecondary
-                            ),
-                            shape = RoundedCornerShape(6.dp),
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 6.dp)
-                        ) {
-                            Text("Create Account", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
+                    Text(
+                        text = "You are working on this device. Sign in if you want to connect a cloud account.",
+                        style = MaterialTheme.typography.bodyMedium, color = TextSecondary
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
-
-                    if (authMode == 1) {
-                        OutlinedTextField(
-                            value = authName,
-                            onValueChange = {
-                                authName = it
-                                if (authNameError != null && it.isNotBlank()) authNameError = null
-                            },
-                            label = { Text("Your Full Name", fontSize = 12.sp) },
-                            placeholder = { Text("e.g. Alex Morgan", fontSize = 12.sp) },
-                            singleLine = true,
-                            isError = authNameError != null,
-                            supportingText = if (authNameError != null) {
-                                { Text(authNameError!!, color = DangerRed, fontSize = 11.sp) }
-                            } else null,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Next
-                            ),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = PrimaryBlue,
-                                unfocusedBorderColor = BorderSubtle,
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
-                                errorBorderColor = DangerRed
-                            ),
-                            modifier = Modifier.fillMaxWidth().testTag("auth_name_field")
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-
-                    OutlinedTextField(
-                        value = authEmail,
-                        onValueChange = {
-                            authEmail = it
-                            if (authEmailError != null && it.isNotBlank()) authEmailError = null
-                        },
-                        label = { Text("Email Address", fontSize = 12.sp) },
-                        placeholder = { Text("engineer@careerhub.io", fontSize = 12.sp) },
-                        singleLine = true,
-                        isError = authEmailError != null,
-                        supportingText = if (authEmailError != null) {
-                            { Text(authEmailError!!, color = DangerRed, fontSize = 11.sp) }
-                        } else null,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Email,
-                            imeAction = ImeAction.Next
-                        ),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryBlue,
-                            unfocusedBorderColor = BorderSubtle,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary,
-                            errorBorderColor = DangerRed
-                        ),
-                        modifier = Modifier.fillMaxWidth().testTag("auth_email_field")
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    OutlinedTextField(
-                        value = authPassword,
-                        onValueChange = {
-                            authPassword = it
-                            if (authPasswordError != null && it.isNotBlank()) authPasswordError = null
-                        },
-                        label = { Text("Password", fontSize = 12.sp) },
-                        placeholder = { Text("••••••••", fontSize = 12.sp) },
-                        singleLine = true,
-                        isError = authPasswordError != null,
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            IconButton(
-                                onClick = { passwordVisible = !passwordVisible },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        },
-                        supportingText = if (authPasswordError != null) {
-                            { Text(authPasswordError!!, color = DangerRed, fontSize = 11.sp) }
-                        } else null,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = { focusManager.clearFocus() }
-                        ),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryBlue,
-                            unfocusedBorderColor = BorderSubtle,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary,
-                            errorBorderColor = DangerRed
-                        ),
-                        modifier = Modifier.fillMaxWidth().testTag("auth_password_field")
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Button(
+                        onClick = onOpenAuth,
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("profile_open_auth")
                     ) {
-                        Button(
-                            onClick = {
-                                val emailClean = authEmail.trim()
-                                val passClean = authPassword.trim()
-                                val nameClean = authName.trim()
-
-                                var hasError = false
-                                if (authMode == 1 && nameClean.isBlank()) {
-                                    authNameError = "Please enter your name"
-                                    hasError = true
-                                } else {
-                                    authNameError = null
-                                }
-
-                                if (emailClean.isBlank()) {
-                                    authEmailError = "Email is required"
-                                    hasError = true
-                                } else if (!emailClean.contains("@") || !emailClean.contains(".")) {
-                                    authEmailError = "Please enter a valid email address"
-                                    hasError = true
-                                } else {
-                                    authEmailError = null
-                                }
-
-                                if (passClean.isBlank()) {
-                                    authPasswordError = "Password is required"
-                                    hasError = true
-                                } else if (passClean.length < 6) {
-                                    authPasswordError = "Password must be at least 6 characters"
-                                    hasError = true
-                                } else {
-                                    authPasswordError = null
-                                }
-
-                                if (!hasError) {
-                                    focusManager.clearFocus()
-                                    if (authMode == 0) {
-                                        viewModel.signInWithEmail(emailClean, passClean)
-                                    } else {
-                                        viewModel.signUpWithEmail(nameClean, emailClean, passClean)
-                                    }
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 44.dp)
-                                .testTag("email_auth_submit_button")
-                        ) {
-                            Text(
-                                text = if (authMode == 0) "Sign In" else "Create Free Account",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = { viewModel.signInWithGoogle() },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
-                            border = BorderStroke(1.dp, BorderSubtle),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 44.dp)
-                                .testTag("google_signin_button")
-                        ) {
-                            Icon(Icons.Default.AccountCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = PrimaryBlueGlow)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Google Sign-In", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                        Text("Sign in or create account", fontWeight = FontWeight.SemiBold)
                     }
                 } else {
                     // Authenticated state: sync controls
@@ -455,7 +229,9 @@ fun ProfileScreen(
                             color = PrimaryBlueLighter
                         )
                         Text(
-                            text = "Quickly calibrate profile, skills, roadmap and projects for a target discipline",
+                            text = if (authUser.isAuthenticated)
+                                "Quickly calibrate profile, skills, roadmap and projects for a target discipline"
+                            else "Career presets require a signed-in workspace. You can enter your local profile manually.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
@@ -478,6 +254,7 @@ fun ProfileScreen(
                             onClick = {
                                 viewModel.applyCareerStarterTemplate(presetRole)
                             },
+                            enabled = authUser.isAuthenticated,
                             color = if (isSelected) PrimaryBlue.copy(alpha = 0.2f) else BgCard,
                             shape = RoundedCornerShape(10.dp),
                             border = androidx.compose.foundation.BorderStroke(
@@ -645,7 +422,6 @@ fun ProfileScreen(
 
         // 3. Career Target Preferences Card
         item {
-            var saveFeedbackVisible by remember { mutableStateOf(false) }
 
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 SectionHeader(
@@ -729,7 +505,7 @@ fun ProfileScreen(
 
                 Button(
                     onClick = {
-                        val parsedYears = expYears.toFloatOrNull() ?: 2.0f
+                        val parsedYears = expYears.toFloatOrNull()?.takeIf { it.isFinite() && it >= 0f } ?: 0f
                         viewModel.updateProfile(
                             fullName = fullName.trim(),
                             headline = headline.trim(),
@@ -740,10 +516,11 @@ fun ProfileScreen(
                             targetRole = targetRole.trim(),
                             targetIndustry = targetIndustry.trim(),
                             targetSalary = targetSalary.trim(),
-                            targetCompanyTier = targetCompanyTier.trim()
+                            targetCompanyTier = targetCompanyTier.trim(),
+                            expectedOwner = profileOwner
                         )
-                        saveFeedbackVisible = true
                     },
+                    enabled = profileOwner != null && !savingProfile,
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
@@ -755,14 +532,14 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            imageVector = if (saveFeedbackVisible) Icons.Default.CheckCircle else Icons.Default.Save,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        if (savingProfile) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (saveFeedbackVisible) "Profile Saved & Recalibrated" else "Save Profile & Recalibrate",
+                            text = if (savingProfile) "Saving…" else "Save Profile & Recalibrate",
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -813,8 +590,8 @@ fun ProfileScreen(
                             ) {
                                 Icon(Icons.Default.Lock, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(20.dp))
                                 Column {
-                                    Text("Change Password", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                                    Text("Update your account security credentials", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    Text("Password management", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                                    Text("Not available in this build", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                 }
                             }
                             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = TextMuted)
@@ -823,7 +600,7 @@ fun ProfileScreen(
 
                     // Connected Accounts
                     Surface(
-                        onClick = { /* Inform user of status */ },
+                        onClick = { showDataControlsDialog = true },
                         shape = RoundedCornerShape(10.dp),
                         color = BgSurfaceElevated,
                         border = BorderStroke(1.dp, BorderSubtle),
@@ -846,7 +623,7 @@ fun ProfileScreen(
                                 Column {
                                     Text("Connected Accounts", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = TextPrimary)
                                     Text(
-                                        text = if (authUser.isAuthenticated) "Google / Firebase linked" else "No third-party accounts connected",
+                                        text = if (authUser.isAuthenticated) "Firebase account signed in" else "No third-party accounts connected",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextSecondary
                                     )
@@ -910,8 +687,8 @@ fun ProfileScreen(
                             ) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = DangerRed, modifier = Modifier.size(20.dp))
                                 Column {
-                                    Text("Delete Account", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = DangerRed)
-                                    Text("Purge stored profiles and local database records", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    Text("Account deletion", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = DangerRed)
+                                    Text("Not available in this build", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                 }
                             }
                             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = DangerRed)
@@ -920,83 +697,21 @@ fun ProfileScreen(
                 }
             }
 
-            // Change Password Dialog
             if (showPasswordDialog) {
-                var currentPwd by remember { mutableStateOf("") }
-                var newPwd by remember { mutableStateOf("") }
-                var confirmPwd by remember { mutableStateOf("") }
-                var pwdError by remember { mutableStateOf<String?>(null) }
-
-                AlertDialog(
-                    onDismissRequest = { showPasswordDialog = false },
-                    title = { Text("Change Password", color = TextPrimary, fontWeight = FontWeight.Bold) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Enter your current and new password to update account credentials.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                            OutlinedTextField(
-                                value = currentPwd,
-                                onValueChange = { currentPwd = it },
-                                label = { Text("Current Password") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            OutlinedTextField(
-                                value = newPwd,
-                                onValueChange = { newPwd = it },
-                                label = { Text("New Password (min 6 characters)") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            OutlinedTextField(
-                                value = confirmPwd,
-                                onValueChange = { confirmPwd = it },
-                                label = { Text("Confirm New Password") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            if (pwdError != null) {
-                                Text(pwdError!!, color = DangerRed, fontSize = 12.sp)
-                            }
+                if (authUser.isAuthenticated && !authUser.email.isNullOrBlank()) {
+                    key(authUser.uid) {
+                        PasswordResetDialog(authUser.email.orEmpty(), viewModel.authManager::requestPasswordReset) {
+                            showPasswordDialog = false
                         }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                if (currentPwd.isBlank()) {
-                                    pwdError = "Please enter current password."
-                                } else if (newPwd.length < 6) {
-                                    pwdError = "New password must be at least 6 characters."
-                                } else if (newPwd != confirmPwd) {
-                                    pwdError = "Passwords do not match."
-                                } else {
-                                    showPasswordDialog = false
-                                    viewModel.updateProfile(
-                                        fullName = fullName.trim(),
-                                        headline = headline.trim(),
-                                        bio = bio.trim(),
-                                        location = location.trim(),
-                                        education = education.trim(),
-                                        experienceYears = expYears.toFloatOrNull() ?: 2.0f,
-                                        targetRole = targetRole.trim(),
-                                        targetIndustry = targetIndustry.trim(),
-                                        targetSalary = targetSalary.trim(),
-                                        targetCompanyTier = targetCompanyTier.trim()
-                                    )
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text("Update Password")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showPasswordDialog = false }) {
-                            Text("Cancel", color = TextSecondary)
-                        }
-                    },
-                    containerColor = BgSurfaceElevated
-                )
+                    }
+                } else {
+                    AlertDialog(
+                        onDismissRequest = { showPasswordDialog = false },
+                        title = { Text("Password management") },
+                        text = { Text("This profile has no email password. Use Forgot password on the email sign-in screen for a cloud account.") },
+                        confirmButton = { TextButton(onClick = { showPasswordDialog = false }) { Text("Close") } }
+                    )
+                }
             }
 
             // Data Controls Dialog
@@ -1007,13 +722,13 @@ fun ProfileScreen(
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                "Your career data (resumes, audited code, interview scores) is stored in a private local SQLite Room database on this device.",
+                                "Career records are stored in app-private Room storage on this device. Local storage is not a guarantee of database-level encryption.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextPrimary
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                "When signed in with Firebase, encrypted cloud synchronization keeps your metrics up to date across your devices without sharing your data with third parties.",
+                                "Optional Firebase sync transmits supported account records when configured. Gemini-powered features can transmit the supplied input to the configured provider; offline practice does not require live AI. Signing out does not delete stored data.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
@@ -1032,36 +747,15 @@ fun ProfileScreen(
                 )
             }
 
-            // Delete Account Dialog
+            // Sign-out is not account or data deletion.
             if (showDeleteDialog) {
                 AlertDialog(
                     onDismissRequest = { showDeleteDialog = false },
-                    title = { Text("Delete Account & Data", color = DangerRed, fontWeight = FontWeight.Bold) },
+                    title = { Text("Account deletion unavailable") },
                     text = {
-                        Text(
-                            "This action will sign you out and clear your active profile and session data. Are you sure you want to proceed?",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextPrimary
-                        )
+                        Text("This build does not implement end-to-end account and cloud-data deletion. Signing out does not delete your account or stored records.")
                     },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                viewModel.signOut()
-                                showDeleteDialog = false
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = DangerRed),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text("Delete Account", color = Color.White)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showDeleteDialog = false }) {
-                            Text("Cancel", color = TextSecondary)
-                        }
-                    },
-                    containerColor = BgSurfaceElevated
+                    confirmButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Close") } }
                 )
             }
         }

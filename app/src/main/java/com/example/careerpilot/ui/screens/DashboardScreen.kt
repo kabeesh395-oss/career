@@ -72,19 +72,21 @@ fun DashboardScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(bauhausPaper())
-            .padding(horizontal = DesignSystem.Spacing.screenHorizontal),
+            .testTag("career_home_scroll")
+            .background(editorialPaper())
+            .padding(horizontal = 22.dp),
         contentPadding = PaddingValues(
             top = DesignSystem.Spacing.screenTop,
             bottom = DesignSystem.Spacing.screenBottom
         ),
-        verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sectionSpacing)
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
-            BauhausDashboardHero(
-                name = profile?.fullName?.trim()?.split(" ")?.firstOrNull()
-                    ?.takeIf { it.isNotBlank() }?.let { "Welcome, $it" } ?: "Welcome",
-                role = profile?.targetRole?.takeIf { it.isNotBlank() }
+            EditorialDashboardIntro(
+                name = profile?.fullName?.trim()?.split(" ")?.firstOrNull()?.takeIf { it.isNotBlank() },
+                role = profile?.targetRole?.takeIf { it.isNotBlank() },
+                hasReadinessScore = hasReadinessScore,
+                onNavigate = onNavigate
             )
         }
 
@@ -157,8 +159,8 @@ fun DashboardScreen(
         }
 
         // Real Career Readiness Summary or Empty State
-        item {
-            if (hasReadinessScore) {
+        if (hasReadinessScore) {
+            item {
                 CareerCardHighlight(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { onNavigate("career") }
@@ -241,85 +243,6 @@ fun DashboardScreen(
                                 tint = dashboardAccent,
                                 modifier = Modifier.size(12.dp)
                             )
-                        }
-                    }
-                }
-            } else {
-                // Honest, useful empty state for un-evaluated user
-                CareerCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    borderColor = BorderMedium
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = DesignSystem.Spacing.xs)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(DesignSystem.Shapes.radiusSm))
-                                    .background(DesignSystem.Colors.Primary.copy(alpha = 0.12f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Assessment,
-                                    contentDescription = null,
-                                    tint = dashboardAccent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = "Career Readiness Not Evaluated",
-                                    style = DesignSystem.TypographyTokens.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DesignSystem.Colors.TextPrimary
-                                )
-                                Text(
-                                    text = profile?.targetRole?.takeIf { it.isNotBlank() }?.let { "Target: $it" } ?: "Choose your target role",
-                                    style = DesignSystem.TypographyTokens.labelSmall,
-                                    color = DesignSystem.Colors.TextSecondary
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
-
-                        Text(
-                            text = "Take an assessment or audit your resume to see how ready you are for your target role.",
-                            style = DesignSystem.TypographyTokens.bodySmall,
-                            color = DesignSystem.Colors.TextSecondary,
-                            lineHeight = 18.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(DesignSystem.Spacing.md))
-
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Button(
-                                onClick = { onNavigate("career") },
-                                colors = ButtonDefaults.buttonColors(containerColor = DesignSystem.Colors.Primary),
-                                shape = RoundedCornerShape(DesignSystem.Shapes.radiusSm),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            ) {
-                                Text("Run Assessment", fontWeight = FontWeight.SemiBold)
-                            }
-                            OutlinedButton(
-                                onClick = { onNavigate("resume") },
-                                shape = RoundedCornerShape(DesignSystem.Shapes.radiusSm),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DesignSystem.Colors.TextPrimary),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, DesignSystem.Colors.BorderMedium),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            ) {
-                                Text("Audit Resume")
-                            }
                         }
                     }
                 }
