@@ -14,7 +14,7 @@ This is an engineering checkpoint, not a certification or an assertion that the 
 
 ## Unresolved release gates (do not hide)
 
-- Valid production Firebase project/provider configuration and Google sign-in credential exchange are not verified. Repository Firestore rules presently permit owner-scoped applications/resumes/preferences but do not explicitly cover all profile/skills/projects paths used by the Android sync client; reconcile and test deployed rules before promising cross-device sync. Do not deploy rules automatically.
+- Valid production Firebase project/provider configuration and Google sign-in credential exchange are not verified. The candidate Firestore rules now cover the Android client's profile/current, skills, and projects paths for the authenticated owner, without adding delete access. Verify owner and non-owner access against the emulator and validate the deployed rules before promising cross-device sync. Do not deploy rules automatically.
 - Live email delivery and password reset completion, account deletion including applicable remote/local records, and production privacy/recovery workflow remain not implemented/verified. Do not advertise them as working or publish until product and policy requirements are met.
 - Current unsent interview draft remains in ViewModel memory; process death or force-stop can lose unsent text. Committed responses remain transactionally stored and retry tests cover idempotent saved-turn recovery. Durable, owner-scoped encrypted draft recovery is a separate task requiring interruption/restart tests.
 - Android Keystore protects provider keys; Room data is not independently encrypted. Review local storage threat model and release privacy requirements before claiming standards conformity.
