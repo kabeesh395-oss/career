@@ -391,7 +391,8 @@ fun CareerPilotApp(
                             loading = authLoading,
                             onEmailSignIn = viewModel::signInWithEmail,
                             onEmailSignUp = viewModel::signUpWithEmail,
-                            onGoogleSignIn = { viewModel.signInWithGoogle() },
+                            onGoogleSignIn = { viewModel.signInWithGoogle(presentationContext = view.context) },
+                            onRequestReset = viewModel.authManager::requestPasswordReset,
                             onContinueLocal = { localProfileOpen = true },
                             onBack = { navController.popBackStack() }
                         )

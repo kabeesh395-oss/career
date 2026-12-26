@@ -1,6 +1,7 @@
 package com.example.careerpilot.ui.screens
 
 import androidx.activity.compose.BackHandler
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -59,8 +60,10 @@ internal fun CareerLoginScreen(
     onGoogleSignIn: () -> Unit,
     onContinueLocal: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRequestReset: (suspend (String) -> String?)? = null
 ) {
+    var resetOpen by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf(LoginMode.Chooser) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -84,7 +87,7 @@ internal fun CareerLoginScreen(
     fun submit() {
         if (loading) return
         val emailClean = email.trim()
-        val passwordClean = password.trim()
+        val passwordClean = password
         val nameClean = name.trim()
         nameError = if (mode == LoginMode.SignUp && nameClean.isBlank()) "Please enter your name" else null
         emailError = when {
@@ -102,6 +105,10 @@ internal fun CareerLoginScreen(
             if (mode == LoginMode.SignUp) onEmailSignUp(nameClean, emailClean, passwordClean)
             else if (mode == LoginMode.SignIn) onEmailSignIn(emailClean, passwordClean)
         }
+    }
+
+    if (resetOpen && onRequestReset != null) {
+        PasswordResetDialog(email, onRequestReset) { resetOpen = false }
     }
 
     BackHandler(enabled = mode != LoginMode.Chooser && !loading) { changeMode(LoginMode.Chooser) }
@@ -269,6 +276,14 @@ internal fun CareerLoginScreen(
                                         fontWeight = FontWeight.SemiBold)
                                 }
                             }
+                            if (mode == LoginMode.SignIn && onRequestReset != null) {
+                                TextButton(
+                                    onClick = { focusManager.clearFocus(); resetOpen = true },
+                                    enabled = !loading,
+                                    modifier = Modifier.fillMaxWidth().testTag("forgot_password"),
+                                    colors = ButtonDefaults.textButtonColors(contentColor = LoginWhite)
+                                ) { Text("Forgot password?") }
+                            }
                             TextButton(
                                 onClick = { changeMode(if (mode == LoginMode.SignUp) LoginMode.SignIn else LoginMode.SignUp) },
                                 enabled = !loading, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -310,3 +325,60 @@ private fun loginFieldColors() = OutlinedTextFieldDefaults.colors(
     errorBorderColor = LoginError, errorLabelColor = LoginError, errorSupportingTextColor = LoginError,
     cursorColor = LoginWhite
 )
+
+@Composable
+internal fun PasswordResetDialog(
+    initialAddress: String,
+    request: suspend (String) -> String?,
+    onClose: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var address by remember { mutableStateOf(initialAddress.trim()) }
+    var sending by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Reset password") },
+        text = {
+            if (sent) {
+                Text("If the address is eligible, check your inbox for a reset link.")
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Use the email address you registered with Career Hub.")
+                    OutlinedTextField(
+                        value = address, onValueChange = { address = it; error = null },
+                        singleLine = true, enabled = !sending, isError = error != null,
+                        label = { Text("Email address") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth().testTag("reset_address")
+                    )
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        },
+        confirmButton = {
+            if (sent) TextButton(onClick = onClose) { Text("Done") }
+            else TextButton(
+                enabled = !sending && address.isNotBlank(),
+                modifier = Modifier.testTag("send_reset_link"),
+                onClick = {
+                    if (!sending) {
+                        sending = true
+                        scope.launch {
+                            try {
+                                error = request(address.trim())
+                                sent = error == null
+                            } finally {
+                                sending = false
+                            }
+                        }
+                    }
+                }
+            ) { Text(if (sending) "Requesting…" else "Send reset link") }
+        },
+        dismissButton = {
+            if (!sent) TextButton(onClick = onClose) { Text("Close") }
+        }
+    )
+}

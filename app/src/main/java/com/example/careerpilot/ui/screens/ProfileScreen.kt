@@ -697,14 +697,21 @@ fun ProfileScreen(
                 }
             }
 
-            // A profile editor cannot reauthenticate or change provider credentials.
             if (showPasswordDialog) {
-                AlertDialog(
-                    onDismissRequest = { showPasswordDialog = false },
-                    title = { Text("Password management") },
-                    text = { Text("Changing or resetting account passwords is not implemented in this build. Do not enter your password here.") },
-                    confirmButton = { TextButton(onClick = { showPasswordDialog = false }) { Text("Close") } }
-                )
+                if (authUser.isAuthenticated && !authUser.email.isNullOrBlank()) {
+                    key(authUser.uid) {
+                        PasswordResetDialog(authUser.email.orEmpty(), viewModel.authManager::requestPasswordReset) {
+                            showPasswordDialog = false
+                        }
+                    }
+                } else {
+                    AlertDialog(
+                        onDismissRequest = { showPasswordDialog = false },
+                        title = { Text("Password management") },
+                        text = { Text("This profile has no email password. Use Forgot password on the email sign-in screen for a cloud account.") },
+                        confirmButton = { TextButton(onClick = { showPasswordDialog = false }) { Text("Close") } }
+                    )
+                }
             }
 
             // Data Controls Dialog

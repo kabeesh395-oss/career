@@ -145,6 +145,21 @@ class FirebaseAuthManager(private val context: Context) {
         }
     }
 
+    /** Called only after the user explicitly requests a link. Never authenticates the user. */
+    suspend fun requestPasswordReset(address: String): String? {
+        val email = address.trim()
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) return "Enter a valid email address."
+        val provider = getAuthSafe() ?: return "Email recovery isn’t configured for this build."
+        return try {
+            provider.sendPasswordResetEmail(email).await()
+            null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            "The recovery request couldn’t be completed. Please try again later."
+        }
+    }
+
     /** Sign-in succeeds only with a matching, active Firebase account. */
     suspend fun signInWithEmailAndPassword(email: String, pass: String): Result<AuthUserState> {
         val trimmedEmail = email.trim()
@@ -170,7 +185,7 @@ class FirebaseAuthManager(private val context: Context) {
     /**
      * Google Sign-In using Android Jetpack CredentialManager
      */
-    suspend fun signInWithGoogle(webClientId: String? = null): Result<AuthUserState> =
+    suspend fun signInWithGoogle(webClientId: String? = null, presentationContext: Context = context): Result<AuthUserState> =
         authenticate("Initiating Google Sign-In...") { auth ->
             val serverClientId = webClientId?.takeIf { it.isNotBlank() } ?: run {
                 try {
@@ -179,7 +194,7 @@ class FirebaseAuthManager(private val context: Context) {
                 } catch (_: Exception) {
                     null
                 }
-            } ?: "187464193457-m8e41vbfmbihv9fm5e89frlhcqkras4v.apps.googleusercontent.com"
+            } ?: throw IllegalStateException("Google sign-in is not configured for this build.")
             val googleIdOption = GetGoogleIdOption.Builder()
                 .setFilterByAuthorizedAccounts(false)
                 .setServerClientId(serverClientId)
@@ -191,7 +206,7 @@ class FirebaseAuthManager(private val context: Context) {
                 .build()
 
             val result: GetCredentialResponse = credentialManager.getCredential(
-                context = context,
+                context = presentationContext,
                 request = request
             )
 

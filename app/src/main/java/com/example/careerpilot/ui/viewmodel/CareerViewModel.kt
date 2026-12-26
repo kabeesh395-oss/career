@@ -1422,8 +1422,8 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             authManager.signUpWithEmailAndPassword(name, email, pass)
         }
 
-    fun signInWithGoogle(webClientId: String? = null) =
-        performAuthentication("Signed in with Google.") { authManager.signInWithGoogle(webClientId) }
+    fun signInWithGoogle(webClientId: String? = null, presentationContext: android.content.Context = getApplication<Application>()) =
+        performAuthentication("Signed in with Google.") { authManager.signInWithGoogle(webClientId, presentationContext) }
 
     fun signOut() {
         // Do not publish a stale successful sign-in or sync after a user asks to leave.

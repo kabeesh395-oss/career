@@ -22,6 +22,8 @@ class AuthFailClosedJourneyTest {
         assertNull(manager.getCurrentUserId())
         assertTrue(manager.signUpWithEmailAndPassword("QA", "synthetic@example.test", "Synthetic123").isFailure)
         assertFalse(manager.userState.value.isSyncing)
+        assertNotNull(manager.requestPasswordReset("synthetic@example.test"))
+        assertNotNull(manager.requestPasswordReset("invalid"))
         assertTrue(manager.signInWithGoogle().isFailure)
         assertFalse(manager.userState.value.isAuthenticated)
         assertFalse(manager.userState.value.isSyncing)

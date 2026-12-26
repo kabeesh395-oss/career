@@ -40,6 +40,30 @@ class CareerLoginScreenTest {
     }
 
     @Test
+    fun resetNeedsExplicitConfirmationAndDoesNotTriggerSignIn() {
+        val attempts = mutableListOf<String>()
+        compose.setContent {
+            MaterialTheme {
+                CareerLoginScreen(false, { _, _ -> error("Unexpected login") }, { _, _, _ -> },
+                    {}, {}, {}, onRequestReset = { address ->
+                        attempts.add(address)
+                        if (attempts.size == 1) "Try again" else null
+                    })
+            }
+        }
+        compose.onNodeWithTag("auth_email_method").performScrollTo().performClick()
+        compose.onNodeWithTag("forgot_password").performScrollTo().performClick()
+        compose.onNodeWithTag("send_reset_link").assertIsNotEnabled()
+        compose.onNodeWithTag("reset_address").performTextInput("synthetic@example.test")
+        compose.runOnIdle { assertEquals(0, attempts.size) }
+        compose.onNodeWithTag("send_reset_link").performClick()
+        compose.onNodeWithText("Try again").assertExists()
+        compose.onNodeWithTag("send_reset_link").performClick()
+        compose.onNodeWithText("Done").assertExists()
+        compose.runOnIdle { assertEquals(List(2) { "synthetic@example.test" }, attempts) }
+    }
+
+    @Test
     fun chooserUsesOnlyExistingGoogleAndLocalOrEmailActions() {
         var google = 0
         var local = 0

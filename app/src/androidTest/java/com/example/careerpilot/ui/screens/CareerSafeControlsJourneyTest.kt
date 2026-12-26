@@ -43,7 +43,7 @@ class CareerSafeControlsJourneyTest {
         compose.onNodeWithTag("career_login_local").performScrollTo().performClick()
         compose.onNodeWithTag("profile_screen_list").performScrollToNode(hasTestTag("change_password_item"))
         compose.onNodeWithTag("change_password_item").performClick()
-        compose.onNodeWithText("Changing or resetting account passwords is not implemented in this build. Do not enter your password here.").assertExists()
+        compose.onNodeWithText("This profile has no email password. Use Forgot password on the email sign-in screen for a cloud account.").assertExists()
         compose.onNodeWithText("Current Password").assertDoesNotExist()
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithTag("profile_screen_list").performScrollToNode(hasTestTag("delete_account_item"))
