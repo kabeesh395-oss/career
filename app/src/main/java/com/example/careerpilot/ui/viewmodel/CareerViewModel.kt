@@ -1198,7 +1198,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     val currentProfile = repository.profileSnapshotForOwner(expectedOwner)
                     _uploadedPdfInfo.value = pdfInfo
                     val updatedProfile = currentProfile.copy(
-                        fullName = parsed.fullName,
+                        fullName = parsed.profileNameOrExisting(currentProfile.fullName),
                         email = parsed.email,
                         targetRole = parsed.targetRole,
                         headline = parsed.headline,
@@ -1287,7 +1287,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 val currentProfile = repository.profileSnapshotForOwner(expectedOwner)
                 _uploadedPdfInfo.value = pdfInfo
                 val updatedProfile = currentProfile.copy(
-                    fullName = parsed.fullName,
+                    fullName = parsed.profileNameOrExisting(currentProfile.fullName),
                     email = parsed.email,
                     targetRole = parsed.targetRole,
                     headline = parsed.headline,
@@ -1356,7 +1356,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 val parsed = ResumeParser.parseResumeWithAi(rawText)
                 val currentProfile = repository.profileSnapshotForOwner(expectedOwner)
                 repository.updateProfile(currentProfile.copy(
-                    fullName = parsed.fullName,
+                    fullName = parsed.profileNameOrExisting(currentProfile.fullName),
                     email = parsed.email,
                     targetRole = parsed.targetRole,
                     headline = parsed.headline,

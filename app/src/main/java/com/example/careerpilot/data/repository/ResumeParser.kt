@@ -23,6 +23,10 @@ data class ParsedResumeData(
     val aiParsed: Boolean = false
 )
 
+/** Missing name evidence must not replace an existing profile identity. */
+internal fun ParsedResumeData.profileNameOrExisting(existing: String): String =
+    fullName.takeIf { it.isNotBlank() && it != "Not detected" } ?: existing
+
 data class SamplePdfResume(
     val id: String,
     val fileName: String,
@@ -80,7 +84,7 @@ object ResumeParser {
             }
 
             baseParsed.copy(
-                fullName = jsonObj.optString("fullName", baseParsed.fullName).ifBlank { baseParsed.fullName },
+                // Keep identity tied to the actual resume header, not model-generated text.
                 email = jsonObj.optString("email", baseParsed.email).ifBlank { baseParsed.email },
                 location = jsonObj.optString("location", baseParsed.location).ifBlank { baseParsed.location },
                 targetRole = jsonObj.optString("targetRole", baseParsed.targetRole).ifBlank { baseParsed.targetRole },
@@ -99,23 +103,35 @@ object ResumeParser {
     fun parseResumeText(rawText: String): ParsedResumeData {
         val lines = rawText.lines().map { it.trim() }.filter { it.isNotBlank() }
         
-        // Extract Name (first lines, valid alphabetic characters only)
+        // Candidate names belong in the header; never scan body section headings as names.
         var name = "Not detected"
+        val sections = setOf(
+            "summary", "professional summary", "career summary", "profile", "objective",
+            "career objective", "experience", "work experience", "professional experience",
+            "employment history", "skills", "technical skills", "education", "projects",
+            "certifications", "achievements", "contact", "contact information"
+        )
+        val roleWords = setOf("engineer", "developer", "architect", "manager", "analyst",
+            "designer", "scientist", "specialist", "consultant", "professional", "student")
         for (candidateLine in lines.take(5)) {
             val cleaned = candidateLine
                 .replace("\uFFFD", "")
-                .replace(Regex("[*#&\\\\\\[\\]\$%{}()_]"), " ")
+                .replace(Regex("[*#&\\\\\\[\\]\\$%{}()_]"), " ")
                 .replace(Regex("\\s+"), " ")
                 .trim()
-            val candidateName = cleaned.split("—", "-", "|", ",").first().trim()
+            val heading = cleaned.substringBefore(':').trim().lowercase()
+            if (heading in sections) break
+            val header = if (heading == "name" || heading == "full name") cleaned.substringAfter(':', "") else cleaned
+            val candidateName = header.split(":", "—", " - ", "|", ",").first().trim()
             val words = candidateName.split(" ").filter { it.isNotBlank() }
-            if (candidateName.length in 3..40 &&
-                !candidateName.contains("@") &&
+            if (candidateName.length in 3..60 &&
+                candidateName.all { it.isLetter() || it.isWhitespace() || it == '.' || it == '\'' || it == '-' } &&
+                words.size in 2..5 &&
+                words.none { it.lowercase() in roleWords } &&
+                words.all { it.any(Char::isLetter) } &&
                 !candidateName.lowercase().contains("resume") &&
                 !candidateName.lowercase().contains("curriculum") &&
-                !candidateName.lowercase().contains("page") &&
-                candidateName.all { it.isLetter() || it.isWhitespace() || it == '.' || it == '\'' } &&
-                words.isNotEmpty() && words.all { it.length >= 2 }
+                !candidateName.lowercase().contains("page")
             ) {
                 name = candidateName
                 break
