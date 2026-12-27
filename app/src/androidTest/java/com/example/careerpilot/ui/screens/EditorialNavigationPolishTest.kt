@@ -9,6 +9,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,22 +96,30 @@ class EditorialNavigationPolishTest {
     @Test fun shortStatusLabelStaysOnOneLine() {
         compose.setContent {
             MaterialTheme {
-                Column(Modifier.width(96.dp)) {
-                    com.example.careerpilot.ui.components.StatusBadge("READY", "success")
-                    com.example.careerpilot.ui.components.StatusBadge("ACTIVE", Color.Green)
+                Column(Modifier.width(320.dp)) {
+                    Column(Modifier.width(96.dp)) {
+                        com.example.careerpilot.ui.components.StatusBadge("READY", "success")
+                        com.example.careerpilot.ui.components.StatusBadge("ACTIVE", Color.Green)
+                    }
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, 1.3f)) {
+                        Column(Modifier.width(96.dp)) {
+                            com.example.careerpilot.ui.components.StatusBadge("VERIFIED", "success")
+                        }
+                    }
                 }
             }
         }
         // Measure the actual text layout, not its semantics bounds: inherited
         // line height and density can make a single line taller than 24 dp.
-        for (label in listOf("READY", "ACTIVE")) {
+        for (label in listOf("READY", "ACTIVE", "VERIFIED")) {
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(label, useUnmergedTree = true)
                 .assertIsDisplayed()
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             val layout = layouts.single()
             assertEquals("$label must remain one line", 1, layout.lineCount)
-            assertTrue("$label must fit without clipping", !layout.hasVisualOverflow)
+            assertTrue("$label must fit without clipping: size=${layout.size}, width=${layout.multiParagraph.width}, height=${layout.multiParagraph.height}, overflowWidth=${layout.didOverflowWidth}, overflowHeight=${layout.didOverflowHeight}", !layout.hasVisualOverflow)
         }
     }
 
