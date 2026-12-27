@@ -44,12 +44,12 @@ class CareerNavigationJourneyTest {
         }
         compose.onNodeWithTag("nav_resume").assertIsSelected()
         compose.onNodeWithTag("nav_dashboard").performClick().assertIsSelected()
-        compose.onNodeWithTag("nav_dashboard").performTouchInput { longClick() }
-        compose.onNodeWithTag("shortcut_roadmap").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("career_home_scroll").performScrollToNode(hasTestTag("editorial_step_roadmap"))
+        compose.onNodeWithTag("editorial_step_roadmap").performClick()
         compose.onNodeWithContentDescription("Back").assertIsDisplayed()
     }
 
-    @Test fun swipeTabsAndLongPressShortcutNavigateThroughActualApp() {
+    @Test fun swipeTabsAndContextualRoadmapNavigateThroughActualApp() {
         home()
         exerciseDockAndOpenRoadmap()
         // Verify actual navigation-controller stack via the platform key Back path.
@@ -139,10 +139,7 @@ class CareerNavigationJourneyTest {
 
     @Test fun explicitMenuDrawerAndBottomSearchOpenRealDestinationsAndBackClosesOverlays() {
         home()
-        compose.onNodeWithTag("nav_shortcuts").performClick()
-        compose.onNodeWithTag("shortcut_roadmap").assertIsDisplayed()
-        Espresso.pressBack()
-        compose.onNodeWithTag("shortcut_roadmap").assertDoesNotExist()
+        compose.onNodeWithTag("nav_shortcuts").assertDoesNotExist()
 
         compose.onNodeWithTag("career_drawer_button").performClick()
         compose.onNodeWithTag("career_close_drawer").assertIsDisplayed()
@@ -154,8 +151,11 @@ class CareerNavigationJourneyTest {
         compose.onNodeWithTag("career_close_drawer").assertIsNotDisplayed()
         compose.onNodeWithTag("nav_dashboard").assertIsSelected()
         compose.onNodeWithTag("career_drawer_button").performClick()
-        compose.onNodeWithTag("drawer_resume").assertIsDisplayed().performClick()
-        compose.onNodeWithTag("nav_resume").assertIsSelected()
+        compose.onNodeWithTag("drawer_resume").assertDoesNotExist()
+        compose.onNodeWithTag("drawer_integrations").assertIsDisplayed()
+        compose.onNodeWithTag("drawer_export").assertIsDisplayed()
+        compose.onNodeWithTag("career_close_drawer").performClick()
+        compose.onNodeWithTag("nav_resume").performClick().assertIsSelected()
         compose.onNodeWithTag("nav_search").performClick()
         compose.onNodeWithTag("career_tool_query").assertIsDisplayed()
         Espresso.pressBack()
@@ -180,7 +180,7 @@ class CareerNavigationJourneyTest {
             .fetchSemanticsNode().boundsInRoot.height
         assertTrue("Dock should compact after a real scroll: $full -> $compact", compact < full)
         assertTrue("Brand should shrink after a real scroll: $brandFull -> $brandCompact", brandCompact < brandFull)
-        listOf("nav_dashboard", "nav_resume", "nav_interview", "nav_hub", "nav_search", "nav_shortcuts").forEach {
+        listOf("nav_dashboard", "nav_resume", "nav_interview", "nav_hub", "nav_search").forEach {
             compose.onNodeWithTag(it).assertIsDisplayed()
         }
         compose.onNodeWithTag("career_home_scroll").performTouchInput { swipeDown() }
@@ -188,4 +188,15 @@ class CareerNavigationJourneyTest {
         val restored = compose.onNodeWithTag("editorial_dock").fetchSemanticsNode().boundsInRoot.height
         assertTrue("Dock expands when scrolling back", restored > compact)
     }
+    @Test fun uploadStartsWithoutPreloadedExampleFiles() {
+        home()
+        compose.onNodeWithTag("nav_resume").performClick()
+        compose.onNodeWithText("PDF Upload").performClick()
+        compose.onNodeWithTag("browse_resume_files_button").assertIsDisplayed()
+        compose.onNodeWithText("Fictional practice resumes").assertDoesNotExist()
+        compose.onNodeWithText("Load example").assertDoesNotExist()
+        compose.onNodeWithTag("toggle_resume_examples").performScrollTo().performClick()
+        compose.onNodeWithText("Fictional practice resumes").assertExists()
+    }
+
 }

@@ -259,6 +259,8 @@ fun StatusBadge(
     ) {
         Text(
             text = text.uppercase(),
+            softWrap = text.any { it.isWhitespace() },
+            maxLines = if (text.any { it.isWhitespace() }) Int.MAX_VALUE else 1,
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             color = txtColor,
@@ -284,6 +286,8 @@ fun StatusBadge(
     ) {
         Text(
             text = text.uppercase(),
+            softWrap = text.any { it.isWhitespace() },
+            maxLines = if (text.any { it.isWhitespace() }) Int.MAX_VALUE else 1,
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             color = color,

@@ -5,7 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -66,8 +66,8 @@ internal fun EditorialBrandTitle(compact: Boolean = false) {
     }
 }
 
-private data class EditorialDestination(val route: String, val title: String, val icon: Int, val selectedIcon: Int)
-private val destinations = listOf(
+internal data class EditorialDestination(val route: String, val title: String, val icon: Int, val selectedIcon: Int)
+internal val destinations = listOf(
     EditorialDestination("dashboard", "Home", R.drawable.ic_editorial_nav_home, R.drawable.ic_editorial_nav_home_selected),
     EditorialDestination("resume", "Resume", R.drawable.ic_editorial_nav_resume, R.drawable.ic_editorial_nav_resume_selected),
     EditorialDestination("interview", "Interviews", R.drawable.ic_editorial_nav_interviews, R.drawable.ic_editorial_nav_interviews_selected),
@@ -99,8 +99,12 @@ internal val careerTools = listOf(
     CareerTool("market", "Market Intel", "jobs salary")
 )
 
+internal val careerDrawerRoutes = setOf("integrations", "export")
+internal val careerHubRoutes = careerTools.map { it.route }.toSet() - destinations.map { it.route }.toSet() - careerDrawerRoutes - "profile"
+
 internal fun careerToolSearch(query: String): List<CareerTool> {
     val terms = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    if (terms.isEmpty()) return emptyList()
     return careerTools.filter { tool ->
         terms.all { term -> "${tool.title} ${tool.aliases}".contains(term, ignoreCase = true) }
     }
@@ -113,16 +117,6 @@ internal fun careerAdjacentTab(route: String, direction: Int): String? {
     return destinations.getOrNull(index + direction)?.route
 }
 
-internal fun careerTabShortcuts(route: String): List<CareerTool> {
-    val routes = when (route) {
-        "dashboard" -> listOf("career", "roadmap", "applications")
-        "resume" -> listOf("audit", "projects", "export")
-        "interview" -> listOf("peers", "sprints", "negotiator")
-        else -> listOf("applications", "opportunities", "profile", "integrations")
-    }
-    return routes.mapNotNull { routeId -> careerTools.find { it.route == routeId } }
-}
-
 /** The dock uses horizontal gesture slop only inside its own tab strip.
  * Content lists/editors and Android's system edge-back gesture remain untouched. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -132,8 +126,7 @@ internal fun EditorialNavigationBar(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
-    onSearch: () -> Unit = {},
-    onShortcut: (String) -> Unit = onSelect
+    onSearch: () -> Unit = {}
 ) {
     val accent = editorialAccent()
     val base = editorialPaper()
@@ -147,8 +140,6 @@ internal fun EditorialNavigationBar(
     val iconSize by animateDpAsState(if (compact) 20.dp else 23.dp, tween(160), label = "dockIconSize")
     val iconHeight by animateDpAsState(if (compact) 23.dp else 28.dp, tween(160), label = "dockIconHeight")
     val gap by animateDpAsState(if (compact) 1.dp else 3.dp, tween(160), label = "dockGap")
-    var shortcutAnchor by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(selectedRoute) { shortcutAnchor = null }
 
     Column(
         modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
@@ -165,7 +156,7 @@ internal fun EditorialNavigationBar(
         ) {
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 3.dp)) {
                 // At narrow sizes/large font scale keep every control at least 48dp wide.
-                val split = maxWidth < 292.dp || LocalDensity.current.fontScale > 1.4f
+                val split = maxWidth < 244.dp || LocalDensity.current.fontScale > 1.4f
                 val tabStrip: @Composable () -> Unit = {
                     Row(
                         Modifier.fillMaxWidth().selectableGroup().testTag("editorial_tab_strip")
@@ -203,12 +194,7 @@ internal fun EditorialNavigationBar(
                                 Column(
                                     Modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else 54.dp)
                                         .clip(RoundedCornerShape(21.dp)).testTag("nav_${destination.route}")
-                                        .combinedClickable(
-                                            role = Role.Tab,
-                                            onLongClickLabel = "Open ${destination.title} shortcuts",
-                                            onClick = { latestSelect(destination.route) },
-                                            onLongClick = { shortcutAnchor = destination.route }
-                                        )
+                                        .clickable(role = Role.Tab, onClick = { latestSelect(destination.route) })
                                         .semantics { this.selected = selected }
                                         .padding(vertical = 3.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -235,8 +221,6 @@ internal fun EditorialNavigationBar(
                                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                CareerShortcutMenu(shortcutAnchor == destination.route,
-                                    careerTabShortcuts(destination.route), { shortcutAnchor = null }, onShortcut)
                             }
                         }
                     }
@@ -246,13 +230,7 @@ internal fun EditorialNavigationBar(
                         IconButton(onClick = onSearch, modifier = Modifier.testTag("nav_search").size(48.dp)) {
                             Icon(Icons.Default.Search, contentDescription = "Search career tools", tint = accent)
                         }
-                        Box {
-                            IconButton(onClick = { shortcutAnchor = "quick" }, modifier = Modifier.testTag("nav_shortcuts").size(48.dp)) {
-                                Icon(Icons.Default.ExpandLess, contentDescription = "Expand quick actions", tint = accent)
-                            }
-                            CareerShortcutMenu(shortcutAnchor == "quick", careerTabShortcuts(selectedRoute),
-                                { shortcutAnchor = null }, onShortcut)
-                        }
+
                     }
                 }
                 if (split) {
@@ -267,26 +245,6 @@ internal fun EditorialNavigationBar(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun CareerShortcutMenu(
-    expanded: Boolean,
-    tools: List<CareerTool>,
-    onDismiss: () -> Unit,
-    onNavigate: (String) -> Unit
-) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        Text("Quick actions", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-        tools.forEach { tool ->
-            DropdownMenuItem(
-                text = { Text(tool.title) },
-                onClick = { onDismiss(); onNavigate(tool.route) },
-                modifier = Modifier.testTag("shortcut_${tool.route}")
-            )
         }
     }
 }
@@ -311,7 +269,7 @@ internal fun CareerToolSearchSheet(onDismiss: () -> Unit, onNavigate: (String) -
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
             )
             if (results.isEmpty()) {
-                Text("No matching tools", color = editorialSecondary(),
+                Text(if (query.isBlank()) "Type a tool name" else "No matching tools", color = editorialSecondary(),
                     modifier = Modifier.padding(vertical = 16.dp))
             } else {
                 LazyColumn(Modifier.heightIn(max = 360.dp).testTag("career_search_results")) {
@@ -348,9 +306,9 @@ internal fun CareerDrawerContent(selectedRoute: String, onClose: () -> Unit, onN
                     Icon(Icons.Default.Close, contentDescription = "Close navigation drawer", tint = editorialInk())
                 }
             }
-            Text("Your workspace", modifier = Modifier.padding(vertical = 16.dp),
+            Text("Account & data", modifier = Modifier.padding(vertical = 16.dp),
                 color = editorialSecondary(), style = MaterialTheme.typography.labelLarge)
-            careerTools.forEach { tool ->
+            careerTools.filter { it.route in careerDrawerRoutes }.forEach { tool ->
                 NavigationDrawerItem(
                     label = { Text(tool.title) },
                     selected = selectedRoute == tool.route,

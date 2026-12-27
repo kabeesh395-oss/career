@@ -52,7 +52,7 @@ class EditorialNavigationPolishTest {
     }
 
     @Test
-    fun narrowCompactDockKeepsSixTargetsAtLeast48Dp() {
+    fun narrowCompactDockKeepsFiveTargetsAtLeast48Dp() {
         compose.setContent {
             MaterialTheme {
                 Box(Modifier.width(320.dp)) {
@@ -61,7 +61,7 @@ class EditorialNavigationPolishTest {
             }
         }
         val minimum = with(compose.density) { 48.dp.toPx() } - 1f
-        listOf("nav_dashboard", "nav_resume", "nav_interview", "nav_hub", "nav_search", "nav_shortcuts").forEach { tag ->
+        listOf("nav_dashboard", "nav_resume", "nav_interview", "nav_hub", "nav_search").forEach { tag ->
             val node = compose.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode()
             assertTrue("$tag width: ${node.boundsInRoot.width}", node.boundsInRoot.width >= minimum)
             assertTrue("$tag height: ${node.boundsInRoot.height}", node.boundsInRoot.height >= minimum)
@@ -86,4 +86,16 @@ class EditorialNavigationPolishTest {
         compose.onNodeWithTag("editorial_step_roadmap").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf("career", "audit", "roadmap"), routes) }
     }
+    @Test fun shortStatusLabelStaysOnOneLine() {
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.width(320.dp)) {
+                    com.example.careerpilot.ui.components.StatusBadge("READY", "success")
+                }
+            }
+        }
+        val height = compose.onNodeWithText("READY").fetchSemanticsNode().boundsInRoot.height
+        assertTrue("READY should be one line: $height", height < with(compose.density) { 24.dp.toPx() })
+    }
+
 }

@@ -63,13 +63,7 @@ fun HubScreen(
         HubItem("Opportunities", "Curated positions & tiers", Icons.Default.Stars, "opportunities", WarningAmberLight, WarningAmber.copy(alpha = 0.12f)),
         HubItem("Projects", "Portfolio code artifacts", Icons.Default.Code, "projects", PrimaryBlueLighter, PrimaryBlue.copy(alpha = 0.12f)),
         HubItem("Learning", "Certifications & pathways", Icons.Default.MenuBook, "learning", AccentPurple, AccentPurple.copy(alpha = 0.12f)),
-        HubItem("Applications", "CRM pipeline & stages", Icons.Default.WorkOutline, "applications", AccentCyanLight, AccentCyan.copy(alpha = 0.12f)),
-        HubItem("Export", "PDF & JSON reports", Icons.Default.FileDownload, "export", TextSecondary, BgMuted)
-    )
-
-    val settingsSection = listOf(
-        HubItem("Profile", "Target preferences & background", Icons.Default.Person, "profile", PrimaryBlueLighter, PrimaryBlue.copy(alpha = 0.12f)),
-        HubItem("Integrations", "Sync GitHub, LinkedIn, Cloud", Icons.Default.Sync, "integrations", SuccessGreenLight, SuccessGreen.copy(alpha = 0.12f))
+        HubItem("Applications", "CRM pipeline & stages", Icons.Default.WorkOutline, "applications", AccentCyanLight, AccentCyan.copy(alpha = 0.12f))
     )
 
     LazyColumn(
@@ -87,28 +81,21 @@ fun HubScreen(
             SectionHeader(title = "Career Analysis")
         }
         item {
-            HubGrid(items = careerSection, onNavigate = onNavigate)
+            HubGrid(items = careerSection.filter { it.route in careerHubRoutes }, onNavigate = onNavigate)
         }
 
         item {
             SectionHeader(title = "Practice & Prep")
         }
         item {
-            HubGrid(items = practiceSection, onNavigate = onNavigate)
+            HubGrid(items = practiceSection.filter { it.route in careerHubRoutes }, onNavigate = onNavigate)
         }
 
         item {
             SectionHeader(title = "Portfolio")
         }
         item {
-            HubGrid(items = portfolioSection, onNavigate = onNavigate)
-        }
-
-        item {
-            SectionHeader(title = "Settings")
-        }
-        item {
-            HubGrid(items = settingsSection, onNavigate = onNavigate)
+            HubGrid(items = portfolioSection.filter { it.route in careerHubRoutes }, onNavigate = onNavigate)
         }
     }
 }
@@ -181,7 +168,7 @@ private fun HubGridItem(
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = TextPrimary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(2.dp))

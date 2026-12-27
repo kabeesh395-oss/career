@@ -287,8 +287,11 @@ private fun IdleFilePickerDropZone(
             }
         }
 
-        // Fast-Track Sample Resumes Row
-        GlassCard(
+        var showExamples by remember { mutableStateOf(false) }
+        TextButton(onClick = { showExamples = !showExamples }, modifier = Modifier.testTag("toggle_resume_examples").heightIn(min = 48.dp)) {
+            Text(if (showExamples) "Hide practice examples" else "Practice with an example")
+        }
+        if (showExamples) GlassCard(
             modifier = Modifier.fillMaxWidth(),
             borderColor = BorderSubtle
         ) {
@@ -299,13 +302,13 @@ private fun IdleFilePickerDropZone(
             ) {
                 Column {
                     Text(
-                        text = "1-Tap Preloaded Candidate Resumes",
+                        text = "Fictional practice resumes",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Test PDF parsing and resume text analysis without uploading files",
+                        text = "Selecting an example loads fictional data into your profile.",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextMuted
                     )
@@ -372,7 +375,7 @@ private fun IdleFilePickerDropZone(
                             }
 
                             Text(
-                                text = "Load PDF",
+                                text = "Load example",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = PrimaryBlueGlow
@@ -382,32 +385,14 @@ private fun IdleFilePickerDropZone(
                 }
             }
 
-            if (onSwitchToRawText != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                TextButton(
-                    onClick = onSwitchToRawText,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 44.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.EditNote,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = AccentCyan
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Or paste raw resume text manually",
-                        color = AccentCyan,
-                        fontSize = 12.sp
-                    )
-                }
+        }
+        if (onSwitchToRawText != null) {
+            TextButton(onClick = onSwitchToRawText, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Paste resume text")
             }
         }
     }
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 // STATE 2: ACTIVE DRAG-OVER STATE
 // ─────────────────────────────────────────────────────────────────────────────

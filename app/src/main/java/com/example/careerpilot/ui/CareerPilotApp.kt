@@ -266,17 +266,6 @@ fun CareerPilotApp(
                             actions = {
                                 if (isDashboard) {
                                     IconButton(
-                                        onClick = { viewModel.triggerCloudSync() },
-                                        modifier = Modifier.testTag("topbar_sync_btn")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.CloudSync,
-                                            contentDescription = "Cloud Sync",
-                                            tint = SuccessGreen,
-                                            modifier = Modifier.size(Dimens.IconLg)
-                                        )
-                                    }
-                                    IconButton(
                                         onClick = {
                                             navController.navigate(Screen.Profile.route) {
                                                 launchSingleTop = true
@@ -302,8 +291,7 @@ fun CareerPilotApp(
                         selectedRoute = if (hubChildRoutes.contains(currentRoute)) Screen.Hub.route else currentRoute,
                         onSelect = ::selectPrimary,
                         compact = compact.value,
-                        onSearch = { showToolSearch = true },
-                        onShortcut = ::openTool
+                        onSearch = { showToolSearch = true }
                     )
                 },
             snackbarHost = { SnackbarHost(snackbarHostState) }
