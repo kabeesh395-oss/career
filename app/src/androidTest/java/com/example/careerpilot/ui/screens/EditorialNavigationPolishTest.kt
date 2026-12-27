@@ -119,7 +119,24 @@ class EditorialNavigationPolishTest {
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             val layout = layouts.single()
             assertEquals("$label must remain one line", 1, layout.lineCount)
-            assertTrue("$label must fit without clipping: size=${layout.size}, width=${layout.multiParagraph.width}, height=${layout.multiParagraph.height}, overflowWidth=${layout.didOverflowWidth}, overflowHeight=${layout.didOverflowHeight}", !layout.hasVisualOverflow)
+            // MultiParagraph.width can be the available paragraph width, not
+            // the actual glyph extent. At 420 dpi, the prior failure reported
+            // 210px (exactly the 80dp content constraint) for a 90px READY node.
+            // Check every rendered character and line end instead: this fails
+            // for real clipping or ellipsis without mistaking empty paragraph space for text.
+            val details = "size=${layout.size}, paragraph=${layout.multiParagraph.width}x${layout.multiParagraph.height}, density=${layout.layoutInput.density}, font=${layout.layoutInput.style.fontSize}, constraints=${layout.layoutInput.constraints}"
+            assertEquals("$label full text must be visible: $details", label.length, layout.getLineEnd(0, visibleEnd = true))
+            assertTrue("$label must not be ellipsized: $details", !layout.isLineEllipsized(0))
+            assertTrue("$label must fit vertically: $details", !layout.didOverflowHeight)
+            val pixelTolerance = 1f // paragraph/layout pixel rounding only
+            for (index in label.indices) {
+                val bounds = layout.getBoundingBox(index)
+                assertTrue("$label character $index outside visible text: $bounds; $details",
+                    bounds.left >= -pixelTolerance &&
+                    bounds.right <= layout.size.width + pixelTolerance &&
+                    bounds.top >= -pixelTolerance &&
+                    bounds.bottom <= layout.size.height + pixelTolerance)
+            }
         }
     }
 
