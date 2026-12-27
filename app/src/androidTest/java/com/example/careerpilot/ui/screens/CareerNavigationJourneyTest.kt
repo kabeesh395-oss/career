@@ -195,8 +195,8 @@ class CareerNavigationJourneyTest {
         compose.onNodeWithTag("browse_resume_files_button").assertIsDisplayed()
         compose.onNodeWithText("Fictional practice resumes").assertDoesNotExist()
         compose.onNodeWithText("Load example").assertDoesNotExist()
-        compose.onNodeWithTag("toggle_resume_examples").performScrollTo().performClick()
-        compose.onNodeWithText("Fictional practice resumes").assertExists()
+        compose.onNodeWithTag("toggle_resume_examples").assertDoesNotExist()
+        compose.onNodeWithText("1-Tap Preloaded Candidate Resumes").assertDoesNotExist()
     }
 
 }

@@ -36,8 +36,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.careerpilot.data.repository.ResumeParser
-import com.example.careerpilot.data.repository.SamplePdfResume
 import com.example.careerpilot.ui.theme.*
 import com.example.careerpilot.ui.viewmodel.CareerViewModel
 import com.example.careerpilot.ui.viewmodel.ResumeUploadState
@@ -93,10 +91,6 @@ fun ResumeFilePickerDropZone(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             filePickerLauncher.launch("application/pdf")
                         },
-                        onSelectSample = { sample ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.importResumeFromSamplePdf(sample)
-                        },
                         onSwitchToRawText = onSwitchToRawText
                     )
                 }
@@ -147,10 +141,6 @@ fun ResumeFilePickerDropZone(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             filePickerLauncher.launch("application/pdf")
                         },
-                        onSelectSample = { sample ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.importResumeFromSamplePdf(sample)
-                        },
                         onSwitchToRawText = onSwitchToRawText
                     )
                 }
@@ -167,7 +157,6 @@ private fun IdleFilePickerDropZone(
     isHovering: Boolean,
     onHoverChange: (Boolean) -> Unit,
     onPickFile: () -> Unit,
-    onSelectSample: (SamplePdfResume) -> Unit,
     onSwitchToRawText: (() -> Unit)?
 ) {
     val scaleAnim by animateFloatAsState(
@@ -287,105 +276,6 @@ private fun IdleFilePickerDropZone(
             }
         }
 
-        var showExamples by remember { mutableStateOf(false) }
-        TextButton(onClick = { showExamples = !showExamples }, modifier = Modifier.testTag("toggle_resume_examples").heightIn(min = 48.dp)) {
-            Text(if (showExamples) "Hide practice examples" else "Practice with an example")
-        }
-        if (showExamples) GlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            borderColor = BorderSubtle
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Fictional practice resumes",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "Selecting an example loads fictional data into your profile.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Default.Bolt,
-                    contentDescription = null,
-                    tint = WarningAmber,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ResumeParser.SAMPLE_PDF_RESUMES.forEach { sample ->
-                    Surface(
-                        onClick = { onSelectSample(sample) },
-                        color = BgSurfaceElevated,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, BorderSubtle),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(DangerRed.copy(alpha = 0.15f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.PictureAsPdf,
-                                        contentDescription = null,
-                                        tint = DangerRed,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Column {
-                                    Text(
-                                        text = sample.title,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextPrimary
-                                    )
-                                    Text(
-                                        text = "${sample.fileName} • ${sample.fileSizeFormatted} • ${sample.pageCount} pgs",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TextSecondary
-                                    )
-                                }
-                            }
-
-                            Text(
-                                text = "Load example",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryBlueGlow
-                            )
-                        }
-                    }
-                }
-            }
-
-        }
         if (onSwitchToRawText != null) {
             TextButton(onClick = onSwitchToRawText, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text("Paste resume text")
@@ -913,7 +803,6 @@ private fun ErrorUploadDropZone(
     state: ResumeUploadState.Error,
     onRetry: () -> Unit,
     onPickNewFile: () -> Unit,
-    onSelectSample: (SamplePdfResume) -> Unit,
     onSwitchToRawText: (() -> Unit)?
 ) {
     Surface(
