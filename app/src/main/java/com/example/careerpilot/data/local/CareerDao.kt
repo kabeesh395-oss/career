@@ -43,7 +43,21 @@ interface CareerDao {
     suspend fun insertUserSkills(skills: List<UserSkill>)
 
     @Transaction
-    suspend fun mergeOwnedCloudSkills(userId: String, candidates: List<UserSkill>): Int {
+    suspend fun mergeResumeDetails(
+        userId: String,
+        skills: List<UserSkill>,
+        fillMissing: (UserProfile) -> UserProfile
+    ): UserProfile {
+        val current = getUserProfile(userId) ?: UserProfile(id = userId)
+        val merged = fillMissing(current)
+        require(merged.id == userId && skills.all { it.userId == userId })
+        insertOrUpdateProfile(merged)
+        mergeMissingOwnedSkills(userId, skills)
+        return merged
+    }
+
+    @Transaction
+    suspend fun mergeMissingOwnedSkills(userId: String, candidates: List<UserSkill>): Int {
         val seen = getUserSkills(userId)
             .map { it.skillName.trim().lowercase(Locale.ROOT) }.toMutableSet()
         val newRows = candidates.filter { candidate ->

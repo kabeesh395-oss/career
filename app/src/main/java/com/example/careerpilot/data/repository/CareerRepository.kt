@@ -445,6 +445,35 @@ class CareerRepository(
         userIdProvider() == expectedUid
     }
 
+    /** Merge the same way for PDF and paste. Never upsert a resume mention over a rated skill. */
+    suspend fun importResume(
+        parsed: ParsedResumeData,
+        filename: String,
+        expectedOwner: String,
+        fromPdf: Boolean
+    ): ResumeAudit = withContext(Dispatchers.IO) {
+        require(expectedOwner == currentProfileOwner()) { "The profile workspace changed." }
+        require(parsed.rawText.isNotBlank()) { "No resume text to import." }
+        // Model-generated fields can be previewed, but only source evidence fills profile gaps.
+        val facts = if (parsed.aiParsed) ResumeParser.parseResumeText(parsed.rawText) else parsed
+        val skills = ResumeParser.supportedSkills(parsed.rawText, parsed.skillsDetected).map { name ->
+            UserSkill(
+                userId = expectedOwner,
+                skillName = name,
+                category = if (fromPdf) "PDF Extracted" else "Imported Skills",
+                proficiencyLevel = 1, // Lowest supported level until the user rates it.
+                verified = false,
+                source = if (fromPdf) "pdf_parsed" else "resume_parsed"
+            )
+        }
+        val profile = dao.mergeResumeDetails(expectedOwner, skills) { saved ->
+            require(expectedOwner == currentProfileOwner()) { "The profile workspace changed." }
+            facts.fillMissingProfileFields(saved)
+        }
+        recalibrateSkillGaps(profile.targetRole, expectedOwner)
+        analyzeResumeText(parsed.rawText, filename, expectedOwner)
+    }
+
     suspend fun updateProfile(profile: UserProfile) = withContext(Dispatchers.IO) {
         val uid = requireNotNull(currentProfileOwner()) { "Sign in to save a profile on this installation." }
         require(profile.id == uid) { "The profile workspace changed. Reopen the active profile before saving." }

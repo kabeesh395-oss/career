@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.careerpilot.data.model.UserProfile
 import com.example.careerpilot.data.model.UserSkill
 import com.example.careerpilot.data.repository.CareerRepository
+import com.example.careerpilot.data.repository.ResumeParser
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -16,6 +17,56 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CareerProfileReadinessTest {
+    @Test
+    fun pasteAndPdfImportPreserveRatingsAndRejectAChangedOwner() = runBlocking<Unit> {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java).build()
+        try {
+            val dao = db.careerDao()
+            val owner = "local-test"
+            val user = MutableStateFlow<String?>(null)
+            val repo = CareerRepository(dao, user, { user.value }, offlineCareerOwner = owner)
+            val profile = UserProfile(id = owner, fullName = "M K", email = "mk@example.org",
+                targetRole = "Designer", headline = "Student", bio = "My bio", education = "B.Tech", experienceYears = 2f)
+            dao.insertOrUpdateProfile(profile)
+            dao.insertUserSkill(UserSkill(userId = owner, skillName = "kOtLiN", category = "Programming",
+                proficiencyLevel = 2, verified = true, source = "assessment"))
+            val original = dao.getUserSkills(owner).single()
+            val other = "other-owner"
+            dao.insertUserSkill(original.copy(id = 0, userId = other, skillName = "JavaScript", proficiencyLevel = 5))
+            val otherSkill = dao.getUserSkills(other).single()
+            val text = "SKILLS\nKotlin, JavaScript\nPROJECTS\nGoogle Maps integration"
+            val parsed = ResumeParser.parseResumeText(text)
+            repo.importResume(parsed, "paste.txt", owner, fromPdf = false)
+            val imported = dao.getUserSkills(owner).single { it.skillName == "JavaScript" }
+            assertFalse(imported.verified)
+            assertEquals(1, imported.proficiencyLevel)
+            assertEquals(original, dao.getUserSkills(owner).single { it.id == original.id })
+            assertEquals(profile, dao.getUserProfile(owner))
+
+            repo.addOrUpdateUserSkill(imported.copy(proficiencyLevel = 3, source = "self_reported"), owner)
+            val edited = dao.getUserSkills(owner).toSet()
+            assertEquals(2, edited.size)
+            assertEquals(3, edited.single { it.skillName == "JavaScript" }.proficiencyLevel)
+            val suggested = parsed.copy(aiParsed = true, email = "guess@example.org",
+                skillsDetected = listOf("Go", "Java", "JavaScript", "Kotlin", "Kafka"))
+            repo.importResume(suggested, "retry.pdf", owner, fromPdf = true)
+            assertEquals(edited, dao.getUserSkills(owner).toSet())
+            assertEquals(profile, dao.getUserProfile(owner))
+            assertEquals(text, dao.getLatestResumeAudit(owner)?.rawText)
+            assertEquals("retry.pdf", dao.getLatestResumeAudit(owner)?.filename)
+
+            user.value = other
+            try {
+                repo.importResume(parsed, "stale.pdf", owner, fromPdf = true)
+                fail("A late result must not write to a different workspace")
+            } catch (_: IllegalArgumentException) {}
+            assertEquals(listOf(otherSkill), dao.getUserSkills(other))
+            assertNull(dao.getUserProfile(other))
+            assertNull(dao.getLatestResumeAudit(other))
+            assertEquals(2, dao.getResumeAudits(owner).size)
+        } finally { db.close() }
+    }
+
     @Test
     fun savedResumeAndReadinessUseTheSameMeasurementEvidence() = runBlocking<Unit> {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java).build()
@@ -156,8 +207,8 @@ class CareerProfileReadinessTest {
                 existing.copy(skillName = "Compose", proficiencyLevel = 3),
                 existing.copy(skillName = " compose ", proficiencyLevel = 4),
                 existing.copy(userId = "owner-b", skillName = "Not owner A"))
-            assertEquals(1, dao.mergeOwnedCloudSkills("owner-a", rows))
-            assertEquals(0, dao.mergeOwnedCloudSkills("owner-a", rows))
+            assertEquals(1, dao.mergeMissingOwnedSkills("owner-a", rows))
+            assertEquals(0, dao.mergeMissingOwnedSkills("owner-a", rows))
             assertEquals(2, dao.getUserSkills("owner-a").size)
             assertEquals(2, dao.getUserSkills("owner-a").first { it.skillName == "Kotlin" }.proficiencyLevel)
             assertEquals(1, dao.getUserSkills("owner-b").size)

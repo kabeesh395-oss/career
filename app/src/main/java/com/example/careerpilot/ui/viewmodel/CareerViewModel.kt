@@ -1195,45 +1195,16 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                         parsedData = parsed,
                         isAiEnhanced = parsed.aiParsed
                     )
-                    val currentProfile = repository.profileSnapshotForOwner(expectedOwner)
-                    _uploadedPdfInfo.value = pdfInfo
-                    val updatedProfile = currentProfile.copy(
-                        fullName = parsed.profileNameOrExisting(currentProfile.fullName),
-                        email = parsed.email,
-                        targetRole = parsed.targetRole,
-                        headline = parsed.headline,
-                        bio = parsed.bio,
-                        education = parsed.education,
-                        experienceYears = parsed.experienceYears
-                    )
-                    repository.updateProfile(updatedProfile)
-
-                    parsed.skillsDetected.forEach { skillName ->
-                        repository.addOrUpdateUserSkill(
-                            UserSkill(
-                                skillName = skillName,
-                                category = "PDF Extracted",
-                                proficiencyLevel = 4,
-                                verified = false,
-                                source = "pdf_parsed"
-                            ), expectedOwner = expectedOwner
-                        )
-                    }
-
-                    repository.analyzeResumeText(
-                        rawText = parsed.rawText,
-                        filename = result.fileName,
-                        expectedOwner = expectedOwner
-                    )
+                    repository.importResume(parsed, result.fileName, expectedOwner, fromPdf = true)
                     if (repository.currentProfileOwner() != expectedOwner) return@launch
-                    repository.recalibrateAudit(expectedOwner)
+                    _uploadedPdfInfo.value = pdfInfo
                     refreshNextBestAction()
                     
                     _resumeUploadState.value = ResumeUploadState.Success(
                         info = pdfInfo,
                         message = "PDF '${result.fileName}' parsed. Resume fit estimate updated."
                     )
-                    _userMessage.value = "PDF '${result.fileName}' uploaded and parsed successfully. Resume fit estimate updated."
+                    _userMessage.value = "PDF imported. Saved details kept. New skills start at level 1."
                 } else {
                     val errMsg = result.errorMessage ?: "Could not extract text. Ensure file is not scanned-image only."
                     _resumeUploadState.value = ResumeUploadState.Error(
@@ -1284,45 +1255,15 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     parsedData = parsed,
                     isAiEnhanced = parsed.aiParsed
                 )
-                val currentProfile = repository.profileSnapshotForOwner(expectedOwner)
-                _uploadedPdfInfo.value = pdfInfo
-                val updatedProfile = currentProfile.copy(
-                    fullName = parsed.profileNameOrExisting(currentProfile.fullName),
-                    email = parsed.email,
-                    targetRole = parsed.targetRole,
-                    headline = parsed.headline,
-                    bio = parsed.bio,
-                    education = parsed.education,
-                    experienceYears = parsed.experienceYears
-                )
-                repository.updateProfile(updatedProfile)
-
-                parsed.skillsDetected.forEach { skillName ->
-                    repository.addOrUpdateUserSkill(
-                        UserSkill(
-                            skillName = skillName,
-                            category = "PDF Extracted",
-                            proficiencyLevel = 4,
-                            verified = false,
-                            source = "sample_pdf"
-                        ), expectedOwner = expectedOwner
-                    )
-                }
-
-                repository.analyzeResumeText(
-                    rawText = parsed.rawText,
-                    filename = sample.fileName,
-                    expectedOwner = expectedOwner
-                )
+                // A sample is a preview, never the user's profile, skills or audit history.
                 if (repository.currentProfileOwner() != expectedOwner) return@launch
-                repository.recalibrateAudit(expectedOwner)
-                refreshNextBestAction()
+                _uploadedPdfInfo.value = pdfInfo
 
                 _resumeUploadState.value = ResumeUploadState.Success(
                     info = pdfInfo,
                     message = "Sample candidate '${sample.fileName}' loaded successfully."
                 )
-                _userMessage.value = "Sample PDF '${sample.fileName}' loaded and analyzed. Resume fit estimate updated."
+                _userMessage.value = "Sample preview only. Your profile and resume history are unchanged."
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1354,27 +1295,10 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             _isAnalyzing.value = true
             try {
                 val parsed = ResumeParser.parseResumeWithAi(rawText)
-                val currentProfile = repository.profileSnapshotForOwner(expectedOwner)
-                repository.updateProfile(currentProfile.copy(
-                    fullName = parsed.profileNameOrExisting(currentProfile.fullName),
-                    email = parsed.email,
-                    targetRole = parsed.targetRole,
-                    headline = parsed.headline,
-                    bio = parsed.bio,
-                    education = parsed.education,
-                    experienceYears = parsed.experienceYears
-                ))
-                parsed.skillsDetected.forEach { skillName ->
-                    repository.addOrUpdateUserSkill(
-                        UserSkill(skillName = skillName, category = "Imported Skills", proficiencyLevel = 4,
-                            verified = false, source = "resume_parsed"), expectedOwner = expectedOwner
-                    )
-                }
-                repository.analyzeResumeText(rawText = parsed.rawText, filename = "Imported_Resume.txt",
-                    expectedOwner = expectedOwner)
+                repository.importResume(parsed, "Imported_Resume.txt", expectedOwner, fromPdf = false)
                 if (repository.currentProfileOwner() == expectedOwner) {
                     refreshNextBestAction()
-                    _userMessage.value = "Resume successfully imported and parsed."
+                    _userMessage.value = "Resume imported. Saved details kept. New skills start at level 1."
                 }
             } catch (e: CancellationException) {
                 throw e

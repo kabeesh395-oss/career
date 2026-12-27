@@ -275,7 +275,7 @@ class FirestoreSyncManager(
             if (cloudSkills.isNotEmpty()) {
                 owner.requireCurrentUid()
                 // Preserve the account's local edited skills and merge only missing names.
-                outcome.downloaded += targetDao.mergeOwnedCloudSkills(userId, cloudSkills)
+                outcome.downloaded += targetDao.mergeMissingOwnedSkills(userId, cloudSkills)
             }
         }
     }
