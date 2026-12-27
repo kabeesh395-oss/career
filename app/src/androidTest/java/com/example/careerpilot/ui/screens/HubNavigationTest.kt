@@ -17,7 +17,7 @@ class HubNavigationTest {
     val compose = createComposeRule()
 
     @Test
-    fun cardsOpenTheirOwnRoutesIncludingTheUnpairedCard() {
+    fun allHubCardsOpenTheirOwnUniqueRoutes() {
         val routes = mutableListOf<String>()
         compose.setContent {
             MaterialTheme {
@@ -25,14 +25,31 @@ class HubNavigationTest {
             }
         }
 
-        for (route in listOf("career", "roadmap", "export", "profile", "integrations")) {
+        val expected = listOf("career", "roadmap", "market", "audit", "sandbox", "sprints", "peers", "negotiator", "opportunities", "projects", "learning", "applications")
+        for (route in expected) {
             val tag = "hub_item_" + route
             compose.onNodeWithTag("hub_list_test").performScrollToNode(hasTestTag(tag))
             compose.onNodeWithTag(tag).performClick()
         }
 
         compose.runOnIdle {
-            assertEquals(listOf("career", "roadmap", "export", "profile", "integrations"), routes)
+            assertEquals(expected, routes)
         }
+    }
+    @Test
+    fun drawerOwnsExportAndIntegrationsWithoutPrimaryOrHubDuplicates() {
+        val routes = mutableListOf<String>()
+        compose.setContent {
+            MaterialTheme {
+                CareerDrawerContent(selectedRoute = "dashboard", onClose = {}, onNavigate = { routes.add(it) })
+            }
+        }
+
+        compose.onNodeWithTag("drawer_export").performClick()
+        compose.onNodeWithTag("drawer_integrations").performClick()
+        for (route in careerHubRoutes + destinations.map { it.route } + "profile") {
+            compose.onNodeWithTag("drawer_$route").assertDoesNotExist()
+        }
+        compose.runOnIdle { assertEquals(listOf("export", "integrations"), routes) }
     }
 }

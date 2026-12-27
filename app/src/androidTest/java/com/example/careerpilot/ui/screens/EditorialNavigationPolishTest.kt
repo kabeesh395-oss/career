@@ -22,6 +22,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -89,13 +93,23 @@ class EditorialNavigationPolishTest {
     @Test fun shortStatusLabelStaysOnOneLine() {
         compose.setContent {
             MaterialTheme {
-                Box(Modifier.width(320.dp)) {
+                Column(Modifier.width(96.dp)) {
                     com.example.careerpilot.ui.components.StatusBadge("READY", "success")
+                    com.example.careerpilot.ui.components.StatusBadge("ACTIVE", Color.Green)
                 }
             }
         }
-        val height = compose.onNodeWithText("READY").fetchSemanticsNode().boundsInRoot.height
-        assertTrue("READY should be one line: $height", height < with(compose.density) { 24.dp.toPx() })
+        // Measure the actual text layout, not its semantics bounds: inherited
+        // line height and density can make a single line taller than 24 dp.
+        for (label in listOf("READY", "ACTIVE")) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(label, useUnmergedTree = true)
+                .assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals("$label must remain one line", 1, layout.lineCount)
+            assertTrue("$label must fit without clipping", !layout.hasVisualOverflow)
+        }
     }
 
 }
