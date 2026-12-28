@@ -1,5 +1,6 @@
 package com.example.careerpilot.ui.screens
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -13,9 +14,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.careerpilot.MainActivity
+import com.example.careerpilot.data.remote.freeai.OpenRouterFreeClient
 import com.example.careerpilot.ui.viewmodel.CareerViewModel
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
@@ -52,6 +56,42 @@ class CareerSafeControlsJourneyTest {
         compose.onNodeWithText("Delete Account").assertDoesNotExist()
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithTag("profile_screen_list").assertExists()
+    }
+
+    @Test
+    fun twoSavedAnswersFinishPracticeAndShowFullProgressInHistory() {
+        awaitOfflineHome()
+        assumeFalse("Keep this journey offline.", OpenRouterFreeClient.hasValidApiKey())
+        val model = compose.runOnIdle { ViewModelProvider(compose.activity)[CareerViewModel::class.java] }
+        compose.onNodeWithTag("nav_interview").performClick()
+        val list = compose.onNodeWithTag("interview_screen_list")
+        list.performScrollToNode(hasTestTag("start_interview_button"))
+        compose.onNodeWithTag("start_interview_button").performClick()
+        val session = compose.runOnIdle { checkNotNull(model.activeInterviewSession.value) }
+        assertEquals(2, session.totalQuestions)
+
+        fun submit(text: String, count: Int) {
+            list.performScrollToNode(hasTestTag("interview_answer_input"))
+            compose.onNodeWithTag("interview_answer_input").performClick().performTextInput(text)
+            Espresso.closeSoftKeyboard()
+            list.performScrollToNode(hasTestTag("submit_answer_button"))
+            compose.onNodeWithTag("submit_answer_button").performClick()
+            compose.waitUntil(timeoutMillis = 15_000) {
+                !model.isAnalyzing.value && model.interviews.value.any {
+                    it.id == session.id && it.completedQuestions == count && it.totalQuestions == 2
+                }
+            }
+        }
+        submit("Cache popular reads with a short expiry.", 1)
+        assertEquals("in_progress", model.interviews.value.single { it.id == session.id }.status)
+        submit("Use a lock to refresh the cache once.", 2)
+        assertEquals("completed", model.interviews.value.single { it.id == session.id }.status)
+        list.performScrollToNode(hasTestTag("end_interview_button"))
+        compose.onNodeWithText("Complete").assertIsDisplayed()
+        compose.onNodeWithTag("end_interview_button").assertTextContains("Done").performClick()
+        val progressTag = "interview_progress_${session.id}"
+        list.performScrollToNode(hasTestTag(progressTag))
+        compose.onNodeWithTag(progressTag).assertIsDisplayed().assertTextContains("2/2 Questions", substring = true)
     }
 
     @Test

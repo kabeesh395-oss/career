@@ -1,6 +1,7 @@
 package com.example.careerpilot.data.repository
 
 import com.example.careerpilot.data.model.ConversationMessage
+import com.example.careerpilot.data.model.InterviewSession
 import com.example.careerpilot.data.model.ProbingChallenge
 import com.example.careerpilot.data.remote.freeai.OpenRouterFreeClient
 import kotlinx.coroutines.Dispatchers
@@ -9,6 +10,24 @@ import org.json.JSONObject
 import java.util.UUID
 
 object ConversationalInterviewEngine {
+    // The opening answer triggers one follow-up. Its reply is final, even offline.
+    private const val QUESTION_COUNT = 2
+    private const val SESSION_SUMMARY = "Conversational interview practice session."
+
+    internal fun newSession(roleTarget: String, difficulty: String) = InterviewSession(
+        id = "session_${UUID.randomUUID()}",
+        roleTarget = roleTarget,
+        difficulty = difficulty,
+        totalQuestions = QUESTION_COUNT,
+        feedbackSummary = SESSION_SUMMARY
+    )
+
+    // Older conversational sessions inherited the four-question default. Correct
+    // their label only, without rewriting saved answers or other interview types.
+    internal fun historyQuestionCount(session: InterviewSession): Int =
+        if (session.totalQuestions == 4 && session.feedbackSummary == SESSION_SUMMARY &&
+            session.completedQuestions in 0..QUESTION_COUNT
+        ) QUESTION_COUNT else session.totalQuestions
 
     val PROBING_CATALOG = listOf(
         ProbingChallenge(
