@@ -1217,7 +1217,7 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
                         label = { Text("Job Description Text") },
                         minLines = 4,
                         maxLines = 8,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().testTag("custom_jd_text"),
                         isError = customJdText.isNotBlank() && terms.isEmpty()
                     )
                     Text(when {

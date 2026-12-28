@@ -188,6 +188,23 @@ class CareerNavigationJourneyTest {
         val restored = compose.onNodeWithTag("editorial_dock").fetchSemanticsNode().boundsInRoot.height
         assertTrue("Dock expands when scrolling back", restored > compact)
     }
+    @Test fun jobPreviewRequiresSkillsOutsideContactAddresses() {
+        home()
+        compose.onNodeWithTag("nav_resume").performClick()
+        compose.onNodeWithText("Job Matcher").performClick()
+        compose.onNodeWithTag("paste_jd").performClick()
+        val field = compose.onNodeWithTag("custom_jd_text")
+        field.performScrollTo().performClick().performTextInput("Apply to java@go.example")
+        Espresso.closeSoftKeyboard()
+        compose.onNodeWithText("Compute Match").assertIsNotEnabled()
+        compose.onNodeWithText("No supported skills found. Include specific tools or technologies.")
+            .performScrollTo().assertIsDisplayed()
+        field.performScrollTo().performTextReplacement("Kotlin. Apply to java@go.example")
+        Espresso.closeSoftKeyboard()
+        compose.onNodeWithText("Detected skills · Kotlin").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Compute Match").assertIsEnabled()
+    }
+
     @Test fun uploadStartsWithoutPreloadedExampleFiles() {
         home()
         compose.onNodeWithTag("nav_resume").performClick()

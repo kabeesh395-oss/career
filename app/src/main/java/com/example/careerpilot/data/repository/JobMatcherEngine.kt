@@ -16,7 +16,7 @@ object JobMatcherEngine {
     )
 
     internal fun extractSkills(text: String): List<String> {
-        val corpus = text.lowercase()
+        val corpus = skillEvidenceText(text)
         return supportedSkills.filter { skill ->
             val term = skill.lowercase()
             containsKeyword(corpus, term) || isFuzzySkillMatch(term, corpus)
@@ -134,7 +134,7 @@ object JobMatcherEngine {
         latestResume: ResumeAudit?
     ): JobMatchResult {
         // Collect candidate signal corpus
-        val candidateCorpus = buildString {
+        val candidateCorpus = skillEvidenceText(buildString {
             append(" ")
             // Names, target roles and generated gap advice aren't experience.
             skills.forEach { s ->
@@ -146,7 +146,7 @@ object JobMatcherEngine {
             if (latestResume != null) {
                 append("${latestResume.rawText}")
             }
-        }.lowercase()
+        })
 
         // 1. Check Required Keywords
         val matchedRequired = mutableListOf<String>()

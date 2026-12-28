@@ -139,6 +139,28 @@ class CareerProfileReadinessTest {
     }
 
     @Test
+    fun jobMatchIgnoresResumeEmailButKeepsTheOriginalContact() = runBlocking<Unit> {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java).build()
+        try {
+            val dao = db.careerDao()
+            val user = MutableStateFlow<String?>(null)
+            val owner = "local-test"
+            val repo = CareerRepository(dao, user, { user.value }, offlineCareerOwner = owner)
+            val text = "SKILLS\nKotlin\nContact: java@go.example"
+            val audit = repo.importResume(ResumeParser.parseResumeText(text), "resume.txt", owner, fromPdf = false)
+            assertEquals("Kotlin", audit.skillsDetected)
+            assertEquals(text, dao.getLatestResumeAudit(owner)?.rawText)
+            assertEquals("java@go.example", dao.getUserProfile(owner)?.email)
+
+            val match = repo.analyzeCustomJobDescription("Company", "Developer", "Junior", 0f,
+                "Kotlin, Java and Go. Send applications to git@aws.example")
+            assertEquals(listOf("Kotlin"), match.matchedKeywords)
+            assertEquals(setOf("Java", "Go"), match.missingRequiredKeywords.toSet())
+            assertEquals(match.matchedKeywords, repo.recalculateJobMatch(match.jobPostingId).matchedKeywords)
+        } finally { db.close() }
+    }
+
+    @Test
     fun customMatchesUseOnlyTheirOwnWorkspaceAndActualSkills() = runBlocking<Unit> {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()

@@ -750,7 +750,7 @@ class CareerRepository(
     ): ResumeAudit = withContext(Dispatchers.IO) {
         val uid = requireNotNull(expectedOwner) { "Sign in before saving resume analysis." }
         require(uid == currentAuditOwner()) { "The resume workspace changed before saving." }
-        val lower = rawText.lowercase()
+        val lower = skillEvidenceText(rawText)
         val profile = dao.getUserProfile(uid)
         val targetRole = profile?.targetRole ?: "Full Stack Engineer"
 

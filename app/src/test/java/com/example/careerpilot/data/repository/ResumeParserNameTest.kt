@@ -5,6 +5,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ResumeParserNameTest {
+    @Test fun contactAddressesDoNotBecomeJobRequirementsOrJoinPhrases() {
+        val contact = "Apply to <Java+AWS@go.example> or git@example.org"
+        assertEquals(emptyList<String>(), JobMatcherEngine.extractSkills(contact))
+        assertEquals(listOf("Kotlin"), JobMatcherEngine.extractSkills("Kotlin. $contact"))
+        assertEquals(emptyList<String>(), JobMatcherEngine.extractSkills("Machine java@go.example Learning"))
+        assertEquals(listOf("Java", "Go"), JobMatcherEngine.extractSkills("Java and Go. $contact"))
+    }
+
     @Test fun partialResumeDoesNotResetEditedProfileFields() {
         val saved = UserProfile(id = "local", fullName = "R K", email = "rk@example.org",
             headline = "Student", bio = "My own bio", targetRole = "Android Engineer",

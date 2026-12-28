@@ -56,6 +56,12 @@ data class SamplePdfResume(
     val rawContent: String
 )
 
+private val emailRegex = Regex("""(?<![a-zA-Z0-9._%+-])[a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9.-]{1,253}\.[a-zA-Z]{2,63}\b""")
+
+// Keep contact addresses in the source, but never count their parts as skills.
+// A non-space separator prevents "Machine <email> Learning" becoming a phrase.
+internal fun skillEvidenceText(text: String): String = emailRegex.replace(text, "@").lowercase()
+
 object ResumeParser {
 
     private val KNOWN_TECH_SKILLS = listOf(
@@ -67,10 +73,8 @@ object ResumeParser {
         "PyTorch", "TensorFlow", "Scikit-Learn", "Spark", "Airflow", "Hadoop", "KMP", "Coil"
     )
 
-    private val emailRegex = Regex("""(?<![a-zA-Z0-9._%+-])[a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9.-]{1,253}\.[a-zA-Z]{2,63}\b""")
-
     internal fun supportedSkills(rawText: String, suggestions: List<String> = emptyList()): List<String> {
-        val corpus = emailRegex.replace(rawText, " ").lowercase()
+        val corpus = skillEvidenceText(rawText)
         return (KNOWN_TECH_SKILLS + suggestions.take(64)).asSequence()
             .map { it.trim() }
             .filter { it.length in 1..80 && it.any(Char::isLetter) && '\n' !in it && '\r' !in it }
@@ -173,7 +177,7 @@ object ResumeParser {
 
         // Extract Role
         var role = "Not detected"
-        val lowerText = emailRegex.replace(rawText, " ").lowercase()
+        val lowerText = skillEvidenceText(rawText)
         fun mentions(word: String) = JobMatcherEngine.containsKeyword(lowerText, word)
         when {
             mentions("mobile") || mentions("android") || mentions("ios") -> role = "Mobile Engineer"
@@ -188,7 +192,7 @@ object ResumeParser {
         // Extract Education
         var education = "Not detected"
         for (line in lines) {
-            val l = emailRegex.replace(line, " ").lowercase()
+            val l = skillEvidenceText(line)
             if (l.contains("bachelor") || l.contains("b.s.") || l.contains("b.tech") || l.contains("b.e.") ||
                 l.contains("master") || l.contains("m.s.") || l.contains("m.tech") || l.contains("ph.d") ||
                 l.contains("university") || l.contains("college") || l.contains("institute") || l.contains("degree") ||
