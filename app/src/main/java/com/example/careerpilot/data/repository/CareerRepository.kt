@@ -238,8 +238,8 @@ class CareerRepository(
         if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getSkillSprintsFlow(uid)
     }
     @OptIn(ExperimentalCoroutinesApi::class)
-    val opportunitiesFlow: Flow<List<CareerOpportunity>> = userIdFlow.flatMapLatest { uid ->
-        if (uid.isNullOrBlank()) flowOf(emptyList()) else dao.getOpportunitiesFlow(uid)
+    val opportunitiesFlow: Flow<List<CareerOpportunity>> = auditOwnerFlow.flatMapLatest { owner ->
+        if (owner.isNullOrBlank() || owner == "legacy_user") flowOf(emptyList()) else dao.getOpportunitiesFlow(owner)
     }
 
     suspend fun initializeDefaultDataIfEmpty(userId: String? = null) = withContext(Dispatchers.IO) {
@@ -1651,46 +1651,62 @@ class CareerRepository(
         )
         true
     }
-    suspend fun updateOpportunityStatus(opportunityId: String, newStatus: String) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        dao.updateOpportunityStatus(opportunityId, uid, newStatus)
-        val opp = dao.getOpportunityById(opportunityId, uid)
-        dao.insertAnalyticsEvent(
-            AnalyticsEvent(
-                userId = currentUid(),
-                eventName = "Opportunity Status Changed",
-                detail = "${opp?.title ?: opportunityId} -> $newStatus"
-            )
+    // Save and edit using the same captured owner and canonical database ID.
+    private suspend fun mutateOpportunity(
+        opportunityId: String,
+        expectedOwner: String?,
+        event: ((CareerOpportunity) -> AnalyticsEvent)? = null,
+        update: suspend (String) -> Int
+    ): CareerOpportunity? = withContext(Dispatchers.IO) {
+        val owner = expectedOwner ?: return@withContext null
+        if (currentProfileOwner() != owner) return@withContext null
+        if (update(owner) == 0) return@withContext null
+        val stored = dao.getOpportunityById(opportunityId, owner) ?: return@withContext null
+        event?.invoke(stored)?.let { dao.insertAnalyticsEvent(it) }
+        stored
+    }
+
+    suspend fun updateOpportunityStatus(
+        opportunityId: String, newStatus: String, expectedOwner: String? = currentProfileOwner()
+    ): CareerOpportunity? = mutateOpportunity(opportunityId, expectedOwner, event = {
+        AnalyticsEvent(userId = it.userId, eventName = "Opportunity Status Changed", detail = "${it.title} -> $newStatus")
+    }) { owner ->
+        dao.updateOpportunityStatus(opportunityId, owner, newStatus)
+    }
+
+    suspend fun updateOpportunityNotes(
+        opportunityId: String, notes: String, expectedOwner: String? = currentProfileOwner()
+    ): CareerOpportunity? = mutateOpportunity(opportunityId, expectedOwner) { owner ->
+        dao.updateOpportunityNotes(opportunityId, owner, notes)
+    }
+
+    suspend fun toggleOpportunityReminder(
+        opportunityId: String, reminderSet: Boolean, expectedOwner: String? = currentProfileOwner()
+    ): CareerOpportunity? = mutateOpportunity(opportunityId, expectedOwner, event = {
+        AnalyticsEvent(userId = it.userId, eventName = if (reminderSet) "Deadline Flag Set" else "Deadline Flag Cleared", detail = it.title)
+    }) { owner ->
+        dao.updateOpportunityReminder(opportunityId, owner, reminderSet)
+    }
+
+    suspend fun addCustomOpportunity(
+        opportunity: CareerOpportunity, expectedOwner: String? = currentProfileOwner()
+    ): CareerOpportunity? = withContext(Dispatchers.IO) {
+        val owner = expectedOwner ?: return@withContext null
+        if (currentProfileOwner() != owner) return@withContext null
+        if (opportunity.userId != "legacy_user" && opportunity.userId != owner) return@withContext null
+        val stored = opportunity.copy(
+            id = opportunityIdForUser(owner, opportunity.id),
+            userId = owner,
+            matchScore = 0
         )
-    }
-
-    suspend fun updateOpportunityNotes(opportunityId: String, notes: String) = withContext(Dispatchers.IO) {
-        dao.updateOpportunityNotes(opportunityId, currentUid(), notes)
-    }
-
-    suspend fun toggleOpportunityReminder(opportunityId: String, reminderSet: Boolean) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        dao.updateOpportunityReminder(opportunityId, uid, reminderSet)
-        val opp = dao.getOpportunityById(opportunityId, uid)
-        dao.insertAnalyticsEvent(
+        dao.saveCustomOpportunity(stored,
             AnalyticsEvent(
-                userId = currentUid(),
-                eventName = if (reminderSet) "Opportunity Reminder Set" else "Opportunity Reminder Removed",
-                detail = opp?.title ?: opportunityId
-            )
-        )
-    }
-
-    suspend fun addCustomOpportunity(opportunity: CareerOpportunity) = withContext(Dispatchers.IO) {
-        val uid = currentUid()
-        dao.insertOpportunity(opportunity.copy(id = opportunityIdForUser(uid, opportunity.id), userId = uid))
-        dao.insertAnalyticsEvent(
-            AnalyticsEvent(
-                userId = currentUid(),
+                userId = owner,
                 eventName = "Custom Opportunity Added",
-                detail = opportunity.title
+                detail = stored.title
             )
         )
+        stored
     }
 }
 

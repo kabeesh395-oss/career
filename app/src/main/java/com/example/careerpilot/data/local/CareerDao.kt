@@ -510,15 +510,21 @@ interface CareerDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOpportunity(opportunity: CareerOpportunity)
 
+    @Transaction
+    suspend fun saveCustomOpportunity(opportunity: CareerOpportunity, event: AnalyticsEvent) {
+        insertOpportunity(opportunity)
+        insertAnalyticsEvent(event)
+    }
+
     @Update
     suspend fun updateOpportunity(opportunity: CareerOpportunity)
 
     @Query("UPDATE career_opportunities SET status = :status WHERE id = :id AND userId = :userId")
-    suspend fun updateOpportunityStatus(id: String, userId: String, status: String)
+    suspend fun updateOpportunityStatus(id: String, userId: String, status: String): Int
 
     @Query("UPDATE career_opportunities SET userNotes = :notes WHERE id = :id AND userId = :userId")
-    suspend fun updateOpportunityNotes(id: String, userId: String, notes: String)
+    suspend fun updateOpportunityNotes(id: String, userId: String, notes: String): Int
 
     @Query("UPDATE career_opportunities SET reminderSet = :reminderSet WHERE id = :id AND userId = :userId")
-    suspend fun updateOpportunityReminder(id: String, userId: String, reminderSet: Boolean)
+    suspend fun updateOpportunityReminder(id: String, userId: String, reminderSet: Boolean): Int
 }

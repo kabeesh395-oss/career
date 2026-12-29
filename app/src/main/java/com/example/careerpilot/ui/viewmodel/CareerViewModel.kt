@@ -21,6 +21,8 @@ import com.example.careerpilot.data.repository.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 data class UploadedPdfInfo(
@@ -1533,54 +1535,62 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectOpportunity(opp: CareerOpportunity?) {
-        _selectedOpportunity.value = opp
+        _selectedOpportunity.value = opp?.takeIf { it.userId == repository.currentProfileOwner() }
     }
 
-    fun updateOpportunityStatus(opportunityId: String, newStatus: String) {
+    private val opportunityMutationMutex = Mutex()
+
+    private fun updateSavedOpportunity(
+        opportunityId: String,
+        successMessage: String,
+        change: suspend (String) -> CareerOpportunity?
+    ) {
+        val expectedOwner = repository.currentProfileOwner()
         viewModelScope.launch {
-            repository.updateOpportunityStatus(opportunityId, newStatus)
-            _selectedOpportunity.value?.let { current ->
-                if (current.id == opportunityId) {
-                    _selectedOpportunity.value = current.copy(status = newStatus)
+            opportunityMutationMutex.withLock {
+                try {
+                    val updated = expectedOwner?.let { change(it) }
+                    if (repository.currentProfileOwner() != expectedOwner) return@withLock
+                    if (updated == null) {
+                        _userMessage.value = "Opportunity could not be updated. Reopen it and try again."
+                        return@withLock
+                    }
+                    if (_selectedOpportunity.value?.id == opportunityId && updated.userId == expectedOwner) {
+                        _selectedOpportunity.value = updated
+                    }
+                    _userMessage.value = successMessage
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    _userMessage.value = "Opportunity update failed. Try again."
                 }
             }
-            _userMessage.value = "Updated status to $newStatus"
         }
     }
+
+    fun updateOpportunityStatus(opportunityId: String, newStatus: String) =
+        updateSavedOpportunity(opportunityId, "Updated status to $newStatus") { owner ->
+            repository.updateOpportunityStatus(opportunityId, newStatus, owner)
+        }
 
     fun toggleOpportunityBookmark(opportunityId: String) {
-        viewModelScope.launch {
-            val opp = opportunities.value.find { it.id == opportunityId }
-            if (opp != null) {
-                val newStatus = if (opp.status == "BOOKMARKED") "EXPLORING" else "BOOKMARKED"
-                repository.updateOpportunityStatus(opportunityId, newStatus)
-                if (_selectedOpportunity.value?.id == opportunityId) {
-                    _selectedOpportunity.value = _selectedOpportunity.value?.copy(status = newStatus)
-                }
-                _userMessage.value = if (newStatus == "BOOKMARKED") "Added to saved opportunities" else "Removed from saved opportunities"
-            }
-        }
+        val owner = repository.currentProfileOwner()
+        val opp = _selectedOpportunity.value?.takeIf { it.id == opportunityId && it.userId == owner }
+            ?: opportunities.value.find { it.id == opportunityId && it.userId == owner }
+            ?: return
+        val newStatus = if (opp.status == "BOOKMARKED") "EXPLORING" else "BOOKMARKED"
+        updateOpportunityStatus(opportunityId, newStatus)
     }
 
-    fun updateOpportunityNotes(opportunityId: String, notes: String) {
-        viewModelScope.launch {
-            repository.updateOpportunityNotes(opportunityId, notes)
-            if (_selectedOpportunity.value?.id == opportunityId) {
-                _selectedOpportunity.value = _selectedOpportunity.value?.copy(userNotes = notes)
-            }
-            _userMessage.value = "Notes saved."
+    fun updateOpportunityNotes(opportunityId: String, notes: String) =
+        updateSavedOpportunity(opportunityId, "Notes saved.") { owner ->
+            repository.updateOpportunityNotes(opportunityId, notes, owner)
         }
-    }
 
-    fun toggleOpportunityReminder(opportunityId: String, reminderSet: Boolean) {
-        viewModelScope.launch {
-            repository.toggleOpportunityReminder(opportunityId, reminderSet)
-            if (_selectedOpportunity.value?.id == opportunityId) {
-                _selectedOpportunity.value = _selectedOpportunity.value?.copy(reminderSet = reminderSet)
-            }
-            _userMessage.value = if (reminderSet) "Deadline reminder enabled" else "Reminder disabled"
+    fun toggleOpportunityReminder(opportunityId: String, reminderSet: Boolean) =
+        updateSavedOpportunity(opportunityId, if (reminderSet) "Deadline flag saved." else "Deadline flag cleared.") { owner ->
+            repository.toggleOpportunityReminder(opportunityId, reminderSet, owner)
         }
-    }
 
     fun addCustomOpportunity(
         title: String,
@@ -1593,11 +1603,13 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         difficulty: String = "Intermediate",
         mode: String = "Online / Remote",
         description: String = "",
-        skills: List<String> = emptyList()
+        skills: List<String> = emptyList(),
+        expectedOwner: String? = repository.currentProfileOwner(),
+        onResult: (Boolean) -> Unit = {}
     ) {
         viewModelScope.launch {
             val newOpp = CareerOpportunity(
-                id = "custom_opp_${UUID.randomUUID().toString().take(8)}",
+                id = "custom_opp_${UUID.randomUUID()}",
                 title = title.trim(),
                 category = category,
                 providerOrHost = provider.trim(),
@@ -1610,11 +1622,21 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 mode = mode,
                 skillsTargeted = skills,
                 status = "BOOKMARKED",
-                matchScore = 90
+                matchScore = 0
             )
-            repository.addCustomOpportunity(newOpp)
-            _selectedOpportunity.value = newOpp
-            _userMessage.value = "Added custom opportunity: ${newOpp.title}"
+            val stored = try {
+                repository.addCustomOpportunity(newOpp, expectedOwner)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            val saved = stored != null && stored.userId == repository.currentProfileOwner()
+            if (saved) {
+                _selectedOpportunity.value = stored
+                _userMessage.value = "Added custom opportunity: ${newOpp.title}"
+            }
+            onResult(saved)
         }
     }
 }

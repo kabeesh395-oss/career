@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.careerpilot.data.model.CareerOpportunity
 import com.example.careerpilot.data.model.UserProfile
 import com.example.careerpilot.data.model.UserSkill
 import com.example.careerpilot.data.repository.CareerRepository
@@ -213,6 +214,49 @@ class CareerProfileReadinessTest {
             } catch (_: IllegalArgumentException) {}
             assertNull(dao.getUserProfile("test-owner-b"))
             assertEquals("Local QA", dao.getUserProfile("test-device")?.fullName)
+        } finally { db.close() }
+    }
+
+    @Test
+    fun customOpportunityUsesThePersistedOwnerAndIdAcrossEdits() = runBlocking<Unit> {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java).build()
+        try {
+            val dao = db.careerDao()
+            val user = MutableStateFlow<String?>(null)
+            val owner = "device-test"
+            val repository = CareerRepository(dao, user, { user.value }, offlineCareerOwner = owner)
+            val draft = CareerOpportunity(
+                id = "custom_qa", title = "QA career workshop", category = "HACKATHON",
+                providerOrHost = "QA organizer", description = "", officialUrl = "https://example.org",
+                status = "BOOKMARKED"
+            )
+            dao.insertOpportunity(draft.copy(id = "old-unassigned", userId = "legacy_user"))
+            dao.insertOpportunity(draft.copy(id = "other-account", userId = "owner-b"))
+            val saved = checkNotNull(repository.addCustomOpportunity(draft, owner))
+            assertEquals(owner, saved.userId)
+            assertNotEquals(draft.id, saved.id)
+            assertEquals(0, saved.matchScore)
+            assertEquals(listOf(saved), repository.opportunitiesFlow.first())
+            assertNull(repository.updateOpportunityNotes(draft.id, "wrong ID", owner))
+            assertEquals("Prepare slides", repository.updateOpportunityNotes(saved.id, "Prepare slides", owner)?.userNotes)
+            assertEquals("PREPARING", repository.updateOpportunityStatus(saved.id, "PREPARING", owner)?.status)
+            assertEquals(true, repository.toggleOpportunityReminder(saved.id, true, owner)?.reminderSet)
+            val reloaded = checkNotNull(dao.getOpportunityById(saved.id, owner))
+            assertEquals("Prepare slides", reloaded.userNotes)
+            assertEquals("PREPARING", reloaded.status)
+            assertTrue(reloaded.reminderSet)
+            user.value = "owner-b"
+            assertNull(repository.updateOpportunityNotes(saved.id, "stale", owner))
+            assertNull(repository.updateOpportunityStatus(saved.id, "COMPLETED", "owner-b"))
+            assertNull(repository.addCustomOpportunity(draft, owner))
+            assertEquals(reloaded, dao.getOpportunityById(saved.id, owner))
+            assertEquals(listOf("other-account"), repository.opportunitiesFlow.first().map { it.id })
+            val other = checkNotNull(repository.addCustomOpportunity(draft, "owner-b"))
+            assertNotEquals(saved.id, other.id)
+            assertEquals("owner-b", other.userId)
+            user.value = null
+            assertEquals(listOf(reloaded), repository.opportunitiesFlow.first())
+            assertEquals("", dao.getOpportunityById("old-unassigned", "legacy_user")?.userNotes)
         } finally { db.close() }
     }
 

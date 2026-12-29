@@ -1,6 +1,11 @@
 package com.example.careerpilot.ui.screens
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.unit.dp
+import java.util.UUID
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -98,6 +103,66 @@ class CareerSafeControlsJourneyTest {
         val progressTag = "interview_progress_${session.id}"
         list.performScrollToNode(hasTestTag(progressTag))
         compose.onNodeWithTag(progressTag).assertIsDisplayed().assertTextContains("2/2 Questions", substring = true)
+    }
+
+    @Test
+    fun customOpportunityPersistsNotesAndStatusInTheDeviceWorkspace() {
+        awaitOfflineHome()
+        val model = compose.runOnIdle { ViewModelProvider(compose.activity)[CareerViewModel::class.java] }
+        val title = "QA workshop " + UUID.randomUUID().toString().take(8)
+        val notes = "Prepare project slides by Friday."
+        compose.onNodeWithTag("nav_hub").performClick()
+        compose.onNodeWithTag("career_hub_modules").performScrollToNode(hasTestTag("hub_item_opportunities"))
+        compose.onNodeWithTag("hub_item_opportunities").performClick()
+        compose.onNodeWithTag("add_custom_opportunity_fab").performClick()
+        val form = compose.onNodeWithTag("opportunity_add_list")
+        fun enter(tag: String, text: String) {
+            form.performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).performClick().performTextInput(text)
+            Espresso.closeSoftKeyboard()
+        }
+        enter("opportunity_add_title", title)
+        enter("opportunity_add_provider", "QA organizer")
+        enter("opportunity_add_url", "https://example.org")
+        form.performScrollToNode(hasTestTag("opportunity_add_save"))
+        compose.onNodeWithTag("opportunity_add_save").assertHeightIsAtLeast(48.dp).performClick()
+        compose.waitUntil(15_000) {
+            val selected = model.selectedOpportunity.value
+            selected != null && selected.title == title && model.opportunities.value.any { it.id == selected.id }
+        }
+        val saved = checkNotNull(model.selectedOpportunity.value)
+        check(saved.id.startsWith("opportunity_"))
+        check(saved.userId != "legacy_user")
+        val detail = compose.onNodeWithTag("opportunity_detail_list")
+        detail.performScrollToNode(hasTestTag("opportunity_status_EXPLORING"))
+        compose.onNodeWithTag("opportunity_status_EXPLORING").performClick()
+        compose.waitUntil(15_000) { model.selectedOpportunity.value?.status == "EXPLORING" }
+        detail.performScrollToNode(hasTestTag("opportunity_deadline_flag"))
+        compose.onNodeWithTag("opportunity_deadline_flag").performClick()
+        compose.waitUntil(15_000) { model.selectedOpportunity.value?.reminderSet == true }
+        detail.performScrollToNode(hasTestTag("opportunity_notes_input"))
+        compose.onNodeWithTag("opportunity_notes_input").performScrollTo().performClick().performTextInput(notes)
+        Espresso.closeSoftKeyboard()
+        detail.performScrollToNode(hasTestTag("opportunity_save_notes"))
+        compose.onNodeWithTag("opportunity_save_notes").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        compose.waitUntil(15_000) {
+            model.selectedOpportunity.value?.userNotes == notes &&
+                model.opportunities.value.any { it.id == saved.id && it.userNotes == notes && it.status == "EXPLORING" && it.reminderSet }
+        }
+        Espresso.pressBack()
+        compose.waitUntil(15_000) { model.selectedOpportunity.value == null }
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("opportunity_list").fetchSemanticsNodes().isNotEmpty() }
+        val card = "opportunity_card_${saved.id}"
+        compose.onNodeWithTag("opportunity_list").performScrollToNode(hasTestTag(card))
+        compose.onNodeWithTag(card).performClick()
+        detail.performScrollToNode(hasTestTag("opportunity_status_EXPLORING"))
+        compose.onNodeWithTag("opportunity_status_EXPLORING").assertIsSelected()
+        detail.performScrollToNode(hasTestTag("opportunity_deadline_flag"))
+        compose.onNodeWithTag("opportunity_deadline_flag").assertIsOn()
+        detail.performScrollToNode(hasTestTag("opportunity_notes_input"))
+        compose.onNodeWithTag("opportunity_notes_input").assertTextContains(notes)
+        Espresso.pressBack()
     }
 
     @Test
