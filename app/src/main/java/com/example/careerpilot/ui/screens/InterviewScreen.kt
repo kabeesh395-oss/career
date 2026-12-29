@@ -47,7 +47,12 @@ fun InterviewScreen(
     val history by viewModel.interviews.collectAsState()
     val conversationMessages by viewModel.conversationalMessages.collectAsState()
 
-    var answerText by remember { mutableStateOf("") }
+    val answerText by viewModel.interviewDraftText.collectAsState()
+    val answerPrompt = conversationMessages.lastOrNull { it.sender == "AI" }
+        ?.takeIf { it.isProbingQuestion }
+    fun setAnswerText(text: String) {
+        activeSession?.let { viewModel.updateInterviewDraft(it.id, text) }
+    }
     var selectedDifficulty by remember { mutableStateOf("Senior") }
     var selectedInterviewType by remember { mutableStateOf("System Design & Probing") }
     val coroutineScope = rememberCoroutineScope()
@@ -141,7 +146,7 @@ fun InterviewScreen(
                                 shape = RoundedCornerShape(8.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle),
                                 modifier = Modifier.clickable {
-                                    answerText = "Regarding ${challenge.category.lowercase()}, we address this by..."
+                                    setAnswerText("Regarding ${challenge.category.lowercase()}, we address this by...")
                                 }
                             ) {
                                 Text(
@@ -323,8 +328,8 @@ fun InterviewScreen(
                 }
             }
 
-            // Interactive Input Bar for Candidate Response
-            item {
+            // Only a real question can accept an answer; final feedback is read-only.
+            if (answerPrompt != null) item {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "Your Response & Trade-off Defense",
@@ -336,7 +341,8 @@ fun InterviewScreen(
 
                     OutlinedTextField(
                         value = answerText,
-                        onValueChange = { answerText = it },
+                        onValueChange = ::setAnswerText,
+                        enabled = !isAnalyzing,
                         placeholder = {
                             Text(
                                 text = "Explain your architecture, concurrency management, failure recovery, or metric outcomes...",
@@ -392,7 +398,7 @@ fun InterviewScreen(
                             onClick = {
                                 isVoiceRecording = !isVoiceRecording
                                 if (isVoiceRecording) {
-                                    answerText = "In our architecture, we mitigate cascade failures using bulkheads and circuit breakers with Resilience4j, combined with Redis distributed locks for cache consistency."
+                                    setAnswerText("In our architecture, we mitigate cascade failures using bulkheads and circuit breakers with Resilience4j, combined with Redis distributed locks for cache consistency.")
                                 }
                             },
                             shape = RoundedCornerShape(6.dp),
@@ -412,7 +418,7 @@ fun InterviewScreen(
 
                         OutlinedButton(
                             onClick = {
-                                answerText = "We employ Redis distributed locks with exponential backoff and idempotency keys to ensure exactly-once processing during high traffic spikes."
+                                setAnswerText("We employ Redis distributed locks with exponential backoff and idempotency keys to ensure exactly-once processing during high traffic spikes.")
                             },
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f)
@@ -421,7 +427,7 @@ fun InterviewScreen(
                         }
                         OutlinedButton(
                             onClick = {
-                                answerText = "We deploy circuit breakers with Resilience4j to fail fast and fallback to cached read-only replicas when the master node crashes."
+                                setAnswerText("We deploy circuit breakers with Resilience4j to fail fast and fallback to cached read-only replicas when the master node crashes.")
                             },
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f)
@@ -435,16 +441,11 @@ fun InterviewScreen(
                     Button(
                         onClick = {
                             if (answerText.isNotBlank()) {
-                                val currentQ = conversationMessages.lastOrNull { it.sender == "AI" }?.content
-                                    ?: "Describe your architecture approach."
-                                val isFollowUp = conversationMessages.size > 2
                                 viewModel.submitConversationalTurn(
                                     sessionId = activeSession!!.id,
-                                    question = currentQ,
-                                    answerText = answerText.trim(),
-                                    isFollowUp = isFollowUp
+                                    promptId = answerPrompt.id,
+                                    answerText = answerText.trim()
                                 )
-                                answerText = ""
                             }
                         },
                         enabled = answerText.isNotBlank() && !isAnalyzing,
@@ -571,12 +572,12 @@ fun InterviewScreen(
                     Button(
                         onClick = {
                             val newSession = InterviewSession(
-                                id = "session_${System.currentTimeMillis()}",
+                                id = "session_${UUID.randomUUID()}",
                                 roleTarget = "${profile?.targetRole ?: "Senior Engineer"} ($selectedInterviewType)",
                                 difficulty = selectedDifficulty,
                                 overallScore = 0,
                                 feedbackSummary = "Conversational interview practice session.",
-                                completedQuestions = 1,
+                                completedQuestions = 0,
                                 totalQuestions = 4,
                                 createdAt = System.currentTimeMillis()
                             )
@@ -658,12 +659,12 @@ fun InterviewScreen(
                         actionLabel = "Start Probing Simulation",
                         onActionClick = {
                             val newSession = InterviewSession(
-                                id = "session_${System.currentTimeMillis()}",
+                                id = "session_${UUID.randomUUID()}",
                                 roleTarget = "${profile?.targetRole ?: "Full Stack Engineer"} ($selectedInterviewType)",
                                 difficulty = selectedDifficulty,
                                 overallScore = 0,
                                 feedbackSummary = "Conversational interview practice session.",
-                                completedQuestions = 1,
+                                completedQuestions = 0,
                                 totalQuestions = 4,
                                 createdAt = System.currentTimeMillis()
                             )

@@ -225,6 +225,9 @@ class FirebaseAuthManager(private val context: Context) {
         updateUserState(null)
     }
 
+    /** Cloud operations must never fall back to the last observed, possibly stale account. */
+    internal fun getAuthenticatedUserId(): String? = getAuthSafe()?.currentUser?.uid
+
     fun getCurrentUserId(): String? {
         return try {
             getAuthSafe()?.currentUser?.uid ?: _userState.value.uid
