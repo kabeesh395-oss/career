@@ -1400,7 +1400,12 @@ class CareerRepository(
         }
         require(questionNumber > 0)
         val previous = dao.getInterviewAnswerForQuestion(session.id, uid, questionNumber)
-        if (previous != null) return@withContext savedConversationReply(previous)
+        if (previous != null) {
+            // A previous attempt may have saved the answer before its audit refresh completed.
+            // Recompute the derived audit state before treating this idempotent retry as complete.
+            recalibrateAudit(uid)
+            return@withContext savedConversationReply(previous)
+        }
         check(dao.getInterviewSession(session.id, uid)?.status != "completed") {
             "This interview is complete and cannot accept another answer."
         }
