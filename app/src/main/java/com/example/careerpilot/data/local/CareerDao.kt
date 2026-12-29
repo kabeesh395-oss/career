@@ -157,7 +157,11 @@ interface CareerDao {
         val existing = getInterviewAnswerForQuestion(
             candidate.interviewId, candidate.userId, candidate.questionNumber
         )
-        if (existing != null) return existing to false
+        if (existing != null) {
+            // A concurrent retry may have inserted the answer while its audit refresh was interrupted.
+            afterInsert()
+            return existing to false
+        }
 
         if (startingSession != null) {
             require(startingSession.id == candidate.interviewId && startingSession.userId == candidate.userId)
