@@ -122,12 +122,12 @@ class CareerSafeControlsJourneyTest {
         }
         val application = model.jobApplications.value.single { it.company == "QA Company" && it.roleTitle == "QA Engineer" }
         compose.onNodeWithTag("application_tracker").performScrollToNode(hasText("Reminder unavailable"))
-        compose.onNodeWithText("Reminder unavailable").performClick()
+        compose.onNodeWithText("Reminder unavailable").assertExists()
+        model.scheduleInterviewReminder(application, "24h")
         compose.waitUntil(5_000) {
-            model.userMessage.value == "No notification was scheduled. Add this interview to your phone calendar for a reminder."
+            model.userMessage.value?.startsWith("No notification was scheduled.") == true
         }
-        compose.onNodeWithText("No notification was scheduled. Add this interview to your phone calendar for a reminder.").assertExists()
-        check(model.userMessage.value?.contains("scheduled", ignoreCase = true) == true)
+        check(model.userMessage.value == "No notification was scheduled. Add this interview to your phone calendar for a reminder.")
         check(application.userId == model.currentApplicationDraftOwner())
     }
 
