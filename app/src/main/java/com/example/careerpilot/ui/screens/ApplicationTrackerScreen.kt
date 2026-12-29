@@ -562,9 +562,9 @@ private fun ApplicationCard(
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(14.dp))
+                Icon(Icons.Default.NotificationsNone, contentDescription = "Reminder unavailable", tint = TextMuted, modifier = Modifier.size(14.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Push Reminder", fontSize = 11.sp, color = WarningAmber)
+                Text("Reminder unavailable", fontSize = 11.sp, color = TextMuted)
             }
         }
 

@@ -1321,11 +1321,11 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         return AiCareerAssistant.generateOutreachAndCoverLetter(app, profile, skills)
     }
 
-    // === REMINDER NOTIFICATION SIMULATION ===
+    // The CRM has no notification scheduler yet; never report a push reminder as saved.
     fun scheduleInterviewReminder(app: JobApplication, timeframe: String = "24h") {
         viewModelScope.launch {
             if (currentApplicationDraftOwner() == app.userId) {
-                _userMessage.value = "Push reminder set for ${app.company} interview ($timeframe before session)."
+                _userMessage.value = "No notification was scheduled. Add this interview to your phone calendar for a reminder."
             }
         }
     }

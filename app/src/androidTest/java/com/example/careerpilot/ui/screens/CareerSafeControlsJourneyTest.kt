@@ -106,6 +106,32 @@ class CareerSafeControlsJourneyTest {
     }
 
     @Test
+    fun applicationReminderExplainsThatNoPushWasScheduled() {
+        awaitOfflineHome()
+        val model = compose.runOnIdle { ViewModelProvider(compose.activity)[CareerViewModel::class.java] }
+        compose.onNodeWithTag("nav_hub").performClick()
+        compose.onNodeWithTag("career_hub_modules").performScrollToNode(hasTestTag("hub_item_applications"))
+        compose.onNodeWithTag("hub_item_applications").performClick()
+        compose.onNodeWithTag("add_application_button").performClick()
+        compose.onNodeWithTag("application_company_input").performClick().performTextInput("QA Company")
+        compose.onNodeWithTag("application_role_input").performClick().performTextInput("QA Engineer")
+        Espresso.closeSoftKeyboard()
+        compose.onNodeWithTag("application_save_button").performClick()
+        compose.waitUntil(15_000) {
+            model.jobApplications.value.any { it.company == "QA Company" && it.roleTitle == "QA Engineer" }
+        }
+        val application = model.jobApplications.value.single { it.company == "QA Company" && it.roleTitle == "QA Engineer" }
+        compose.onNodeWithTag("application_tracker").performScrollToNode(hasText("Reminder unavailable"))
+        compose.onNodeWithText("Reminder unavailable").performClick()
+        compose.waitUntil(5_000) {
+            model.userMessage.value == "No notification was scheduled. Add this interview to your phone calendar for a reminder."
+        }
+        compose.onNodeWithText("No notification was scheduled. Add this interview to your phone calendar for a reminder.").assertExists()
+        check(model.userMessage.value?.contains("scheduled", ignoreCase = true) == true)
+        check(application.userId == model.currentApplicationDraftOwner())
+    }
+
+    @Test
     fun customOpportunityPersistsNotesAndStatusInTheDeviceWorkspace() {
         awaitOfflineHome()
         val model = compose.runOnIdle { ViewModelProvider(compose.activity)[CareerViewModel::class.java] }
