@@ -94,9 +94,9 @@ internal fun buildSkillSprintFromGap(userId: String, gap: SkillGap): SkillSprint
 }
 
 internal fun calculateInterviewPracticeIndicator(answerText: String, keywords: List<String>): Pair<Int, Int> {
-    val normalizedAnswer = answerText.lowercase()
+    val terms = InterviewTerms(answerText)
     val distinctKeywords = keywords.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
-    val matchedKeywords = distinctKeywords.count { normalizedAnswer.contains(it) }
+    val matchedKeywords = distinctKeywords.count(terms::mentions)
     val wordCount = answerText.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     val keywordSignal = if (distinctKeywords.isEmpty()) 0f else matchedKeywords.toFloat() / distinctKeywords.size
     val lengthSignal = min(wordCount, 120).toFloat() / 120f

@@ -82,9 +82,15 @@ class CareerSafeControlsJourneyTest {
                 }
             }
         }
-        submit("Cache popular reads with a short expiry.", 1)
+        submit("I use a distributed database.", 1)
+        val topic = "Practice topic: Database Performance & Scale"
+        list.performScrollToNode(hasText(topic, substring = true))
+        compose.onNodeWithText(topic, substring = true).assertIsDisplayed()
         assertEquals("in_progress", model.interviews.value.single { it.id == session.id }.status)
-        submit("Use a lock to refresh the cache once.", 2)
+        submit("The clock is slow.", 2)
+        val feedback = "It detected 0 listed technical terms"
+        list.performScrollToNode(hasText(feedback, substring = true))
+        compose.onNodeWithText(feedback, substring = true).assertIsDisplayed()
         assertEquals("completed", model.interviews.value.single { it.id == session.id }.status)
         list.performScrollToNode(hasTestTag("end_interview_button"))
         compose.onNodeWithText("Complete").assertIsDisplayed()

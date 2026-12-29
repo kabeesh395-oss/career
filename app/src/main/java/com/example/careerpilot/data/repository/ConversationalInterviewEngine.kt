@@ -9,6 +9,33 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.UUID
 
+// Match whole terms in both interview modes. Count grammatical variants once
+// per concept, without treating "clock" as "lock" or "slow" as "SLO".
+internal class InterviewTerms(answer: String) {
+    private val text = skillEvidenceText(answer)
+
+    fun mentions(term: String): Boolean =
+        JobMatcherEngine.containsKeyword(text, term) ||
+            variants[term]?.any { JobMatcherEngine.containsKeyword(text, it) } == true
+
+    private companion object {
+        val variants = mapOf(
+            "api" to listOf("apis"),
+            "payment" to listOf("payments"),
+            "database" to listOf("databases"),
+            "cache" to listOf("caches", "cached", "caching"),
+            "lock" to listOf("locks", "locking", "locked"),
+            "index" to listOf("indexes", "indices", "indexing", "indexed"),
+            "postgres" to listOf("postgresql"),
+            "partition" to listOf("partitions", "partitioning", "partitioned"),
+            "circuit breaker" to listOf("circuit breakers"),
+            "retry" to listOf("retries", "retrying"),
+            "sla" to listOf("slas"),
+            "slo" to listOf("slos")
+        )
+    }
+}
+
 object ConversationalInterviewEngine {
     // The opening answer triggers one follow-up. Its reply is final, even offline.
     private const val QUESTION_COUNT = 2
@@ -72,12 +99,22 @@ object ConversationalInterviewEngine {
         )
     )
 
-    fun detectFollowUpProbe(userAnswer: String): ProbingChallenge {
-        val lower = userAnswer.lowercase()
-        return PROBING_CATALOG.firstOrNull { probe ->
-            lower.contains(probe.triggerPhrase) || lower.contains(probe.category.lowercase().take(5))
-        } ?: PROBING_CATALOG[Math.floorMod(userAnswer.lowercase().hashCode(), PROBING_CATALOG.size)]
-    }
+    private val generalProbe = ProbingChallenge(
+        id = "probe_design_tradeoffs",
+        category = "Design trade-offs",
+        triggerPhrase = "trade-offs",
+        probeQuestion = "Which part of your approach would you test first, and what result would make you change it?",
+        evaluationCriteria = "Describe a failure case, a measurable outcome and an alternative.",
+        sampleIdealAnswer = "I would replay peak traffic and compare response times. If latency rises above the target, I would test a simpler design."
+    )
+
+    fun detectFollowUpProbe(userAnswer: String): ProbingChallenge =
+        selectProbe(InterviewTerms(userAnswer))
+
+    private fun selectProbe(terms: InterviewTerms): ProbingChallenge =
+        PROBING_CATALOG.firstOrNull { terms.mentions(it.triggerPhrase) }
+            ?: PROBING_CATALOG.firstOrNull { terms.mentions(it.category) }
+            ?: generalProbe
 
     suspend fun evaluateAnswerAndGenerateResponseWithAi(
         currentQuestion: String,
@@ -138,7 +175,7 @@ object ConversationalInterviewEngine {
         userAnswer: String,
         isFollowUp: Boolean = false
     ): Pair<ConversationMessage, Int> {
-        val lower = userAnswer.lowercase()
+        val terms = InterviewTerms(userAnswer)
         var score = 65
 
         // Scoring heuristics
@@ -147,7 +184,7 @@ object ConversationalInterviewEngine {
             "index", "p99", "sla", "slo", "idempotent", "distributed", "partition", "sharding",
             "cache", "asynchronous", "circuit breaker", "retry", "backoff", "dead letter"
         )
-        val matchedTerms = technicalTerms.count { lower.contains(it) }
+        val matchedTerms = technicalTerms.count(terms::mentions)
         score += (matchedTerms * 4).coerceAtMost(25)
 
         val wordCount = userAnswer.split(Regex("""\s+""")).filter { it.isNotBlank() }.size
@@ -167,13 +204,13 @@ object ConversationalInterviewEngine {
         }
 
         val aiContent = if (!isFollowUp) {
-            val probe = detectFollowUpProbe(userAnswer)
+            val probe = selectProbe(terms)
             """
                 Follow-up practice challenge:
                 
                 **Follow-Up Challenge**: ${probe.probeQuestion}
                 
-                *(Practice topic: ${probe.category}. This prompt is selected from a fixed local catalog.)*
+                *(Practice topic: ${probe.category}. This is a fixed offline practice question.)*
             """.trimIndent()
         } else {
             """
