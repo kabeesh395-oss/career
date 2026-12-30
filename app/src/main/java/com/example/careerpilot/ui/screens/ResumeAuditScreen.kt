@@ -1260,6 +1260,9 @@ private fun ScoreSubCard(
             )
         }
     }
+}
+
+
 @Composable
 internal fun ResumeAuditTabStrip(
     selectedTab: Int,
@@ -1306,7 +1309,3 @@ internal fun ResumeAuditTabStrip(
         }
     }
 }
-
-
-}
-
