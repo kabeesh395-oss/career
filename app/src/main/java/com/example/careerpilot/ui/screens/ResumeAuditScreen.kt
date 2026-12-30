@@ -174,42 +174,10 @@ private fun WorkspaceResumeScreen(viewModel: CareerViewModel, modifier: Modifier
 
         // Navigation Tabs
         item {
-            TabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = DesignSystem.Colors.Card,
-                contentColor = DesignSystem.Colors.PrimaryLight,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(DesignSystem.Shapes.shapeMd)
-            ) {
-                tabTitles.forEachIndexed { index, title ->
-                    Tab(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        text = {
-                            Text(
-                                text = title,
-                                fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal,
-                                color = if (selectedTab == index) DesignSystem.Colors.PrimaryLight else DesignSystem.Colors.TextSecondary,
-                                fontSize = DesignSystem.TypographyTokens.fontMd
-                            )
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = when (index) {
-                                    0 -> Icons.Default.Assessment
-                                    1 -> Icons.Default.WorkOutline
-                                    2 -> Icons.Default.AutoFixHigh
-                                    3 -> Icons.Default.FileUpload
-                                    else -> Icons.Default.Description
-                                },
-                                contentDescription = title,
-                                modifier = Modifier.size(DesignSystem.Components.iconMd)
-                            )
-                        }
-                    )
-                }
-            }
+            ResumeAuditTabStrip(
+                selectedTab = selectedTab,
+                onTabSelected = { selectedTab = it }
+            )
         }
 
         // ================= TAB 0: RESUME FIT ESTIMATE =================
@@ -1292,5 +1260,53 @@ private fun ScoreSubCard(
             )
         }
     }
+@Composable
+internal fun ResumeAuditTabStrip(
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit
+) {
+    val tabTitles = listOf("Resume Fit", "Job Matcher", "X-Y-Z Rewriter", "PDF Upload", "Resume Builder")
+    ScrollableTabRow(
+        selectedTabIndex = selectedTab,
+        containerColor = DesignSystem.Colors.Card,
+        contentColor = DesignSystem.Colors.PrimaryLight,
+        edgePadding = DesignSystem.Spacing.sm,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(DesignSystem.Shapes.shapeMd)
+            .testTag("resume_audit_tab_strip")
+    ) {
+        tabTitles.forEachIndexed { index, title ->
+            Tab(
+                selected = selectedTab == index,
+                onClick = { onTabSelected(index) },
+                modifier = Modifier.testTag("resume_audit_tab_$index"),
+                text = {
+                    Text(
+                        text = title,
+                        fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selectedTab == index) DesignSystem.Colors.PrimaryLight else DesignSystem.Colors.TextSecondary,
+                        fontSize = DesignSystem.TypographyTokens.fontMd
+                    )
+                },
+                icon = {
+                    Icon(
+                        imageVector = when (index) {
+                            0 -> Icons.Default.Assessment
+                            1 -> Icons.Default.WorkOutline
+                            2 -> Icons.Default.AutoFixHigh
+                            3 -> Icons.Default.FileUpload
+                            else -> Icons.Default.Description
+                        },
+                        contentDescription = title,
+                        modifier = Modifier.size(DesignSystem.Components.iconMd)
+                    )
+                }
+            )
+        }
+    }
+}
+
+
 }
 
