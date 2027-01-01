@@ -211,11 +211,22 @@ private fun PortfolioProjectCard(
 internal fun normalizeProjectUrl(rawUrl: String): String? {
     val trimmed = rawUrl.trim()
     if (trimmed.isBlank() || trimmed.any(Char::isWhitespace)) return null
+
+    val hasExplicitScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:").containsMatchIn(trimmed)
+    if (hasExplicitScheme &&
+        !trimmed.startsWith("https://", ignoreCase = true) &&
+        !trimmed.startsWith("http://", ignoreCase = true)
+    ) return null
+
     val candidate = if (trimmed.startsWith("https://", ignoreCase = true) ||
         trimmed.startsWith("http://", ignoreCase = true)
     ) trimmed else "https://$trimmed"
-    val uri = Uri.parse(candidate)
-    return candidate.takeIf { uri.host?.isNotBlank() == true }
+    val uri = runCatching { java.net.URI(candidate) }.getOrNull() ?: return null
+    return candidate.takeIf {
+        (uri.scheme.equals("http", ignoreCase = true) ||
+            uri.scheme.equals("https", ignoreCase = true)) &&
+            !uri.host.isNullOrBlank()
+    }
 }
 
 internal fun openProjectUrl(context: Context, rawUrl: String) {
