@@ -2,6 +2,10 @@ package com.example.careerpilot.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -172,23 +177,81 @@ private fun PortfolioProjectCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        val context = LocalContext.current
         Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             if (project.repositoryUrl.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Default.Code, contentDescription = null, tint = AccentCyan, modifier = Modifier.size(16.dp))
-                    Text(project.repositoryUrl, style = MaterialTheme.typography.labelSmall, color = AccentCyan)
-                }
+                ProjectUrlLink(
+                    url = project.repositoryUrl,
+                    label = "Open repository",
+                    icon = Icons.Default.Code,
+                    color = AccentCyan,
+                    tag = "project_repository_link",
+                    onOpen = { openProjectUrl(context, project.repositoryUrl) },
+                    modifier = Modifier.weight(1f)
+                )
             }
             if (project.liveUrl.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Default.OpenInNew, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
-                    Text(project.liveUrl, style = MaterialTheme.typography.labelSmall, color = SuccessGreen)
-                }
+                ProjectUrlLink(
+                    url = project.liveUrl,
+                    label = "Open live project",
+                    icon = Icons.Default.OpenInNew,
+                    color = SuccessGreen,
+                    tag = "project_live_link",
+                    onOpen = { openProjectUrl(context, project.liveUrl) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
+    }
+}
+
+internal fun normalizeProjectUrl(rawUrl: String): String? {
+    val trimmed = rawUrl.trim()
+    if (trimmed.isBlank() || trimmed.any(Char::isWhitespace)) return null
+    val candidate = if (trimmed.startsWith("https://", ignoreCase = true) ||
+        trimmed.startsWith("http://", ignoreCase = true)
+    ) trimmed else "https://$trimmed"
+    val uri = Uri.parse(candidate)
+    return candidate.takeIf { uri.host?.isNotBlank() == true }
+}
+
+internal fun openProjectUrl(context: Context, rawUrl: String) {
+    val normalized = normalizeProjectUrl(rawUrl) ?: return
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalized)))
+    }
+}
+
+@Composable
+internal fun ProjectUrlLink(
+    url: String,
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    color: androidx.compose.ui.graphics.Color,
+    tag: String,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onOpen)
+            .testTag(tag)
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(16.dp))
+        Text(
+            text = url,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
     }
 }
 
