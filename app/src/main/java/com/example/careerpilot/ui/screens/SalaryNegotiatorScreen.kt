@@ -138,23 +138,22 @@ fun SalaryNegotiatorScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    CompSummaryItem("Base Salary", currencyFormatter.format(breakdown.baseSalary), TextPrimary)
-                    CompSummaryItem("Annual RSU", currencyFormatter.format(breakdown.annualEquity), AccentCyan)
-                    CompSummaryItem("Sign-On", currencyFormatter.format(breakdown.signOnBonus), WarningAmber)
-                    CompSummaryItem("Annual Bonus", currencyFormatter.format(breakdown.annualBonusDollar), PrimaryBlueGlow)
-                }
+                CompensationSummaryGrid(
+                    values = listOf(
+                        CompSummaryValue("Base Salary", currencyFormatter.format(breakdown.baseSalary), TextPrimary),
+                        CompSummaryValue("Annual RSU", currencyFormatter.format(breakdown.annualEquity), AccentCyan),
+                        CompSummaryValue("Sign-On", currencyFormatter.format(breakdown.signOnBonus), WarningAmber),
+                        CompSummaryValue("Annual Bonus", currencyFormatter.format(breakdown.annualBonusDollar), PrimaryBlueGlow)
+                    )
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider(color = BorderSubtle)
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
                         text = "4-Year Total Value: ${currencyFormatter.format(breakdown.fourYearTotalComp)}",
@@ -406,9 +405,47 @@ fun SalaryNegotiatorScreen(
     }
 }
 
+internal data class CompSummaryValue(
+    val label: String,
+    val value: String,
+    val color: Color
+)
+
 @Composable
-private fun CompSummaryItem(label: String, value: String, color: Color) {
-    Column {
+internal fun CompensationSummaryGrid(values: List<CompSummaryValue>) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        values.chunked(2).forEach { rowValues ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                rowValues.forEach { item ->
+                    CompSummaryItem(
+                        label = item.label,
+                        value = item.value,
+                        color = item.color,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (rowValues.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CompSummaryItem(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
         Text(text = label, fontSize = 10.sp, color = TextSecondary)
         Text(text = value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = color)
     }
