@@ -72,19 +72,21 @@ fun DashboardScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(bauhausPaper())
-            .padding(horizontal = DesignSystem.Spacing.screenHorizontal),
+            .testTag("career_home_scroll")
+            .background(editorialPaper())
+            .padding(horizontal = 22.dp),
         contentPadding = PaddingValues(
             top = DesignSystem.Spacing.screenTop,
             bottom = DesignSystem.Spacing.screenBottom
         ),
-        verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sectionSpacing)
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
-            BauhausDashboardHero(
-                name = profile?.fullName?.trim()?.split(" ")?.firstOrNull()
-                    ?.takeIf { it.isNotBlank() }?.let { "Welcome, $it" } ?: "Welcome",
-                role = profile?.targetRole?.takeIf { it.isNotBlank() }
+            EditorialDashboardIntro(
+                name = profile?.fullName?.trim()?.split(" ")?.firstOrNull()?.takeIf { it.isNotBlank() },
+                role = profile?.targetRole?.takeIf { it.isNotBlank() },
+                hasReadinessScore = hasReadinessScore,
+                onNavigate = onNavigate
             )
         }
 
@@ -157,8 +159,8 @@ fun DashboardScreen(
         }
 
         // Real Career Readiness Summary or Empty State
-        item {
-            if (hasReadinessScore) {
+        if (hasReadinessScore) {
+            item {
                 CareerCardHighlight(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { onNavigate("career") }
@@ -241,85 +243,6 @@ fun DashboardScreen(
                                 tint = dashboardAccent,
                                 modifier = Modifier.size(12.dp)
                             )
-                        }
-                    }
-                }
-            } else {
-                // Honest, useful empty state for un-evaluated user
-                CareerCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    borderColor = BorderMedium
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = DesignSystem.Spacing.xs)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(DesignSystem.Shapes.radiusSm))
-                                    .background(DesignSystem.Colors.Primary.copy(alpha = 0.12f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Assessment,
-                                    contentDescription = null,
-                                    tint = dashboardAccent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = "Career Readiness Not Evaluated",
-                                    style = DesignSystem.TypographyTokens.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DesignSystem.Colors.TextPrimary
-                                )
-                                Text(
-                                    text = profile?.targetRole?.takeIf { it.isNotBlank() }?.let { "Target: $it" } ?: "Choose your target role",
-                                    style = DesignSystem.TypographyTokens.labelSmall,
-                                    color = DesignSystem.Colors.TextSecondary
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(DesignSystem.Spacing.sm))
-
-                        Text(
-                            text = "Take an assessment or audit your resume to see how ready you are for your target role.",
-                            style = DesignSystem.TypographyTokens.bodySmall,
-                            color = DesignSystem.Colors.TextSecondary,
-                            lineHeight = 18.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(DesignSystem.Spacing.md))
-
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.sm),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Button(
-                                onClick = { onNavigate("career") },
-                                colors = ButtonDefaults.buttonColors(containerColor = DesignSystem.Colors.Primary),
-                                shape = RoundedCornerShape(DesignSystem.Shapes.radiusSm),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            ) {
-                                Text("Run Assessment", fontWeight = FontWeight.SemiBold)
-                            }
-                            OutlinedButton(
-                                onClick = { onNavigate("resume") },
-                                shape = RoundedCornerShape(DesignSystem.Shapes.radiusSm),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DesignSystem.Colors.TextPrimary),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, DesignSystem.Colors.BorderMedium),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            ) {
-                                Text("Audit Resume")
-                            }
                         }
                     }
                 }
@@ -540,61 +463,6 @@ fun DashboardScreen(
             }
         }
 
-        // Quick Navigation Grid (Engineering Workspace)
-        item {
-            SectionHeader(
-                title = "Career tools",
-                subtitle = "Prepare, practice and track your progress"
-            )
-        }
-
-        item {
-            val quickLinks = listOf(
-                Triple("Resume Audit", Icons.Default.Description, "resume"),
-                Triple("Mock Interview", Icons.Default.RecordVoiceOver, "interview"),
-                Triple("Skill Matrix", Icons.Default.Assessment, "career"),
-                Triple("Roadmap", Icons.Default.Timeline, "roadmap"),
-                Triple("Opportunities", Icons.Default.Stars, "opportunities"),
-                Triple("Projects Hub", Icons.Default.Code, "projects"),
-                Triple("Code Sandbox", Icons.Default.Terminal, "sandbox"),
-                Triple("Market Intel", Icons.Default.TravelExplore, "market"),
-                Triple("Integrations", Icons.Default.Sync, "integrations"),
-                Triple("Export Center", Icons.Default.FileDownload, "export")
-            )
-            val toolAccents = listOf(BauhausOchre, BauhausTeal, BauhausVermilion)
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val columns = when {
-                    maxWidth >= 720.dp -> 4
-                    maxWidth >= 520.dp -> 3
-                    maxWidth >= 280.dp -> 2
-                    else -> 1
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.itemSpacing)) {
-                    for ((rowIndex, links) in quickLinks.chunked(columns).withIndex()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(DesignSystem.Spacing.itemSpacing)
-                    ) {
-                        for (col in 0 until columns) {
-                            if (col < links.size) {
-                                val link = links[col]
-                                QuickLinkCard(
-                                    title = link.first,
-                                    icon = link.second,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { onNavigate(link.third) },
-                                    accent = toolAccents[(rowIndex * columns + col) % toolAccents.size]
-                                )
-                            } else {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-            }
-            }
-        }
-
         // Activity History Feed (Real Stored Events Only)
         item {
             SectionHeader(
@@ -672,49 +540,3 @@ fun DashboardScreen(
     }
 }
 
-@Composable
-private fun QuickLinkCard(
-    title: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
-    val shape = RoundedCornerShape(8.dp)
-    val ink = bauhausInk()
-    Column(
-        modifier = modifier
-            .defaultMinSize(minHeight = 106.dp)
-            .clip(shape)
-            .background(bauhausPaper())
-            .border(1.dp, ink, shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier.size(38.dp).clip(CircleShape).background(accent),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = BauhausInk, modifier = Modifier.size(21.dp))
-            }
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                tint = ink,
-                modifier = Modifier.size(15.dp)
-            )
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = ink,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}

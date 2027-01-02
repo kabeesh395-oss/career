@@ -1,7 +1,6 @@
 package com.example.careerpilot.data.repository
 
 import com.example.careerpilot.data.model.UserProfile
-import com.example.careerpilot.data.model.UserSkill
 import com.example.careerpilot.data.remote.freeai.OpenRouterFreeClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,6 +22,30 @@ data class ParsedResumeData(
     val aiParsed: Boolean = false
 )
 
+/** Missing name evidence must not replace an existing profile identity. */
+internal fun ParsedResumeData.profileNameOrExisting(existing: String): String =
+    fullName.takeIf { it.isNotBlank() && it != "Not detected" } ?: existing
+
+/** A resume can supply missing facts. Existing profile edits and generated prose stay separate. */
+internal fun ParsedResumeData.fillMissingProfileFields(saved: UserProfile): UserProfile {
+    fun fill(previous: String, found: String): String {
+        fun String.hasValue() = isNotBlank() && !equals("Not detected", true) && !equals("Not specified", true)
+        return when {
+            previous.hasValue() -> previous
+            found.hasValue() -> found.trim()
+            else -> ""
+        }
+    }
+    return saved.copy(
+        fullName = fill(saved.fullName, profileNameOrExisting("")),
+        email = fill(saved.email, email),
+        targetRole = fill(saved.targetRole, targetRole),
+        education = fill(saved.education, education),
+        experienceYears = if (saved.experienceYears == 0f && experienceYears.isFinite() && experienceYears > 0f)
+            experienceYears else saved.experienceYears
+    )
+}
+
 data class SamplePdfResume(
     val id: String,
     val fileName: String,
@@ -32,6 +55,12 @@ data class SamplePdfResume(
     val pageCount: Int,
     val rawContent: String
 )
+
+private val emailRegex = Regex("""(?<![a-zA-Z0-9._%+-])[a-zA-Z0-9._%+-]{1,64}@[a-zA-Z0-9.-]{1,253}\.[a-zA-Z]{2,63}\b""")
+
+// Keep contact addresses in the source, but never count their parts as skills.
+// A non-space separator prevents "Machine <email> Learning" becoming a phrase.
+internal fun skillEvidenceText(text: String): String = emailRegex.replace(text, "@").lowercase()
 
 object ResumeParser {
 
@@ -43,6 +72,16 @@ object ResumeParser {
         "System Design", "Microservices", "REST APIs", "GraphQL", "gRPC", "TDD", "Room", "Coroutines",
         "PyTorch", "TensorFlow", "Scikit-Learn", "Spark", "Airflow", "Hadoop", "KMP", "Coil"
     )
+
+    internal fun supportedSkills(rawText: String, suggestions: List<String> = emptyList()): List<String> {
+        val corpus = skillEvidenceText(rawText)
+        return (KNOWN_TECH_SKILLS + suggestions.take(64)).asSequence()
+            .map { it.trim() }
+            .filter { it.length in 1..80 && it.any(Char::isLetter) && '\n' !in it && '\r' !in it }
+            .distinctBy { it.lowercase() }
+            .filter { JobMatcherEngine.containsKeyword(corpus, it) }
+            .toList()
+    }
 
     suspend fun parseResumeWithAi(rawText: String): ParsedResumeData = withContext(Dispatchers.IO) {
         val baseParsed = parseResumeText(rawText)
@@ -75,20 +114,19 @@ object ResumeParser {
 
             val skillsArray = jsonObj.optJSONArray("skillsDetected") ?: JSONArray()
             val aiSkills = mutableListOf<String>()
-            for (i in 0 until skillsArray.length()) {
+            for (i in 0 until minOf(64, skillsArray.length())) {
                 aiSkills.add(skillsArray.getString(i))
             }
 
             baseParsed.copy(
-                fullName = jsonObj.optString("fullName", baseParsed.fullName).ifBlank { baseParsed.fullName },
-                email = jsonObj.optString("email", baseParsed.email).ifBlank { baseParsed.email },
+                // Keep identity tied to the actual resume header, not model-generated text.
                 location = jsonObj.optString("location", baseParsed.location).ifBlank { baseParsed.location },
                 targetRole = jsonObj.optString("targetRole", baseParsed.targetRole).ifBlank { baseParsed.targetRole },
                 headline = jsonObj.optString("headline", baseParsed.headline).ifBlank { baseParsed.headline },
                 bio = jsonObj.optString("bio", baseParsed.bio).ifBlank { baseParsed.bio },
                 education = jsonObj.optString("education", baseParsed.education).ifBlank { baseParsed.education },
                 experienceYears = jsonObj.optDouble("experienceYears", baseParsed.experienceYears.toDouble()).toFloat(),
-                skillsDetected = if (aiSkills.isNotEmpty()) aiSkills else baseParsed.skillsDetected,
+                skillsDetected = supportedSkills(rawText, aiSkills),
                 aiParsed = true
             )
         } catch (e: Exception) {
@@ -99,23 +137,35 @@ object ResumeParser {
     fun parseResumeText(rawText: String): ParsedResumeData {
         val lines = rawText.lines().map { it.trim() }.filter { it.isNotBlank() }
         
-        // Extract Name (first lines, valid alphabetic characters only)
+        // Candidate names belong in the header; never scan body section headings as names.
         var name = "Not detected"
+        val sections = setOf(
+            "summary", "professional summary", "career summary", "profile", "objective",
+            "career objective", "experience", "work experience", "professional experience",
+            "employment history", "skills", "technical skills", "education", "projects",
+            "certifications", "achievements", "contact", "contact information"
+        )
+        val roleWords = setOf("engineer", "developer", "architect", "manager", "analyst",
+            "designer", "scientist", "specialist", "consultant", "professional", "student")
         for (candidateLine in lines.take(5)) {
             val cleaned = candidateLine
                 .replace("\uFFFD", "")
-                .replace(Regex("[*#&\\\\\\[\\]\$%{}()_]"), " ")
+                .replace(Regex("[*#&\\\\\\[\\]\\$%{}()_]"), " ")
                 .replace(Regex("\\s+"), " ")
                 .trim()
-            val candidateName = cleaned.split("—", "-", "|", ",").first().trim()
+            val heading = cleaned.substringBefore(':').trim().lowercase()
+            if (heading in sections) break
+            val header = if (heading == "name" || heading == "full name") cleaned.substringAfter(':', "") else cleaned
+            val candidateName = header.split(":", "—", " - ", "|", ",").first().trim()
             val words = candidateName.split(" ").filter { it.isNotBlank() }
-            if (candidateName.length in 3..40 &&
-                !candidateName.contains("@") &&
+            if (candidateName.length in 3..60 &&
+                candidateName.all { it.isLetter() || it.isWhitespace() || it == '.' || it == '\'' || it == '-' } &&
+                words.size in 2..5 &&
+                words.none { it.lowercase() in roleWords } &&
+                words.all { it.any(Char::isLetter) } &&
                 !candidateName.lowercase().contains("resume") &&
                 !candidateName.lowercase().contains("curriculum") &&
-                !candidateName.lowercase().contains("page") &&
-                candidateName.all { it.isLetter() || it.isWhitespace() || it == '.' || it == '\'' } &&
-                words.isNotEmpty() && words.all { it.length >= 2 }
+                !candidateName.lowercase().contains("page")
             ) {
                 name = candidateName
                 break
@@ -123,30 +173,30 @@ object ResumeParser {
         }
 
         // Extract Email
-        val emailRegex = Regex("""[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}""")
         val email = emailRegex.find(rawText)?.value ?: "Not detected"
 
         // Extract Role
         var role = "Not detected"
-        val lowerText = rawText.lowercase()
+        val lowerText = skillEvidenceText(rawText)
+        fun mentions(word: String) = JobMatcherEngine.containsKeyword(lowerText, word)
         when {
-            lowerText.contains("mobile") || lowerText.contains("android") || lowerText.contains("ios") -> role = "Mobile Engineer"
-            lowerText.contains("backend") || lowerText.contains("distributed") -> role = "Backend Engineer"
-            lowerText.contains("frontend") || lowerText.contains("react") -> role = "Frontend Engineer"
-            lowerText.contains("full stack") || lowerText.contains("fullstack") -> role = "Full Stack Engineer"
-            lowerText.contains("data engineer") || lowerText.contains("machine learning") || lowerText.contains("ml") || lowerText.contains("ai") -> role = "Data & ML Engineer"
-            lowerText.contains("devops") || lowerText.contains("platform") || lowerText.contains("infrastructure") -> role = "Platform Engineer"
-            lowerText.contains("software engineer") || lowerText.contains("developer") -> role = "Software Engineer"
+            mentions("mobile") || mentions("android") || mentions("ios") -> role = "Mobile Engineer"
+            mentions("backend") || mentions("distributed") -> role = "Backend Engineer"
+            mentions("frontend") || mentions("react") -> role = "Frontend Engineer"
+            mentions("full stack") || mentions("fullstack") -> role = "Full Stack Engineer"
+            mentions("data engineer") || mentions("machine learning") || mentions("ml") || mentions("ai") -> role = "Data & ML Engineer"
+            mentions("devops") || mentions("platform") || mentions("infrastructure") -> role = "Platform Engineer"
+            mentions("software engineer") || mentions("developer") -> role = "Software Engineer"
         }
 
         // Extract Education
         var education = "Not detected"
         for (line in lines) {
-            val l = line.lowercase()
+            val l = skillEvidenceText(line)
             if (l.contains("bachelor") || l.contains("b.s.") || l.contains("b.tech") || l.contains("b.e.") ||
                 l.contains("master") || l.contains("m.s.") || l.contains("m.tech") || l.contains("ph.d") ||
                 l.contains("university") || l.contains("college") || l.contains("institute") || l.contains("degree") ||
-                l.contains("stanford") || l.contains("mit") || l.contains("harvard")) {
+                l.contains("stanford") || JobMatcherEngine.containsKeyword(l, "mit") || l.contains("harvard")) {
                 val cleanedEdu = line.replace("\uFFFD", "").replace(Regex("[*#&\\\\\\[\\]\$%{}]"), " ").replace(Regex("\\s+"), " ").trim()
                 if (cleanedEdu.length in 5..80 && cleanedEdu.any { it.isLetter() }) {
                     education = cleanedEdu.take(60)
@@ -163,12 +213,7 @@ object ResumeParser {
         }
 
         // Detect Skills (strictly from text)
-        val detectedSkills = mutableListOf<String>()
-        for (skill in KNOWN_TECH_SKILLS) {
-            if (rawText.contains(skill, ignoreCase = true)) {
-                detectedSkills.add(skill)
-            }
-        }
+        val detectedSkills = supportedSkills(rawText)
 
         // Extract Bullet Snippets
         val experienceSnippets = lines.filter {

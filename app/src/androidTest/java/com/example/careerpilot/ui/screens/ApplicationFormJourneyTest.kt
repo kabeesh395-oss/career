@@ -2,6 +2,7 @@ package com.example.careerpilot.ui.screens
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.lifecycle.ViewModelProvider
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
@@ -87,6 +88,36 @@ class ApplicationFormJourneyTest {
         compose.onNodeWithTag("add_application_button").performClick()
 
         compose.onNodeWithText(company).assertDoesNotExist()
+    }
+
+    @Test
+    fun unavailableReminderIsInformationalAndNotClickable() {
+        val owner = syntheticFixtureOwner()
+        val company = "QA reminder " + UUID.randomUUID().toString().take(8)
+        val dao = AppDatabase.getDatabase(compose.activity.applicationContext).careerDao()
+        fun rows() = runBlocking {
+            dao.getJobApplications(owner).filter { it.company == company }
+        }
+        try {
+            openApplicationTracker()
+            compose.onNodeWithTag("add_application_button").performClick()
+            compose.onNodeWithTag("application_company_input").performTextInput(company)
+            compose.onNodeWithTag("application_role_input").performTextInput("QA Android Engineer")
+            val save = checkNotNull(
+                compose.onNodeWithTag("application_save_button")
+                    .fetchSemanticsNode().config[SemanticsActions.OnClick].action
+            )
+            compose.runOnIdle { save.invoke() }
+            compose.waitUntil(timeoutMillis = 10_000) {
+                compose.onAllNodesWithTag("application_save_button").fetchSemanticsNodes().isEmpty()
+            }
+            compose.onNodeWithTag("application_tracker").performScrollToNode(hasText(company))
+            compose.onNodeWithTag("reminder_unavailable")
+                .assertIsDisplayed()
+                .assertHasNoClickAction()
+        } finally {
+            runBlocking { rows().forEach { dao.deleteJobApplication(it) } }
+        }
     }
 
     @Test

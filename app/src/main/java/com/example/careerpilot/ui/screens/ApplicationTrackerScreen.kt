@@ -203,8 +203,7 @@ fun ApplicationTrackerScreen(
                     app = app,
                     onStageChange = { newStage -> viewModel.updateApplicationStage(app, newStage) },
                     onDelete = { viewModel.deleteApplication(app) },
-                    onOutreachClick = { if (viewModel.currentApplicationDraftOwner() == app.userId) outreachApp = app },
-                    onReminderClick = { viewModel.scheduleInterviewReminder(app, "24h") }
+                    onOutreachClick = { if (viewModel.currentApplicationDraftOwner() == app.userId) outreachApp = app }
                 )
             }
         }
@@ -469,8 +468,7 @@ private fun ApplicationCard(
     app: JobApplication,
     onStageChange: (String) -> Unit,
     onDelete: () -> Unit,
-    onOutreachClick: () -> Unit,
-    onReminderClick: () -> Unit
+    onOutreachClick: () -> Unit
 ) {
     val stageColor = when (app.stage) {
         "OFFER" -> SuccessGreen
@@ -556,15 +554,21 @@ private fun ApplicationCard(
                 Text("AI InMail & Letter", fontSize = 11.sp, color = AccentCyan)
             }
 
-            OutlinedButton(
-                onClick = onReminderClick,
-                shape = RoundedCornerShape(6.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("reminder_unavailable"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
-                Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = WarningAmber, modifier = Modifier.size(14.dp))
+                Icon(
+                    Icons.Default.NotificationsNone,
+                    contentDescription = "Reminder unavailable",
+                    tint = TextMuted,
+                    modifier = Modifier.size(14.dp)
+                )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Push Reminder", fontSize = 11.sp, color = WarningAmber)
+                Text("Reminder unavailable", fontSize = 11.sp, color = TextMuted)
             }
         }
 

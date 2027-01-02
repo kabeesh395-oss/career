@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,12 +52,17 @@ fun OpportunitiesScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val opportunities by viewModel.opportunities.collectAsState()
+    val allOpportunities by viewModel.opportunities.collectAsState()
+    val owner by viewModel.auditOwner.collectAsState()
+    val opportunities = allOpportunities.filter { it.userId == owner }
     val selectedCategory by viewModel.selectedOpportunityCategory.collectAsState()
     val searchQuery by viewModel.opportunitySearchQuery.collectAsState()
     val selectedOpportunity by viewModel.selectedOpportunity.collectAsState()
 
     var showAddDialog by remember { mutableStateOf(false) }
+    var addOwner by remember { mutableStateOf<String?>(null) }
+    var savingCustom by remember { mutableStateOf(false) }
+    var addError by remember { mutableStateOf<String?>(null) }
     var filterDifficulty by remember { mutableStateOf("ALL") }
     var onlyWithPrizeOrStipend by remember { mutableStateOf(false) }
 
@@ -101,7 +107,11 @@ fun OpportunitiesScreen(
         containerColor = Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { showAddDialog = true },
+                onClick = {
+                    addOwner = owner
+                    addError = null
+                    showAddDialog = true
+                },
                 containerColor = PrimaryBlue,
                 contentColor = Color.White,
                 shape = RoundedCornerShape(Dimens.RadiusMd),
@@ -122,7 +132,8 @@ fun OpportunitiesScreen(
             modifier = modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = Dimens.ContentHorizontalPadding),
+                .padding(horizontal = Dimens.ContentHorizontalPadding)
+                .testTag("opportunity_list"),
             contentPadding = PaddingValues(
                 top = Dimens.ContentTopPadding,
                 bottom = Dimens.ContentBottomPadding + 72.dp
@@ -342,7 +353,7 @@ fun OpportunitiesScreen(
     }
 
     // Detail BottomSheet / Dialog
-    selectedOpportunity?.let { opp ->
+    selectedOpportunity?.takeIf { it.userId == owner }?.let { opp ->
         OpportunityDetailModal(
             opportunity = opp,
             onDismiss = { viewModel.selectOpportunity(null) },
@@ -356,8 +367,12 @@ fun OpportunitiesScreen(
     // Custom Opportunity Dialog
     if (showAddDialog) {
         AddCustomOpportunityDialog(
-            onDismiss = { showAddDialog = false },
+            isSaving = savingCustom,
+            saveError = addError,
+            onDismiss = { if (!savingCustom) showAddDialog = false },
             onAdd = { title, category, provider, officialUrl, regUrl, syllabusUrl, costPrize, difficulty, mode, desc, skills ->
+                savingCustom = true
+                addError = null
                 viewModel.addCustomOpportunity(
                     title = title,
                     category = category,
@@ -369,9 +384,21 @@ fun OpportunitiesScreen(
                     difficulty = difficulty,
                     mode = mode,
                     description = desc,
-                    skills = skills
+                    skills = skills,
+                    expectedOwner = addOwner,
+                    onResult = { saved ->
+                        savingCustom = false
+                        if (saved) {
+                            showAddDialog = false
+                            viewModel.setOpportunitySearchQuery("")
+                            viewModel.setOpportunityCategoryFilter("ALL")
+                            filterDifficulty = "ALL"
+                            onlyWithPrizeOrStipend = false
+                        } else {
+                            addError = "Couldn't save in this workspace. Reopen the active workspace and try again."
+                        }
+                    }
                 )
-                showAddDialog = false
             }
         )
     }
@@ -745,10 +772,11 @@ private fun OpportunityDetailModal(
     onSaveNotes: (String) -> Unit
 ) {
     val context = LocalContext.current
-    var notesText by remember(opportunity.userNotes) { mutableStateOf(opportunity.userNotes) }
+    var notesText by rememberSaveable(opportunity.id) { mutableStateOf(opportunity.userNotes) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = BgSurface,
         scrimColor = Color.Black.copy(alpha = 0.65f),
         shape = RoundedCornerShape(topStart = Dimens.RadiusLg, topEnd = Dimens.RadiusLg)
@@ -756,7 +784,8 @@ private fun OpportunityDetailModal(
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Dimens.ContentHorizontalPadding),
+                .padding(horizontal = Dimens.ContentHorizontalPadding)
+                .testTag("opportunity_detail_list"),
             contentPadding = PaddingValues(bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(Dimens.SpaceLg)
         ) {
@@ -1031,6 +1060,7 @@ private fun OpportunityDetailModal(
                                 FilterChip(
                                     selected = isSelected,
                                     onClick = { onUpdateStatus(sKey) },
+                                    modifier = Modifier.testTag("opportunity_status_$sKey"),
                                     label = { Text(sLabel) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = PrimaryBlue,
@@ -1048,12 +1078,13 @@ private fun OpportunityDetailModal(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
-                                Text("Deadline & Registration Reminder", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
-                                Text("Notify before registration deadlines", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                            Column(Modifier.weight(1f)) {
+                                Text("Deadline flag", style = MaterialTheme.typography.labelMedium, color = TextPrimary)
+                                Text("Saved here only. No notification scheduled.", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                             }
                             Switch(
                                 checked = opportunity.reminderSet,
+                                modifier = Modifier.testTag("opportunity_deadline_flag"),
                                 onCheckedChange = { onToggleReminder(it) },
                                 colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = SuccessGreen)
                             )
@@ -1062,11 +1093,9 @@ private fun OpportunityDetailModal(
                         // Personal Notes
                         OutlinedTextField(
                             value = notesText,
-                            onValueChange = {
-                                notesText = it
-                                onSaveNotes(it)
-                            },
-                            label = { Text("Personal Study Notes / Team Links / Credentials") },
+                            onValueChange = { notesText = it },
+                            label = { Text("Personal study notes / team links") },
+                            supportingText = { Text("Do not store passwords or keys in notes.") },
                             placeholder = { Text("e.g. Registered with team @Discord, scheduled exam for next month...", color = TextMuted) },
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = BgBase,
@@ -1078,8 +1107,13 @@ private fun OpportunityDetailModal(
                             ),
                             shape = RoundedCornerShape(Dimens.RadiusMd),
                             minLines = 2,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().testTag("opportunity_notes_input")
                         )
+                        Button(
+                            onClick = { onSaveNotes(notesText) },
+                            enabled = notesText != opportunity.userNotes,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("opportunity_save_notes")
+                        ) { Text("Save notes") }
                     }
                 }
             }
@@ -1201,6 +1235,8 @@ private fun SpecCard(
 
 @Composable
 private fun AddCustomOpportunityDialog(
+    isSaving: Boolean,
+    saveError: String?,
     onDismiss: () -> Unit,
     onAdd: (
         title: String,
@@ -1230,7 +1266,7 @@ private fun AddCustomOpportunityDialog(
 
     val categories = listOf("CERTIFICATION", "HACKATHON", "FELLOWSHIP", "OPEN_SOURCE", "HIRING_CHALLENGE")
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = { if (!isSaving) onDismiss() }) {
         Card(
             colors = CardDefaults.cardColors(containerColor = BgSurface),
             shape = RoundedCornerShape(Dimens.RadiusLg),
@@ -1241,7 +1277,8 @@ private fun AddCustomOpportunityDialog(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(Dimens.SpaceLg),
+                    .padding(Dimens.SpaceLg)
+                    .testTag("opportunity_add_list"),
                 verticalArrangement = Arrangement.spacedBy(Dimens.SpaceMd)
             ) {
                 item {
@@ -1263,8 +1300,8 @@ private fun AddCustomOpportunityDialog(
                         value = title,
                         onValueChange = { title = it },
                         label = { Text("Title / Competition Name *") },
-                        placeholder = { Text("e.g. AWS Cloud Practitioner / ETHGlobal Paris") },
-                        modifier = Modifier.fillMaxWidth()
+                        placeholder = { Text("e.g. AWS Cloud Practitioner") },
+                        modifier = Modifier.fillMaxWidth().testTag("opportunity_add_title")
                     )
                 }
 
@@ -1274,7 +1311,7 @@ private fun AddCustomOpportunityDialog(
                         onValueChange = { provider = it },
                         label = { Text("Provider / Host *") },
                         placeholder = { Text("e.g. Amazon Web Services / Devpost") },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().testTag("opportunity_add_provider")
                     )
                 }
 
@@ -1297,7 +1334,7 @@ private fun AddCustomOpportunityDialog(
                         onValueChange = { officialUrl = it },
                         label = { Text("Official Link / Website URL *") },
                         placeholder = { Text("https://...") },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().testTag("opportunity_add_url")
                     )
                 }
 
@@ -1362,11 +1399,12 @@ private fun AddCustomOpportunityDialog(
                 }
 
                 item {
+                    saveError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
-                        TextButton(onClick = onDismiss) {
+                        TextButton(onClick = onDismiss, enabled = !isSaving) {
                             Text("Cancel", color = TextSecondary)
                         }
                         Spacer(modifier = Modifier.width(Dimens.SpaceSm))
@@ -1377,10 +1415,11 @@ private fun AddCustomOpportunityDialog(
                                     onAdd(title, category, provider, officialUrl, regUrl, syllabusUrl, costPrize, difficulty, mode, desc, skills)
                                 }
                             },
-                            enabled = title.isNotBlank() && officialUrl.isNotBlank(),
+                            enabled = !isSaving && title.isNotBlank() && officialUrl.isNotBlank(),
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("opportunity_add_save"),
                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
                         ) {
-                            Text("Save Opportunity", color = Color.White)
+                            Text(if (isSaving) "Saving…" else "Save Opportunity", color = Color.White)
                         }
                     }
                 }
@@ -1390,18 +1429,18 @@ private fun AddCustomOpportunityDialog(
 }
 
 private fun openBrowserUrl(context: Context, url: String) {
-    try {
-        val targetUri = if (url.startsWith("http://") || url.startsWith("https://")) {
-            Uri.parse(url)
-        } else {
-            Uri.parse("https://$url")
-        }
-        val intent = Intent(Intent.ACTION_VIEW, targetUri).apply {
+    val normalized = normalizeProjectUrl(url)
+    if (normalized == null) {
+        Toast.makeText(context, "Could not open link: invalid web address", Toast.LENGTH_SHORT).show()
+        return
+    }
+    runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(normalized)).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         context.startActivity(intent)
-    } catch (e: Exception) {
-        Toast.makeText(context, "Could not open link: ${e.message}", Toast.LENGTH_SHORT).show()
+    }.onFailure { error ->
+        Toast.makeText(context, "Could not open link: ${error.message}", Toast.LENGTH_SHORT).show()
     }
 }
 

@@ -8,6 +8,20 @@ service cloud.firestore {
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
 
+      // The Android sync client writes and restores the single current profile.
+      match /profile/current {
+        allow read, create, update: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Cloud sync uses owner-scoped collections for skills and projects.
+      match /skills/{skillId} {
+        allow read, create, update: if request.auth != null && request.auth.uid == userId;
+      }
+
+      match /projects/{projectId} {
+        allow read, create, update: if request.auth != null && request.auth.uid == userId;
+      }
+
       match /resumes/{resumeId} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }

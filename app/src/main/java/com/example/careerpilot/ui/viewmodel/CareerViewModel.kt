@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.careerpilot.data.firebase.AuthUserState
 import com.example.careerpilot.data.firebase.CloudSyncStatus
+import com.example.careerpilot.data.firebase.CloudSyncOwner
 import com.example.careerpilot.data.firebase.FirebaseAuthManager
 import com.example.careerpilot.data.firebase.FirestoreSyncManager
 import com.example.careerpilot.data.local.AppDatabase
@@ -20,6 +21,8 @@ import com.example.careerpilot.data.repository.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 data class UploadedPdfInfo(
@@ -136,12 +139,22 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     private val _selectedOpportunity = MutableStateFlow<CareerOpportunity?>(null)
     val selectedOpportunity: StateFlow<CareerOpportunity?> = _selectedOpportunity.asStateFlow()
 
+    private var matchRequest = 0L
+    private val _matchingJob = MutableStateFlow(false)
+    val matchingJob = _matchingJob.asStateFlow()
     private val _selectedJobPosting = MutableStateFlow<TargetJobPosting?>(null)
     val selectedJobPosting: StateFlow<TargetJobPosting?> = _selectedJobPosting.asStateFlow()
 
     private val _activeJobMatch = MutableStateFlow<JobMatchResult?>(null)
     val activeJobMatch: StateFlow<JobMatchResult?> = _activeJobMatch.asStateFlow()
 
+    private var bulletRequest = 0L
+    private var bulletOwner: String? = null
+    internal var bulletSourceId: Long? = null
+        private set
+    private var bulletJob: kotlinx.coroutines.Job? = null
+    private val _bulletBusy = MutableStateFlow(false)
+    val bulletBusy = _bulletBusy.asStateFlow()
     private val _bulletAnalysis = MutableStateFlow<BulletAnalysis?>(null)
     val bulletAnalysis: StateFlow<BulletAnalysis?> = _bulletAnalysis.asStateFlow()
 
@@ -201,6 +214,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         bonusPercent: Double,
         scenarioIndex: Int
     ) {
+        val owner = repository.currentProfileOwner() ?: return
         _salaryNegotiation.value = SalaryNegotiationState(
             baseSalary = baseSalary,
             equityGrant = equityGrant,
@@ -210,7 +224,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         )
         viewModelScope.launch {
             try {
-                val current = userProfile.value ?: return@launch
+                val current = userProfile.value?.takeIf { it.id == owner } ?: return@launch
                 val encoded = "${baseSalary.toLong()};${equityGrant.toLong()};${signOn.toLong()};${bonusPercent.toLong()};$scenarioIndex"
                 repository.updateProfile(current.copy(targetSalary = encoded))
             } catch (e: Exception) {
@@ -238,6 +252,14 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch {
             currentUserIdFlow.distinctUntilChanged().collect {
+                _matchingJob.value = false
+                ++matchRequest
+                _selectedJobPosting.value = null
+                _activeJobMatch.value = null
+                _selectedOpportunity.value = null
+                clearBulletAnalysis()
+                _nextBestAction.value = null
+                clearUploadedPdf()
                 val active = _activeInterviewSession.value
                 if (active != null && active.userId != repository.currentCareerStorageOwner()) {
                     exitActiveInterview()
@@ -290,7 +312,7 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
             viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
         )
         jobPostings = repository.jobPostingsFlow.stateIn(
-            viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
+            viewModelScope, SharingStarted.Eagerly, emptyList()
         )
         jobMatches = repository.jobMatchesFlow.stateIn(
             viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
@@ -312,21 +334,15 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         )
 
         viewModelScope.launch {
-            userProfile.collectLatest { prof ->
-                if (prof != null && prof.targetSalary.isNotBlank()) {
-                    try {
-                        val parts = prof.targetSalary.split(";")
-                        if (parts.size >= 5) {
-                            _salaryNegotiation.value = SalaryNegotiationState(
-                                baseSalary = parts[0].toDoubleOrNull() ?: 0.0,
-                                equityGrant = parts[1].toDoubleOrNull() ?: 0.0,
-                                signOn = parts[2].toDoubleOrNull() ?: 0.0,
-                                bonusPercent = parts[3].toDoubleOrNull() ?: 0.0,
-                                selectedScenarioIndex = parts[4].toIntOrNull() ?: 0
-                            )
-                        }
-                    } catch (_: Exception) {}
-                }
+            combine(applicationDraftOwner, userProfile) { owner, profile ->
+                profile?.takeIf { owner != null && it.id == owner }?.targetSalary
+            }.distinctUntilChanged().collect { saved ->
+                val parts = saved.orEmpty().split(";")
+                fun amount(i: Int) = parts[i].toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+                _salaryNegotiation.value = if (parts.size == 5) SalaryNegotiationState(
+                    baseSalary = amount(0), equityGrant = amount(1), signOn = amount(2), bonusPercent = amount(3),
+                    selectedScenarioIndex = parts[4].toIntOrNull()?.takeIf { it in SalaryNegotiationEngine.SCENARIOS.indices } ?: 0
+                ) else SalaryNegotiationState()
             }
         }
 
@@ -337,11 +353,9 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 if (uid != null) {
                     val summary = repository.recalibrateAudit(uid)
                     publishAuditSummary(uid, summary)
-                    val postings = repository.jobPostingsFlow.first()
-                    if (postings.isNotEmpty()) {
-                        _selectedJobPosting.value = postings.first()
-                        val match = repository.recalculateJobMatch(postings.first().id)
-                        _activeJobMatch.value = match
+                    val preset = repository.jobPostingsFlow.first().firstOrNull { it.isPreset }
+                    if (preset != null && _selectedJobPosting.value == null && _activeJobMatch.value == null && !_matchingJob.value) {
+                        selectJobPosting(preset)
                     }
                     refreshNextBestAction()
                 } else {
@@ -448,10 +462,21 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    internal fun profileOwnerFor(state: AuthUserState): String? = auditOwnerFor(state)
+
+    private val _isSavingProfile = MutableStateFlow(false)
+    val isSavingProfile: StateFlow<Boolean> = _isSavingProfile.asStateFlow()
+
     fun updateProfileEntity(profile: UserProfile) {
         viewModelScope.launch {
-            repository.updateProfile(profile)
-            refreshNextBestAction()
+            try {
+                repository.updateProfile(profile)
+                refreshNextBestAction()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _userMessage.value = "Profile update did not complete. Reopen the active workspace and retry."
+            }
         }
     }
 
@@ -465,25 +490,44 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         targetRole: String,
         targetIndustry: String,
         targetSalary: String,
-        targetCompanyTier: String
+        targetCompanyTier: String,
+        expectedOwner: String? = repository.currentProfileOwner()
     ) {
+        if (_isSavingProfile.value) return
+        if (expectedOwner == null || expectedOwner != repository.currentProfileOwner()) {
+            _userMessage.value = "No active profile workspace. Sign in or reopen the profile before saving."
+            return
+        }
+        _isSavingProfile.value = true
         viewModelScope.launch {
-            val current = userProfile.value ?: UserProfile()
-            val updated = current.copy(
-                fullName = fullName,
-                headline = headline,
-                bio = bio,
-                location = location,
-                education = education,
-                experienceYears = experienceYears,
-                targetRole = targetRole,
-                targetIndustry = targetIndustry,
-                targetSalary = targetSalary,
-                targetCompanyTier = targetCompanyTier
-            )
-            repository.updateProfile(updated)
-            refreshNextBestAction()
-            _userMessage.value = "Profile updated and calibrated for $targetRole."
+            try {
+                val current = repository.profileSnapshotForOwner(expectedOwner)
+                val updated = current.copy(
+                    fullName = fullName,
+                    headline = headline,
+                    bio = bio,
+                    location = location,
+                    education = education,
+                    experienceYears = experienceYears,
+                    targetRole = targetRole,
+                    targetIndustry = targetIndustry,
+                    targetSalary = targetSalary,
+                    targetCompanyTier = targetCompanyTier
+                )
+                repository.updateProfile(updated)
+                if (repository.currentProfileOwner() == expectedOwner) {
+                    refreshNextBestAction()
+                    _userMessage.value = "Profile saved."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (repository.currentProfileOwner() == expectedOwner) {
+                    _userMessage.value = "Profile update did not complete. Check your details and retry."
+                }
+            } finally {
+                _isSavingProfile.value = false
+            }
         }
     }
 
@@ -499,10 +543,11 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun applyCareerStarterTemplate(roleName: String) {
+        val expectedOwner = authManager.getAuthenticatedUserId()
         viewModelScope.launch {
             _isAnalyzing.value = true
             try {
-                repository.applyCareerStarterTemplate(roleName)
+                repository.applyCareerStarterTemplate(roleName, expectedOwner)
                 refreshNextBestAction()
                 _userMessage.value = "Target role updated for $roleName. Existing skills and projects were preserved; your skill gaps and roadmap were recalculated."
             } catch (e: Exception) {
@@ -529,18 +574,35 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun addOrUpdateSkill(skillName: String, category: String, level: Int) {
+        val expectedOwner = repository.currentProfileOwner()
         viewModelScope.launch {
-            repository.addOrUpdateUserSkill(createSelfReportedSkill(skillName, category, level))
-            refreshNextBestAction()
-            _userMessage.value = "Skill '$skillName' updated (Level $level/5)."
+            try {
+                repository.addOrUpdateUserSkill(createSelfReportedSkill(skillName, category, level), expectedOwner)
+                if (repository.currentProfileOwner() == expectedOwner) {
+                    refreshNextBestAction()
+                    _userMessage.value = "Skill '$skillName' updated (Level $level/5)."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _userMessage.value = "Skill update did not complete. Reopen the active workspace and retry."
+            }
         }
     }
 
     fun deleteSkill(skill: UserSkill) {
         viewModelScope.launch {
-            repository.deleteUserSkill(skill)
-            refreshNextBestAction()
-            _userMessage.value = "Skill '${skill.skillName}' removed."
+            try {
+                repository.deleteUserSkill(skill)
+                if (repository.currentProfileOwner() == skill.userId) {
+                    refreshNextBestAction()
+                    _userMessage.value = "Skill '${skill.skillName}' removed."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _userMessage.value = "Skill removal did not complete."
+            }
         }
     }
 
@@ -780,80 +842,111 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
 
     // === FEATURE 1: JOB DESCRIPTION MATCHER ===
     fun selectJobPosting(posting: TargetJobPosting) {
-        _selectedJobPosting.value = posting
-        viewModelScope.launch {
-            _isAnalyzing.value = true
-            try {
-                val match = repository.recalculateJobMatch(posting.id)
-                _activeJobMatch.value = match
-            } catch (e: Exception) {
-                _userMessage.value = "Error matching job: ${e.message}"
-            } finally {
-                _isAnalyzing.value = false
-            }
-        }
+        runMatch(posting) { owner -> repository.recalculateJobMatch(posting.id, owner) }
     }
 
     fun matchCustomJobDescription(
-        company: String,
-        title: String,
-        level: String,
-        minExp: Float,
-        jdText: String
+        company: String, title: String, level: String, minExp: Float, jdText: String
     ) {
+        runMatch(null) { owner ->
+            repository.analyzeCustomJobDescription(company, title, level, minExp, jdText, owner)
+        }
+    }
+
+    private fun runMatch(posting: TargetJobPosting?, calculate: suspend (String) -> JobMatchResult) {
+        val owner = repository.currentProfileOwner()
+        if (owner == null) {
+            _userMessage.value = "Sign in to match a job."
+            return
+        }
+        val request = ++matchRequest
+        _selectedJobPosting.value = posting
+        _activeJobMatch.value = null
         viewModelScope.launch {
-            _isAnalyzing.value = true
+            _matchingJob.value = true
             try {
-                val match = repository.analyzeCustomJobDescription(
-                    company = company,
-                    title = title,
-                    level = level,
-                    minExp = minExp,
-                    jdText = jdText
-                )
+                val match = calculate(owner)
+                if (request != matchRequest || owner != repository.currentProfileOwner() || match.userId != owner) return@launch
                 _activeJobMatch.value = match
-                _userMessage.value = "Calculated ${match.matchScore}% match against $company."
-            } catch (e: Exception) {
-                _userMessage.value = "Error analyzing JD: ${e.message}"
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (request == matchRequest && owner == repository.currentProfileOwner()) {
+                    _userMessage.value = "Couldn’t match this job. Check the requirements and try again."
+                }
             } finally {
-                _isAnalyzing.value = false
+                if (request == matchRequest) _matchingJob.value = false
             }
         }
     }
 
     // === FEATURE 2: AI RESUME BULLET REWRITER ===
     fun analyzeResumeBullet(bulletText: String) {
-        viewModelScope.launch {
-            _isAnalyzing.value = true
+        if (_bulletBusy.value && _bulletAnalysis.value != null) return
+        clearBulletAnalysis()
+        val owner = repository.currentAuditOwner()
+        val source = latestResumeAudit.value?.takeIf { it.userId == owner }
+        val role = userProfile.value?.takeIf { it.id == owner }?.targetRole ?: "Full Stack Engineer"
+        val request = bulletRequest
+        _bulletBusy.value = true
+        bulletJob = viewModelScope.launch {
             try {
-                val role = userProfile.value?.targetRole ?: "Full Stack Engineer"
-                val analysis = repository.analyzeBulletWithAi(bulletText, role)
-                _bulletAnalysis.value = analysis
-            } catch (e: Exception) {
-                val role = userProfile.value?.targetRole ?: "Full Stack Engineer"
-                _bulletAnalysis.value = repository.analyzeBullet(bulletText, role)
+                val result = repository.analyzeBulletWithAi(bulletText, role)
+                if (request != bulletRequest || owner != repository.currentAuditOwner()) return@launch
+                bulletOwner = owner
+                bulletSourceId = source?.id
+                _bulletAnalysis.value = result
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (request == bulletRequest && owner == repository.currentAuditOwner()) {
+                    _userMessage.value = "Could not analyze the line. Please try again."
+                }
             } finally {
-                _isAnalyzing.value = false
+                if (request == bulletRequest) _bulletBusy.value = false
             }
         }
     }
 
     fun clearBulletAnalysis() {
+        ++bulletRequest
+        bulletJob?.cancel()
+        bulletJob = null
+        bulletOwner = null
+        bulletSourceId = null
         _bulletAnalysis.value = null
+        _bulletBusy.value = false
     }
 
     fun applyBulletRewrite(originalBullet: String, newBulletText: String) {
-        viewModelScope.launch {
-            _isAnalyzing.value = true
+        val owner = bulletOwner
+        val sourceId = bulletSourceId
+        val preview = _bulletAnalysis.value ?: return
+        if (_bulletBusy.value) return
+        if (owner == null || owner != repository.currentAuditOwner() || sourceId == null ||
+            latestResumeAudit.value?.id != sourceId || preview.originalBullet != originalBullet ||
+            preview.options.none { it.rewrittenText == newBulletText }) {
+            _userMessage.value = "Analyze a complete line from the latest resume first."
+            return
+        }
+        val request = bulletRequest
+        _bulletBusy.value = true
+        bulletJob = viewModelScope.launch {
             try {
-                repository.applyBulletReplacement(originalBullet, newBulletText)
+                repository.applyBulletReplacement(originalBullet, newBulletText, owner, sourceId)
+                if (request != bulletRequest || owner != repository.currentAuditOwner()) return@launch
                 _bulletAnalysis.value = null
-                _userMessage.value = "Applied high-impact X-Y-Z bullet rewrite to resume!"
+                _userMessage.value = "Updated one line in the saved resume analysis."
                 refreshNextBestAction()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
-                _userMessage.value = "Error updating resume: ${e.message}"
+                if (request == bulletRequest && owner == repository.currentAuditOwner()) {
+                    _userMessage.value = if (e is IllegalArgumentException) e.message
+                        else "Couldn't confirm the update. Check the latest resume before retrying."
+                }
             } finally {
-                _isAnalyzing.value = false
+                if (request == bulletRequest) _bulletBusy.value = false
             }
         }
     }
@@ -1060,6 +1153,11 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun importResumeFromPdfUri(uri: android.net.Uri, context: android.content.Context) {
+        val expectedOwner = repository.currentProfileOwner()
+        if (expectedOwner == null) {
+            _userMessage.value = "Sign in before importing a resume on this installation."
+            return
+        }
         lastUploadedUri = uri
         viewModelScope.launch {
             _isAnalyzing.value = true
@@ -1099,44 +1197,16 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                         parsedData = parsed,
                         isAiEnhanced = parsed.aiParsed
                     )
+                    repository.importResume(parsed, result.fileName, expectedOwner, fromPdf = true)
+                    if (repository.currentProfileOwner() != expectedOwner) return@launch
                     _uploadedPdfInfo.value = pdfInfo
-
-                    val currentProfile = userProfile.value ?: UserProfile()
-                    val updatedProfile = currentProfile.copy(
-                        fullName = parsed.fullName,
-                        email = parsed.email,
-                        targetRole = parsed.targetRole,
-                        headline = parsed.headline,
-                        bio = parsed.bio,
-                        education = parsed.education,
-                        experienceYears = parsed.experienceYears
-                    )
-                    repository.updateProfile(updatedProfile)
-
-                    parsed.skillsDetected.forEach { skillName ->
-                        repository.addOrUpdateUserSkill(
-                            UserSkill(
-                                skillName = skillName,
-                                category = "PDF Extracted",
-                                proficiencyLevel = 4,
-                                verified = true,
-                                source = "pdf_parsed"
-                            )
-                        )
-                    }
-
-                    repository.analyzeResumeText(
-                        rawText = parsed.rawText,
-                        filename = result.fileName
-                    )
-                    repository.recalibrateAudit()
                     refreshNextBestAction()
                     
                     _resumeUploadState.value = ResumeUploadState.Success(
                         info = pdfInfo,
                         message = "PDF '${result.fileName}' parsed. Resume fit estimate updated."
                     )
-                    _userMessage.value = "PDF '${result.fileName}' uploaded and parsed successfully. Resume fit estimate updated."
+                    _userMessage.value = "PDF imported. Saved details kept. New skills start at level 1."
                 } else {
                     val errMsg = result.errorMessage ?: "Could not extract text. Ensure file is not scanned-image only."
                     _resumeUploadState.value = ResumeUploadState.Error(
@@ -1145,7 +1215,10 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     )
                     _userMessage.value = "Could not extract text: $errMsg"
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                if (repository.currentProfileOwner() != expectedOwner) return@launch
                 val errMsg = e.localizedMessage ?: "Failed to process PDF resume"
                 _resumeUploadState.value = ResumeUploadState.Error(
                     errorMessage = errMsg,
@@ -1159,6 +1232,11 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun importResumeFromSamplePdf(sample: SamplePdfResume) {
+        val expectedOwner = repository.currentProfileOwner()
+        if (expectedOwner == null) {
+            _userMessage.value = "Sign in before importing a resume on this installation."
+            return
+        }
         viewModelScope.launch {
             _isAnalyzing.value = true
             _resumeUploadState.value = ResumeUploadState.Processing(
@@ -1179,45 +1257,19 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                     parsedData = parsed,
                     isAiEnhanced = parsed.aiParsed
                 )
+                // A sample is a preview, never the user's profile, skills or audit history.
+                if (repository.currentProfileOwner() != expectedOwner) return@launch
                 _uploadedPdfInfo.value = pdfInfo
-
-                val currentProfile = userProfile.value ?: UserProfile()
-                val updatedProfile = currentProfile.copy(
-                    fullName = parsed.fullName,
-                    email = parsed.email,
-                    targetRole = parsed.targetRole,
-                    headline = parsed.headline,
-                    bio = parsed.bio,
-                    education = parsed.education,
-                    experienceYears = parsed.experienceYears
-                )
-                repository.updateProfile(updatedProfile)
-
-                parsed.skillsDetected.forEach { skillName ->
-                    repository.addOrUpdateUserSkill(
-                        UserSkill(
-                            skillName = skillName,
-                            category = "PDF Extracted",
-                            proficiencyLevel = 4,
-                            verified = true,
-                            source = "sample_pdf"
-                        )
-                    )
-                }
-
-                repository.analyzeResumeText(
-                    rawText = parsed.rawText,
-                    filename = sample.fileName
-                )
-                repository.recalibrateAudit()
-                refreshNextBestAction()
 
                 _resumeUploadState.value = ResumeUploadState.Success(
                     info = pdfInfo,
                     message = "Sample candidate '${sample.fileName}' loaded successfully."
                 )
-                _userMessage.value = "Sample PDF '${sample.fileName}' loaded and analyzed. Resume fit estimate updated."
+                _userMessage.value = "Sample preview only. Your profile and resume history are unchanged."
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                if (repository.currentProfileOwner() != expectedOwner) return@launch
                 _resumeUploadState.value = ResumeUploadState.Error(
                     errorMessage = e.localizedMessage ?: "Failed to parse sample PDF",
                     reasonCode = "SAMPLE_PARSE_ERROR"
@@ -1236,45 +1288,29 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun importResumeFromText(rawText: String) {
+        val expectedOwner = repository.currentProfileOwner()
+        if (expectedOwner == null) {
+            _userMessage.value = "Sign in before importing a resume on this installation."
+            return
+        }
         viewModelScope.launch {
             _isAnalyzing.value = true
-            val parsed = ResumeParser.parseResumeWithAi(rawText)
-            
-            val currentProfile = userProfile.value ?: UserProfile()
-            val updatedProfile = currentProfile.copy(
-                fullName = parsed.fullName,
-                email = parsed.email,
-                targetRole = parsed.targetRole,
-                headline = parsed.headline,
-                bio = parsed.bio,
-                education = parsed.education,
-                experienceYears = parsed.experienceYears
-            )
-            repository.updateProfile(updatedProfile)
-
-            // Add detected skills
-            parsed.skillsDetected.forEach { skillName ->
-                repository.addOrUpdateUserSkill(
-                    UserSkill(
-                        skillName = skillName,
-                        category = "Imported Skills",
-                        proficiencyLevel = 4,
-                        verified = true,
-                        source = "resume_parsed"
-                    )
-                )
+            try {
+                val parsed = ResumeParser.parseResumeWithAi(rawText)
+                repository.importResume(parsed, "Imported_Resume.txt", expectedOwner, fromPdf = false)
+                if (repository.currentProfileOwner() == expectedOwner) {
+                    refreshNextBestAction()
+                    _userMessage.value = "Resume imported. Saved details kept. New skills start at level 1."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (repository.currentProfileOwner() == expectedOwner) {
+                    _userMessage.value = "Resume import did not complete. Check the source and retry."
+                }
+            } finally {
+                _isAnalyzing.value = false
             }
-
-            // Run audit on the imported text
-            repository.analyzeResumeText(
-                rawText = parsed.rawText,
-                filename = "Imported_Resume.txt"
-            )
-            repository.recalibrateAudit()
-            refreshNextBestAction()
-
-            _isAnalyzing.value = false
-            _userMessage.value = "Resume successfully imported & parsed! Profile updated for ${parsed.fullName}."
         }
     }
 
@@ -1285,91 +1321,91 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         return AiCareerAssistant.generateOutreachAndCoverLetter(app, profile, skills)
     }
 
-    // === REMINDER NOTIFICATION SIMULATION ===
+    // The CRM has no notification scheduler yet; never report a push reminder as saved.
     fun scheduleInterviewReminder(app: JobApplication, timeframe: String = "24h") {
         viewModelScope.launch {
             if (currentApplicationDraftOwner() == app.userId) {
-                _userMessage.value = "Push reminder set for ${app.company} interview ($timeframe before session)."
+                _userMessage.value = "No notification was scheduled. Add this interview to your phone calendar for a reminder."
             }
         }
     }
 
     // === FIREBASE AUTH, EMAIL SIGN-IN & REGISTRATION ===
-    fun signInWithEmail(email: String, pass: String) {
+    private var authOperationInFlight = false
+    private var authGeneration = 0L
+
+    private fun performAuthentication(
+        successMessage: String,
+        suppliedName: String? = null,
+        action: suspend () -> Result<AuthUserState>
+    ) {
+        if (authOperationInFlight) return
+        authOperationInFlight = true
+        val generation = ++authGeneration
+        _isAnalyzing.value = true
         viewModelScope.launch {
-            _isAnalyzing.value = true
             try {
-                val result = authManager.signInWithEmailAndPassword(email, pass)
-                if (result.isSuccess) {
-                    val user = result.getOrNull()
-                    val uid = user?.uid ?: return@launch
-                    if (!repository.storeAuthenticatedProfileIdentity(uid, user.displayName, user.email)) return@launch
-                    _userMessage.value = "Signed in successfully as ${user?.displayName ?: "User"}."
-                    triggerCloudSync()
-                } else {
-                    _userMessage.value = "Sign-in note: ${result.exceptionOrNull()?.message}"
+                val result = action()
+                if (generation != authGeneration) return@launch
+                val user = result.getOrNull()
+                val uid = user?.uid
+                if (!result.isSuccess || user?.isAuthenticated != true || uid.isNullOrBlank() ||
+                    authManager.getAuthenticatedUserId() != uid
+                ) {
+                    _userMessage.value = if (authManager.isFirebaseConfigured())
+                        "Authentication did not complete. Check your credentials and connection."
+                    else "Authentication unavailable: Firebase Auth is not configured on this device."
+                    return@launch
                 }
-            } catch (e: Exception) {
-                _userMessage.value = "Authentication complete."
+                val authenticatedUser = checkNotNull(user)
+                val stored = repository.storeAuthenticatedProfileIdentity(
+                    uid, suppliedName?.takeIf { it.isNotBlank() } ?: authenticatedUser.displayName, authenticatedUser.email
+                )
+                if (generation != authGeneration || authManager.getAuthenticatedUserId() != uid) return@launch
+                if (!stored) {
+                    _userMessage.value = "Signed-in account profile could not be confirmed. Please retry."
+                    return@launch
+                }
+                _userMessage.value = successMessage
+                triggerCloudSync(expectedUid = uid)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (generation == authGeneration) {
+                    _userMessage.value = "Authentication or profile setup did not finish. Check your account status and retry."
+                }
             } finally {
+                authOperationInFlight = false
                 _isAnalyzing.value = false
             }
         }
     }
 
-    fun signUpWithEmail(name: String, email: String, pass: String) {
-        viewModelScope.launch {
-            _isAnalyzing.value = true
-            try {
-                val result = authManager.signUpWithEmailAndPassword(name, email, pass)
-                if (result.isSuccess) {
-                    val user = result.getOrNull()
-                    val uid = user?.uid ?: return@launch
-                    if (!repository.storeAuthenticatedProfileIdentity(
-                            uid, name.ifBlank { user.displayName.orEmpty() }, email.ifBlank { user.email.orEmpty() }
-                        )
-                    ) return@launch
-                    _userMessage.value = "Account created successfully. Welcome, ${name.ifEmpty { "Engineer" }}."
-                    triggerCloudSync()
-                } else {
-                    _userMessage.value = "Sign-up note: ${result.exceptionOrNull()?.message}"
-                }
-            } catch (e: Exception) {
-                _userMessage.value = "Account created & stored."
-            } finally {
-                _isAnalyzing.value = false
-            }
-        }
-    }
+    fun signInWithEmail(email: String, pass: String) =
+        performAuthentication("Signed in successfully.") { authManager.signInWithEmailAndPassword(email, pass) }
 
-    fun signInWithGoogle(webClientId: String? = null) {
-        viewModelScope.launch {
-            _isAnalyzing.value = true
-            try {
-                val result = authManager.signInWithGoogle(webClientId)
-                if (result.isSuccess) {
-                    val user = result.getOrNull()
-                    _userMessage.value = "Successfully signed in with Google (${user?.displayName ?: "User"})."
-                    // Trigger Firestore sync upon login
-                    triggerCloudSync()
-                } else {
-                    _userMessage.value = "Google Sign-In note: ${result.exceptionOrNull()?.message}"
-                }
-            } catch (e: Exception) {
-                _userMessage.value = "Authentication: ${e.message}"
-            } finally {
-                _isAnalyzing.value = false
-            }
+    fun signUpWithEmail(name: String, email: String, pass: String) =
+        performAuthentication("Account created successfully.", suppliedName = name) {
+            authManager.signUpWithEmailAndPassword(name, email, pass)
         }
-    }
+
+    fun signInWithGoogle(webClientId: String? = null, presentationContext: android.content.Context = getApplication<Application>()) =
+        performAuthentication("Signed in with Google.") { authManager.signInWithGoogle(webClientId, presentationContext) }
 
     fun signOut() {
-        authManager.signOut()
-        _userMessage.value = "Signed out of Google & Firebase Auth. Local Room database remains active."
+        // Do not publish a stale successful sign-in or sync after a user asks to leave.
+        authGeneration++
+        val result = authManager.signOut()
+        _cloudSyncStatus.value = CloudSyncStatus()
+        _userMessage.value = if (result.isSuccess)
+            "Signed out. Local Room database remains on this device."
+        else "Could not verify account sign-out. Please retry."
     }
 
     // === CLOUD FIRESTORE PERSISTENCE & SYNC ===
-    fun triggerCloudSync() {
+    fun triggerCloudSync(expectedUid: String? = null) {
+        val capturedOwner = CloudSyncOwner.capture(authManager::getAuthenticatedUserId)
+        if (expectedUid != null && capturedOwner?.owns(expectedUid) != true) return
         viewModelScope.launch {
             _cloudSyncStatus.value = _cloudSyncStatus.value.copy(isSyncing = true, syncStatus = "Syncing with Cloud Firestore...")
             val profile = userProfile.value ?: UserProfile()
@@ -1382,8 +1418,11 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 apps = apps,
                 skills = skills,
                 projects = currentProjects,
-                interviews = currentInterviews
+                interviews = currentInterviews,
+                owner = capturedOwner
             )
+            // A late outcome from a previous account must not replace the current workspace status.
+            if (capturedOwner != null && runCatching { capturedOwner.requireCurrentUid() }.isFailure) return@launch
             _cloudSyncStatus.value = result
             _userMessage.value = result.syncStatus
         }
@@ -1496,54 +1535,62 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectOpportunity(opp: CareerOpportunity?) {
-        _selectedOpportunity.value = opp
+        _selectedOpportunity.value = opp?.takeIf { it.userId == repository.currentProfileOwner() }
     }
 
-    fun updateOpportunityStatus(opportunityId: String, newStatus: String) {
+    private val opportunityMutationMutex = Mutex()
+
+    private fun updateSavedOpportunity(
+        opportunityId: String,
+        successMessage: String,
+        change: suspend (String) -> CareerOpportunity?
+    ) {
+        val expectedOwner = repository.currentProfileOwner()
         viewModelScope.launch {
-            repository.updateOpportunityStatus(opportunityId, newStatus)
-            _selectedOpportunity.value?.let { current ->
-                if (current.id == opportunityId) {
-                    _selectedOpportunity.value = current.copy(status = newStatus)
+            opportunityMutationMutex.withLock {
+                try {
+                    val updated = expectedOwner?.let { change(it) }
+                    if (repository.currentProfileOwner() != expectedOwner) return@withLock
+                    if (updated == null) {
+                        _userMessage.value = "Opportunity could not be updated. Reopen it and try again."
+                        return@withLock
+                    }
+                    if (_selectedOpportunity.value?.id == opportunityId && updated.userId == expectedOwner) {
+                        _selectedOpportunity.value = updated
+                    }
+                    _userMessage.value = successMessage
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    _userMessage.value = "Opportunity update failed. Try again."
                 }
             }
-            _userMessage.value = "Updated status to $newStatus"
         }
     }
+
+    fun updateOpportunityStatus(opportunityId: String, newStatus: String) =
+        updateSavedOpportunity(opportunityId, "Updated status to $newStatus") { owner ->
+            repository.updateOpportunityStatus(opportunityId, newStatus, owner)
+        }
 
     fun toggleOpportunityBookmark(opportunityId: String) {
-        viewModelScope.launch {
-            val opp = opportunities.value.find { it.id == opportunityId }
-            if (opp != null) {
-                val newStatus = if (opp.status == "BOOKMARKED") "EXPLORING" else "BOOKMARKED"
-                repository.updateOpportunityStatus(opportunityId, newStatus)
-                if (_selectedOpportunity.value?.id == opportunityId) {
-                    _selectedOpportunity.value = _selectedOpportunity.value?.copy(status = newStatus)
-                }
-                _userMessage.value = if (newStatus == "BOOKMARKED") "Added to saved opportunities" else "Removed from saved opportunities"
-            }
-        }
+        val owner = repository.currentProfileOwner()
+        val opp = _selectedOpportunity.value?.takeIf { it.id == opportunityId && it.userId == owner }
+            ?: opportunities.value.find { it.id == opportunityId && it.userId == owner }
+            ?: return
+        val newStatus = if (opp.status == "BOOKMARKED") "EXPLORING" else "BOOKMARKED"
+        updateOpportunityStatus(opportunityId, newStatus)
     }
 
-    fun updateOpportunityNotes(opportunityId: String, notes: String) {
-        viewModelScope.launch {
-            repository.updateOpportunityNotes(opportunityId, notes)
-            if (_selectedOpportunity.value?.id == opportunityId) {
-                _selectedOpportunity.value = _selectedOpportunity.value?.copy(userNotes = notes)
-            }
-            _userMessage.value = "Notes saved."
+    fun updateOpportunityNotes(opportunityId: String, notes: String) =
+        updateSavedOpportunity(opportunityId, "Notes saved.") { owner ->
+            repository.updateOpportunityNotes(opportunityId, notes, owner)
         }
-    }
 
-    fun toggleOpportunityReminder(opportunityId: String, reminderSet: Boolean) {
-        viewModelScope.launch {
-            repository.toggleOpportunityReminder(opportunityId, reminderSet)
-            if (_selectedOpportunity.value?.id == opportunityId) {
-                _selectedOpportunity.value = _selectedOpportunity.value?.copy(reminderSet = reminderSet)
-            }
-            _userMessage.value = if (reminderSet) "Deadline reminder enabled" else "Reminder disabled"
+    fun toggleOpportunityReminder(opportunityId: String, reminderSet: Boolean) =
+        updateSavedOpportunity(opportunityId, if (reminderSet) "Deadline flag saved." else "Deadline flag cleared.") { owner ->
+            repository.toggleOpportunityReminder(opportunityId, reminderSet, owner)
         }
-    }
 
     fun addCustomOpportunity(
         title: String,
@@ -1556,11 +1603,13 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
         difficulty: String = "Intermediate",
         mode: String = "Online / Remote",
         description: String = "",
-        skills: List<String> = emptyList()
+        skills: List<String> = emptyList(),
+        expectedOwner: String? = repository.currentProfileOwner(),
+        onResult: (Boolean) -> Unit = {}
     ) {
         viewModelScope.launch {
             val newOpp = CareerOpportunity(
-                id = "custom_opp_${UUID.randomUUID().toString().take(8)}",
+                id = "custom_opp_${UUID.randomUUID()}",
                 title = title.trim(),
                 category = category,
                 providerOrHost = provider.trim(),
@@ -1573,11 +1622,21 @@ class CareerViewModel(application: Application) : AndroidViewModel(application) 
                 mode = mode,
                 skillsTargeted = skills,
                 status = "BOOKMARKED",
-                matchScore = 90
+                matchScore = 0
             )
-            repository.addCustomOpportunity(newOpp)
-            _selectedOpportunity.value = newOpp
-            _userMessage.value = "Added custom opportunity: ${newOpp.title}"
+            val stored = try {
+                repository.addCustomOpportunity(newOpp, expectedOwner)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            val saved = stored != null && stored.userId == repository.currentProfileOwner()
+            if (saved) {
+                _selectedOpportunity.value = stored
+                _userMessage.value = "Added custom opportunity: ${newOpp.title}"
+            }
+            onResult(saved)
         }
     }
 }

@@ -139,7 +139,16 @@ export function AppContent() {
 
   return (
     <>
-      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById('main-content')?.focus();
+        }}
+      >
+        Skip to main content
+      </a>
       <div style={{ display: 'flex', minHeight: '100vh', background: 'hsl(var(--bg-base))' }}>
       <Sidebar
         activePage={route.section}

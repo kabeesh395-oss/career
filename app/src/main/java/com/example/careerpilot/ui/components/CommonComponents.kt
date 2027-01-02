@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -257,13 +260,7 @@ fun StatusBadge(
             .padding(horizontal = Dimens.BadgePaddingHorizontal, vertical = Dimens.BadgePaddingVertical),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text.uppercase(),
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = txtColor,
-            letterSpacing = 0.5.sp
-        )
+        StatusLabel(text, txtColor)
     }
 }
 
@@ -282,14 +279,44 @@ fun StatusBadge(
             .padding(horizontal = Dimens.BadgePaddingHorizontal, vertical = Dimens.BadgePaddingVertical),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text.uppercase(),
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = color,
-            letterSpacing = 0.5.sp
-        )
+        StatusLabel(text, color)
     }
+}
+
+@Composable
+private fun StatusLabel(text: String, color: Color) {
+    val label = text.uppercase()
+    val wrapsAtSpaces = label.any { it.isWhitespace() }
+    val style = MaterialTheme.typography.labelSmall.copy(
+        fontSize = 10.sp,
+        lineHeight = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.5.sp
+    )
+    // Give a complete short label its measured width and height, rounded up
+    // with a tiny pixel guard for Android paragraph/layout rounding. Respect
+    // parent constraints; never force content outside the badge or shrink type.
+    val labelModifier = if (wrapsAtSpaces) {
+        Modifier
+    } else {
+        val size = rememberTextMeasurer().measure(
+            text = AnnotatedString(label), style = style, softWrap = false, maxLines = 1
+        ).size
+        with(LocalDensity.current) {
+            Modifier.sizeIn(
+                minWidth = (size.width + 2).toDp(),
+                minHeight = (size.height + 2).toDp()
+            )
+        }
+    }
+    Text(
+        text = label,
+        modifier = labelModifier,
+        style = style,
+        color = color,
+        softWrap = wrapsAtSpaces,
+        maxLines = if (wrapsAtSpaces) Int.MAX_VALUE else 1
+    )
 }
 
 @Composable

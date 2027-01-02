@@ -36,6 +36,13 @@ class InterviewPracticeIndicatorTest {
     }
 
     @Test
+    fun onlyFullTermsContributeToThePracticeIndicator() {
+        val terms = listOf("lock", "SLO", "query plan", "index", "N+1")
+        assertEquals(0, calculateInterviewPracticeIndicator("The clock is slow. N+10", terms).second)
+        assertEquals(3, calculateInterviewPracticeIndicator("Indexing, query\n  plan and N+1", terms).second)
+    }
+
+    @Test
     fun emptyKeywordCatalogDoesNotDivideByZeroOrInventTechnicalMatches() {
         val (indicator, matched) = calculateInterviewPracticeIndicator("A short answer", emptyList())
 

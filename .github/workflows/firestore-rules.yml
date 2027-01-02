@@ -1,0 +1,33 @@
+name: Career Hub Firestore rules (demo emulator)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'firestore.rules'
+      - 'firebase.rules-test.json'
+      - 'tests/firestore-rules/**'
+      - '.github/workflows/firestore-rules.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated rules test tools
+        run: npm install --prefix tests/firestore-rules --no-save --no-package-lock firebase@12.12.1 @firebase/rules-unit-testing@5.0.0 firebase-tools@15.18.0
+      - name: Verify only against the demo emulator
+        run: ./tests/firestore-rules/node_modules/.bin/firebase emulators:exec --config firebase.rules-test.json --project demo-career-hub-ci --only firestore 'node --test tests/firestore-rules/security.test.cjs'

@@ -24,13 +24,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.careerpilot.data.model.ConversationMessage
 import com.example.careerpilot.data.model.InterviewSession
-import com.example.careerpilot.data.repository.BenchmarkCatalog
 import com.example.careerpilot.data.repository.ConversationalInterviewEngine
 import com.example.careerpilot.ui.animation.*
 import com.example.careerpilot.ui.components.*
 import com.example.careerpilot.ui.theme.*
 import com.example.careerpilot.ui.viewmodel.CareerViewModel
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -41,7 +39,6 @@ fun InterviewScreen(
 ) {
     val profile by viewModel.userProfile.collectAsState()
     val activeSession by viewModel.activeInterviewSession.collectAsState()
-    val currentQIndex by viewModel.currentInterviewQuestionIndex.collectAsState()
     val lastEval by viewModel.lastEvaluation.collectAsState()
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
     val history by viewModel.interviews.collectAsState()
@@ -53,9 +50,26 @@ fun InterviewScreen(
     fun setAnswerText(text: String) {
         activeSession?.let { viewModel.updateInterviewDraft(it.id, text) }
     }
+    var confirmDiscardDraft by remember(activeSession?.id) { mutableStateOf(false) }
+    if (confirmDiscardDraft) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscardDraft = false },
+            title = { Text("End interview and discard draft?") },
+            text = { Text("Your unsent answer will be lost. Saved answers remain in your interview history.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDiscardDraft = false; viewModel.exitActiveInterview() }) { Text("Discard draft") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDiscardDraft = false }) { Text("Keep practicing") } }
+        )
+    }
     var selectedDifficulty by remember { mutableStateOf("Senior") }
     var selectedInterviewType by remember { mutableStateOf("System Design & Probing") }
-    val coroutineScope = rememberCoroutineScope()
+    val finished = conversationMessages.lastOrNull()?.let { it.sender == "AI" && !it.isProbingQuestion } == true
+
+    fun beginPractice(defaultRole: String) {
+        val role = "${profile?.targetRole ?: defaultRole} ($selectedInterviewType)"
+        viewModel.startConversationalInterview(ConversationalInterviewEngine.newSession(role, selectedDifficulty))
+    }
     val listState = rememberLazyListState()
 
     // Auto-scroll on new message
@@ -69,6 +83,7 @@ fun InterviewScreen(
         state = listState,
         modifier = modifier
             .fillMaxSize()
+            .testTag("interview_screen_list")
             .padding(horizontal = 16.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -105,7 +120,11 @@ fun InterviewScreen(
                                 )
                             }
                             Column {
-                                PulsingLiveBadge(text = "ACTIVE SESSION", color = AccentCyan)
+                                if (finished) {
+                                    Text("Complete", style = MaterialTheme.typography.labelLarge, color = AccentCyan)
+                                } else {
+                                    PulsingLiveBadge(text = "ACTIVE SESSION", color = AccentCyan)
+                                }
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = "${activeSession!!.roleTarget} • ${activeSession!!.difficulty} Level",
@@ -116,22 +135,27 @@ fun InterviewScreen(
                         }
 
                         OutlinedButton(
-                            onClick = { viewModel.exitActiveInterview() },
+                            onClick = {
+                                if (answerText.isNotBlank()) confirmDiscardDraft = true
+                                else viewModel.exitActiveInterview()
+                            },
+                            enabled = !isAnalyzing,
+                            modifier = Modifier.testTag("end_interview_button"),
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed)
                         ) {
-                            Text("End Session", fontSize = 12.sp)
+                            Text(if (finished) "Done" else "End Session", fontSize = 12.sp)
                         }
                     }
                 }
             }
 
             // Quick Topic Challenge Injectors
-            item {
+            if (!finished) item {
                 Column {
                     Text(
-                        text = "Suggested Probing Directions:",
+                        text = "Suggested starters (available when answer is empty):",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextMuted
                     )
@@ -145,7 +169,7 @@ fun InterviewScreen(
                                 color = BgSurface,
                                 shape = RoundedCornerShape(8.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, BorderSubtle),
-                                modifier = Modifier.clickable {
+                                modifier = Modifier.clickable(enabled = answerText.isBlank() && !isAnalyzing) {
                                     setAnswerText("Regarding ${challenge.category.lowercase()}, we address this by...")
                                 }
                             ) {
@@ -367,48 +391,16 @@ fun InterviewScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Voice Speech Dictation & Audio Visualizer
-                    var isVoiceRecording by remember { mutableStateOf(false) }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isVoiceRecording) DangerRed.copy(alpha = 0.15f) else BgSurfaceElevated)
-                            .border(1.dp, if (isVoiceRecording) DangerRed else BorderSubtle, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(
-                                imageVector = if (isVoiceRecording) Icons.Default.Mic else Icons.Default.MicNone,
-                                contentDescription = "Voice Mode",
-                                tint = if (isVoiceRecording) DangerRed else AccentCyan,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = if (isVoiceRecording) "● Listening… speak naturally" else "Voice dictation (tap to speak)",
-                                fontSize = 11.sp,
-                                color = if (isVoiceRecording) DangerRed else TextSecondary,
-                                fontWeight = if (isVoiceRecording) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
-
-                        FilledTonalButton(
-                            onClick = {
-                                isVoiceRecording = !isVoiceRecording
-                                if (isVoiceRecording) {
-                                    setAnswerText("In our architecture, we mitigate cascade failures using bulkheads and circuit breakers with Resilience4j, combined with Redis distributed locks for cache consistency.")
-                                }
-                            },
-                            shape = RoundedCornerShape(6.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(if (isVoiceRecording) "Stop" else "Start Mic", fontSize = 11.sp)
-                        }
-                    }
-
+                    Text(
+                        "Type your own answer. Voice typing, if available, is provided by your keyboard; Career Hub does not record audio.",
+                        style = MaterialTheme.typography.bodySmall, color = TextSecondary
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        "Example answers are optional. They will not replace text you have entered.",
+                        style = MaterialTheme.typography.bodySmall, color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     // Quick Probing Template Responses
                     Row(
@@ -420,6 +412,7 @@ fun InterviewScreen(
                             onClick = {
                                 setAnswerText("We employ Redis distributed locks with exponential backoff and idempotency keys to ensure exactly-once processing during high traffic spikes.")
                             },
+                            enabled = answerText.isBlank() && !isAnalyzing,
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -429,6 +422,7 @@ fun InterviewScreen(
                             onClick = {
                                 setAnswerText("We deploy circuit breakers with Resilience4j to fail fast and fallback to cached read-only replicas when the master node crashes.")
                             },
+                            enabled = answerText.isBlank() && !isAnalyzing,
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -571,17 +565,7 @@ fun InterviewScreen(
 
                     Button(
                         onClick = {
-                            val newSession = InterviewSession(
-                                id = "session_${UUID.randomUUID()}",
-                                roleTarget = "${profile?.targetRole ?: "Senior Engineer"} ($selectedInterviewType)",
-                                difficulty = selectedDifficulty,
-                                overallScore = 0,
-                                feedbackSummary = "Conversational interview practice session.",
-                                completedQuestions = 0,
-                                totalQuestions = 4,
-                                createdAt = System.currentTimeMillis()
-                            )
-                            viewModel.startConversationalInterview(newSession)
+                            beginPractice("Senior Engineer")
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                         shape = RoundedCornerShape(10.dp),
@@ -658,17 +642,7 @@ fun InterviewScreen(
                         description = "Complete system design and technical probing sessions to record your communication velocity and architectural trade-off evaluations.",
                         actionLabel = "Start Probing Simulation",
                         onActionClick = {
-                            val newSession = InterviewSession(
-                                id = "session_${UUID.randomUUID()}",
-                                roleTarget = "${profile?.targetRole ?: "Full Stack Engineer"} ($selectedInterviewType)",
-                                difficulty = selectedDifficulty,
-                                overallScore = 0,
-                                feedbackSummary = "Conversational interview practice session.",
-                                completedQuestions = 0,
-                                totalQuestions = 4,
-                                createdAt = System.currentTimeMillis()
-                            )
-                            viewModel.startConversationalInterview(newSession)
+                            beginPractice("Full Stack Engineer")
                         }
                     )
                 }
@@ -705,7 +679,8 @@ private fun InterviewHistoryCard(session: InterviewSession) {
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${session.completedQuestions}/${session.totalQuestions} Questions · ${timeFormat.format(Date(session.createdAt))}",
+                    modifier = Modifier.testTag("interview_progress_${session.id}"),
+                    text = "${session.completedQuestions}/${ConversationalInterviewEngine.historyQuestionCount(session)} Questions · ${timeFormat.format(Date(session.createdAt))}",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )

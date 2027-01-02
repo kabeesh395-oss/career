@@ -298,7 +298,8 @@ fun ExportCenterScreen(
                                     draftTargetRole,
                                     profile.targetIndustry,
                                     profile.targetSalary,
-                                    profile.targetCompanyTier
+                                    profile.targetCompanyTier,
+                                    expectedOwner = profile.id
                                 )
                             },
                             modifier = Modifier.fillMaxWidth(),
