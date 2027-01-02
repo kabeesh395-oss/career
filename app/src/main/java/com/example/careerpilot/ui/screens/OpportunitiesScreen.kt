@@ -1429,18 +1429,18 @@ private fun AddCustomOpportunityDialog(
 }
 
 private fun openBrowserUrl(context: Context, url: String) {
-    try {
-        val targetUri = if (url.startsWith("http://") || url.startsWith("https://")) {
-            Uri.parse(url)
-        } else {
-            Uri.parse("https://$url")
-        }
-        val intent = Intent(Intent.ACTION_VIEW, targetUri).apply {
+    val normalized = normalizeProjectUrl(url)
+    if (normalized == null) {
+        Toast.makeText(context, "Could not open link: invalid web address", Toast.LENGTH_SHORT).show()
+        return
+    }
+    runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(normalized)).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         context.startActivity(intent)
-    } catch (e: Exception) {
-        Toast.makeText(context, "Could not open link: ${e.message}", Toast.LENGTH_SHORT).show()
+    }.onFailure { error ->
+        Toast.makeText(context, "Could not open link: ${error.message}", Toast.LENGTH_SHORT).show()
     }
 }
 

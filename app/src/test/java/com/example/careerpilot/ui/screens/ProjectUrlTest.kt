@@ -15,6 +15,10 @@ class ProjectUrlTest {
             "http://example.com/demo",
             normalizeProjectUrl("http://example.com/demo")
         )
+        assertEquals(
+            "HTTPS://example.com/demo",
+            normalizeProjectUrl("HTTPS://example.com/demo")
+        )
         assertNull(normalizeProjectUrl("javascript:alert(1)"))
         assertNull(normalizeProjectUrl("not a url"))
     }
